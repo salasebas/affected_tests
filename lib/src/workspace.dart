@@ -145,7 +145,7 @@ Future<int> runWorkspace(Map<String, Object> plan, List<String> command) async {
   for (final package
       in (plan['packages']! as List).cast<Map<String, Object>>()) {
     final tests = package['tests']! as List<String>;
-    if (tests.isEmpty) continue;
+    if (plan['mode'] == 'selected' && tests.isEmpty) continue;
     try {
       final process = await Process.start(
         command.first,

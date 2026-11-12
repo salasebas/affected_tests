@@ -684,4 +684,42 @@ resolution: workspace
     expect((jsonDecode(result.stdout as String) as Map)['mode'], 'full');
     expect(packages(result).map((p) => p['name']), ['fixture', 'c']);
   });
+  test(
+    'full workspace commands visit packages with no discovered test files',
+    () async {
+      await workspace();
+      await Directory(
+        p.join(repo.path, 'packages/c/test'),
+      ).delete(recursive: true);
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      final recorder = File(p.join(repo.path, '.dart_tool/full_runner.dart'));
+      await recorder.writeAsString(
+        "import 'dart:io'; void main() { print(Directory.current.resolveSymbolicLinksSync()); }",
+      );
+      Future<ProcessResult> run() => repo.call([
+        'run',
+        '--base',
+        'baseline',
+        '--workspace',
+        '--allow-full',
+        '--',
+        Platform.resolvedExecutable,
+        recorder.path,
+      ]);
+      final clean = await run();
+      expect(clean.exitCode, 0);
+      expect(clean.stdout, isEmpty);
+      await repo.write('shared-input.yaml', 'changed');
+      final result = await run();
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(const LineSplitter().convert(result.stdout as String), [
+        await Directory(repo.path).resolveSymbolicLinks(),
+        await Directory(
+          p.join(repo.path, 'packages/b package'),
+        ).resolveSymbolicLinks(),
+        await Directory(p.join(repo.path, 'packages/c')).resolveSymbolicLinks(),
+      ]);
+    },
+  );
 }

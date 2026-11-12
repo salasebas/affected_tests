@@ -118,6 +118,7 @@ Ownership and import
 resolution come from `package_config`, rather than directory names. Missing
 packages or conflicting resolutions exit 65 without a plan. Selection remains
 read-only. All packages must be inside the same Git repository.
+Package names must be unique within the scope.
 
 For a deliberate subset, supply additional roots with repeated `--package`.
 Paths are relative to the invoking directory. This replaces repository-wide
@@ -161,8 +162,10 @@ supply from each package's directory. Supply a command that works for every
 package in the scope. Use separate scopes when packages require different SDKs
 or runners. No runner is inferred. Empty groups launch nothing.
 All non-empty groups run even if one fails, and the first nonzero exit status is returned. A full plan still requires
-`--allow-full` and runs the command without appended paths in each package with
-tests. Timed execution is currently single-package only.
+`--allow-full` and runs the command without appended paths in every scoped
+package, including packages with no discovered test files. The supplied complete
+command must handle those packages. Timed execution is currently single-package
+only.
 
 Manifests, lockfiles, overrides, shared configuration, unknown paths, deletions,
 and renames require a full plan across the scope. Local dependencies outside
