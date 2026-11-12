@@ -14,8 +14,8 @@ The CLI builds a dependency graph from your current `lib/` and `test/` sources.
 It follows imports, exports, parts, and every conditional branch, then selects
 the tests that reach a changed file. It does not need an earlier test run.
 
-**Status:** working v1, not yet published to pub.dev. Selection is package-local
-and conservative. Unknown inputs stop execution or require an explicit full run.
+**Status:** working v1, not yet published to pub.dev. Prepared local packages can
+opt into `--workspace`. Unknown inputs stop execution or require a full run.
 
 ## Install from source
 
@@ -150,10 +150,10 @@ imports and exports, including every conditional branch, parts, and cycles.
 Tests keep their package's nearest Flutter test configuration.
 
 Execution visits packages sequentially in plan order, using the command you
-supply from each package's directory. Use `dart test` for Dart packages and
-`flutter test --no-pub` for a scope containing Flutter packages. No runner is
-inferred. Empty groups launch nothing. All non-empty groups run even if one
-fails, and the first nonzero exit status is returned. A full plan still requires
+supply from each package's directory. Supply a command that works for every
+package in the scope. Use separate scopes when packages require different SDKs
+or runners. No runner is inferred. Empty groups launch nothing.
+All non-empty groups run even if one fails, and the first nonzero exit status is returned. A full plan still requires
 `--allow-full` and runs the command without appended paths in each package with
 tests. Timed execution is currently single-package only.
 
@@ -275,6 +275,11 @@ whether to adopt selection for that project.
 ```sh
 dart run bench/run.dart
 ```
+
+See the [local-package benchmark](bench/local-packages.md) for an additional
+public dependency setup, [selection research](bench/selection-research.md) for
+related tools, and the [coverage experiment](bench/coverage.md) for the limits of
+runtime dependency evidence. Coverage does not remove tests from selection.
 
 ## Development
 

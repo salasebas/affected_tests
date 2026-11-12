@@ -1,0 +1,7 @@
+import 'dart:async';
+
+import 'package:test/test.dart';
+
+void main() {
+  test('deadline invalidates evidence', () => Completer<void>().future);
+}

@@ -13,6 +13,12 @@ For opt-in historical grouping at a fixed total concurrency, see the
 [worker overhead experiment](balance.md). It measures the complete selected
 workflow, including the startup and report costs of extra runner processes.
 
+The [local-package experiment](local-packages.md) adds `package:file` from
+`dart-lang/tools` without replacing these controlled measurements. Its separate
+`local_packages` section records repeated paired runs and exact dependency locks.
+The [coverage experiment](coverage.md) records its diagnostic corpus under
+`coverage_experiment`; its no-go recommendation leaves static selection intact.
+
 ## Run it
 
 From this repository, with Git, Dart, Flutter, and network access available:

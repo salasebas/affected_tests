@@ -1,0 +1,7 @@
+import 'package:coverage_fixture/public.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('beta is 22', () => expect(beta(), 22));
+  test('shared is 33', () => expect(shared(), 33));
+}

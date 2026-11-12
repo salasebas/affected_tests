@@ -1,0 +1,7 @@
+import 'dart:isolate';
+
+import 'uri_leaf.dart';
+
+void main(List<String> args, SendPort port) {
+  port.send(uriValue());
+}
