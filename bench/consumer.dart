@@ -74,7 +74,7 @@ Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
     ..addOption(
       'sdk-root',
-      defaultsTo: p.join('build', 'bench', 'sdks'),
+      defaultsTo: p.join('build', 'bench', '.sdks'),
       help:
           'Directory containing Flutter SDKs by version, with bin/flutter inside each version directory.',
     )
