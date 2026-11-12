@@ -98,3 +98,25 @@ Flutter 3.32.4 pins `intl 0.20.2`, which cannot resolve the older manifests'
 `intl ^0.19.0`. The endpoint's upstream CI uses 3.32.8. Installing 3.24.5
 preserves the frozen commits without manifest changes. Both workflows use the
 same SDK within each pair; cross-commit SDK differences are not selection gains.
+
+## Correctness follow-up after the initial study
+
+The complete initial study ended at 2026-11-12 23:49:55 UTC. All twenty
+attempts are retained under `history_initial_pilot`, including ten LocalSend
+selector errors. Its full baselines pass, but `dart_mappable 4.3.0` contains
+`{@nodoc}`. Analyzer 14.7.0 reports that documentation directive as a static
+warning; the selector incorrectly rejects every parser diagnostic.
+
+Revision `1521578` filters parser diagnostics by error severity. The CLI
+regression fails before the fix and passes after it. The malformed-source case
+also contains that warning and still exits without a plan. No graph pruning,
+symbol analysis, caching, or scheduling optimization is added.
+
+Before timing the corrected selector, register a second complete twenty-commit
+study with the same endpoints, SDK assignments, order, three pairs, and benefit
+thresholds. Do not reuse initial timings or omit failed cases. Use the same
+dependency preparation method and compare each recorded consumer lock against
+the initial study. Any resolution difference must be reported as a changed
+input rather than attributed to the selector fix. Publish this follow-up under
+`history_pilot`; keep the initial study separate. Runtime child-process limits
+from the Crystalball pilot still apply.

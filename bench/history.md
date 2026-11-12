@@ -100,3 +100,26 @@ clone/compile costs. It contains one completed commit and a partial second
 commit. It remains `complete: false` and is excluded from published timing
 statistics. The committed harness restarts the entire fixed sample. Review
 changes improve measurement integrity; they do not optimize production selection.
+
+## Initial completed study and parser correction
+
+The first complete study at `build/bench/.history-1794524795606979/` retains
+all twenty attempts under `history_initial_pilot` in the published archive.
+Nine AppFlowy commits are comparable and one fails its full baseline. All ten
+LocalSend baselines pass, then selection exits 65 on a documentation warning
+from `dart_mappable 4.3.0`. That prevents measuring the application workflow.
+
+`SourceGraph` rejected any diagnostic returned by `parseString`, including
+warnings. The published
+[analyzer 14.7.0 source archive](https://pub.dev/api/archives/analyzer-14.7.0.tar.gz)
+defines `docDirectiveUnknown` as `DiagnosticType.STATIC_WARNING` in
+`lib/src/diagnostic/diagnostic.g.dart`. Its public
+`DiagnosticCode.severity` API distinguishes errors from warnings. The fix uses
+that API, also present in analyzer 8.1.1, and retains failure on malformed Dart.
+The compiled-CLI regression reproduces exit 65 before the fix and selects the
+expected dependent test after it. All 35 compiled-CLI cases pass.
+
+The registered follow-up repeats the entire sample with the corrected selector;
+it does not pool those timings with the initial study. A known child-process
+failure remains outside both static and learned graphs. Parser compatibility
+does not establish whole-suite failure recall.
