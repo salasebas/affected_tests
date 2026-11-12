@@ -1,0 +1,16 @@
+# https://dart.dev/tools/pub/private-files
+.dart_tool/
+build/
+
+# Library packages do not commit the lockfile; see
+# https://dart.dev/tools/pub/private-files#pubspec-lock
+pubspec.lock
+
+# Coverage
+coverage/
+
+# IDE and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store

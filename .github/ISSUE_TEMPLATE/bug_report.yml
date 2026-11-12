@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work as expected.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you run, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: A minimal repository or the exact commands, if possible.
+    validations:
+      required: true
+  - type: input
+    id: package-version
+    attributes:
+      label: dart_affected version
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `dart --version` (or `flutter --version`) and your OS.
+      render: text
+    validations:
+      required: true
