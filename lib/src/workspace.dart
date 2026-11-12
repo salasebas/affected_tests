@@ -83,7 +83,9 @@ Future<Map<String, Object>> selectWorkspace(
           )
           .firstOrNull);
   for (final path in changed) {
-    final absolute = p.joinAll([changes.repository, ...p.posix.split(path)]);
+    final absolute = p.normalize(
+      p.joinAll([changes.repository, ...p.posix.split(path)]),
+    );
     LocalPackage? owner;
     for (final package in packages) {
       if (p.isWithin(package.root, absolute) &&

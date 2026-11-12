@@ -68,7 +68,7 @@ resolution: workspace
       final result = await call();
       packages(result);
       final plan = jsonDecode(result.stdout as String) as Map;
-      expect(plan['mode'], 'selected');
+      expect(plan['mode'], 'selected', reason: jsonEncode(plan));
       expect(plan['changed_files'], ['packages/c/lib/value.dart']);
       expect(plan['total_tests'], 4);
       final selected = packages(result);
