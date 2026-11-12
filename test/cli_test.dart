@@ -1,0 +1,546 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:package_config/package_config.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+final project = Directory.current.path;
+late String cli;
+
+class Repo {
+  Repo(this.directory);
+  final Directory directory;
+  String get path => directory.path;
+
+  Future<void> write(String name, String content) async {
+    final file = File(p.join(path, name));
+    await file.parent.create(recursive: true);
+    await file.writeAsString(content);
+  }
+
+  Future<String> git(List<String> args) async {
+    final result = await Process.run('git', args, workingDirectory: path);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    return (result.stdout as String).trim();
+  }
+
+  Future<void> commit() async {
+    await git(['add', '.']);
+    await git(['commit', '-qm', 'fixture']);
+  }
+
+  Future<ProcessResult> call(List<String> args) =>
+      Process.run(cli, args, workingDirectory: path);
+
+  Future<Map<String, dynamic>> plan() async {
+    final result = await call(['select', '--base', 'baseline']);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    return jsonDecode(result.stdout as String) as Map<String, dynamic>;
+  }
+}
+
+void main() {
+  late Repo repo;
+  setUpAll(() async {
+    final build = await Directory.systemTemp.createTemp('dart_affected_cli');
+    addTearDown(() => build.delete(recursive: true));
+    cli = p.join(build.path, Platform.isWindows ? 'cli.exe' : 'cli');
+    final result = await Process.run(Platform.resolvedExecutable, [
+      'compile',
+      'exe',
+      p.join(project, 'bin/dart_affected.dart'),
+      '-o',
+      cli,
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+  });
+  setUp(() async {
+    repo = Repo(await Directory.systemTemp.createTemp('dart affected '));
+    await repo.git(['init', '-q']);
+    await repo.git(['config', 'user.email', 'fixture@example.invalid']);
+    await repo.git(['config', 'user.name', 'Fixture']);
+    await repo.write('.gitignore', '.dart_tool/\nignored.dart\n');
+    await repo.write(
+      'pubspec.yaml',
+      'name: fixture\nenvironment:\n  sdk: ^3.8.0\n',
+    );
+    final config = await loadPackageConfigUri(
+      File(p.join(project, '.dart_tool/package_config.json')).uri,
+    );
+    await repo.write(
+      '.dart_tool/package_config.json',
+      jsonEncode({
+        'configVersion': 2,
+        'packages': [
+          for (final package in config.packages)
+            {
+              'name': package.name,
+              'rootUri': package.root.toString(),
+              'packageUri': package.packageUriRoot.toString(),
+              'languageVersion': '3.8',
+            },
+          {
+            'name': 'fixture',
+            'rootUri': Directory(repo.path).uri.toString(),
+            'packageUri': 'lib/',
+            'languageVersion': '3.8',
+          },
+        ],
+      }),
+    );
+    await repo.write('lib/leaf.dart', 'int value = 1;\n');
+    await repo.write('lib/barrel.dart', "export 'leaf.dart';\n");
+    await repo.write(
+      'test/helper.dart',
+      "import 'package:fixture/barrel.dart';\n",
+    );
+    await repo.write(
+      'test/leaf_test.dart',
+      "import 'helper.dart';\nvoid main() {}\n",
+    );
+    await repo.write('test/other_test.dart', 'void main() {}\n');
+    await repo.commit();
+    await repo.git(['tag', 'baseline']);
+  });
+  tearDown(() async {
+    if (await repo.directory.exists()) {
+      await repo.directory.delete(recursive: true);
+    }
+  });
+
+  test(
+    'exports and helpers select only dependent tests and leave Git untouched',
+    () async {
+      await repo.write('lib/leaf.dart', 'int value = 2;\n');
+      final before = await repo.git(['status', '--porcelain']);
+      final plan = await repo.plan();
+      expect(plan['mode'], 'selected');
+      expect(plan['tests'], ['test/leaf_test.dart']);
+      expect(plan['total_tests'], 2);
+      expect(plan['changed_files'], ['lib/leaf.dart']);
+      expect(plan['base'], await repo.git(['rev-parse', 'baseline']));
+      expect(plan['head'], await repo.git(['rev-parse', 'HEAD']));
+      expect(await repo.git(['status', '--porcelain']), before);
+    },
+  );
+
+  test(
+    'includes committed, staged, unstaged, untracked tests and ignores ignored files',
+    () async {
+      await repo.write('lib/leaf.dart', 'int value = 3;\n');
+      await repo.commit();
+      await repo.write('test/staged_test.dart', 'void main() {}');
+      await repo.git(['add', 'test/staged_test.dart']);
+      await repo.write('test/other_test.dart', 'void main() { print(1); }');
+      await repo.write('test/new test_test.dart', 'void main() {}');
+      await repo.write('ignored.dart', 'invalid');
+      final plan = await repo.plan();
+      expect(plan['tests'], [
+        'test/leaf_test.dart',
+        'test/new test_test.dart',
+        'test/other_test.dart',
+        'test/staged_test.dart',
+      ]);
+      expect(plan['changed_files'], [
+        'lib/leaf.dart',
+        'test/new test_test.dart',
+        'test/other_test.dart',
+        'test/staged_test.dart',
+      ]);
+    },
+  );
+
+  test(
+    'parts, all conditional branches, deferred imports and cycles retain dependents',
+    () async {
+      await repo.write(
+        'lib/owner.dart',
+        "library owner;\npart 'piece.dart';\n",
+      );
+      await repo.write('lib/piece.dart', 'part of owner;\nint piece = 1;');
+      await repo.write('lib/io.dart', "import 'cycle.dart';");
+      await repo.write('lib/cycle.dart', "import 'io.dart';");
+      await repo.write('lib/web.dart', 'int web = 1;');
+      await repo.write(
+        'lib/conditional.dart',
+        "export 'leaf.dart' if (dart.library.io) 'io.dart' if (dart.library.html) 'web.dart';",
+      );
+      await repo.write(
+        'test/parts_test.dart',
+        "import 'package:fixture/owner.dart'; void main() {}",
+      );
+      await repo.write(
+        'test/condition_test.dart',
+        "import 'package:fixture/conditional.dart' deferred as c; void main() {}",
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write(
+        'lib/owner.dart',
+        "library owner;\npart 'piece.dart';\nint extra = 2;",
+      );
+      await repo.write('lib/web.dart', 'int web = 2;');
+      expect((await repo.plan())['tests'], [
+        'test/condition_test.dart',
+        'test/parts_test.dart',
+      ]);
+      for (final path in ['lib/io.dart', 'lib/cycle.dart', 'lib/piece.dart']) {
+        await repo.git(['reset', '--hard', 'baseline']);
+        final file = File(p.join(repo.path, path));
+        await file.writeAsString('${await file.readAsString()}\n');
+        expect((await repo.plan())['tests'], [
+          path == 'lib/piece.dart'
+              ? 'test/parts_test.dart'
+              : 'test/condition_test.dart',
+        ]);
+      }
+    },
+  );
+
+  test('uses the merge base rather than the requested branch tip', () async {
+    final branch = await repo.git(['branch', '--show-current']);
+    await repo.git(['checkout', '-qb', 'target']);
+    await repo.write('lib/leaf.dart', 'int value = 5;');
+    await repo.commit();
+    await repo.git(['checkout', '-q', branch]);
+    final result = await repo.call(['select', '--base', 'target']);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final plan = jsonDecode(result.stdout as String) as Map<String, dynamic>;
+    expect(plan['base'], await repo.git(['rev-parse', 'baseline']));
+    expect(plan['changed_files'], isEmpty);
+  });
+
+  test(
+    'deletions and renames preserve both paths and require a full plan',
+    () async {
+      await repo.git(['mv', 'lib/leaf.dart', 'lib/renamed.dart']);
+      var plan = await repo.plan();
+      expect(plan['mode'], 'full');
+      expect(plan['reason'], contains('rename'));
+      expect(plan['changed_files'], ['lib/leaf.dart', 'lib/renamed.dart']);
+      await repo.git(['reset', '--hard', 'baseline']);
+      await File(p.join(repo.path, 'lib/leaf.dart')).delete();
+      plan = await repo.plan();
+      expect(plan['mode'], 'full');
+      expect(plan['reason'], contains('delet'));
+    },
+  );
+
+  test(
+    'global inputs, unsupported roots, and unmapped source explain full plans',
+    () async {
+      for (final path in [
+        'pubspec.lock',
+        'assets/icon.png',
+        'test/goldens/image.png',
+        'lib/unmapped.dart',
+        '../outside',
+      ]) {
+        final name = path == '../outside' ? 'tool/setup.dart' : path;
+        await repo.write(
+          name,
+          name == 'pubspec.lock'
+              ? 'packages: {}'
+              : name.endsWith('.dart')
+              ? 'int unused = 1;'
+              : 'input',
+        );
+        final plan = await repo.plan();
+        expect(plan['mode'], 'full', reason: name);
+        expect(plan['reason'], isNotEmpty);
+        await File(p.join(repo.path, name)).delete();
+      }
+    },
+  );
+
+  test(
+    'unresolved directives and local dependencies cannot silently select nothing',
+    () async {
+      for (final uri in [
+        'missing.dart',
+        'package:',
+        'package:unknown/file.dart',
+        'package:fixture/missing.dart',
+      ]) {
+        await repo.write('lib/leaf.dart', "import '$uri';");
+        expect((await repo.plan())['reason'], contains('Unresolved'));
+      }
+      await repo.write('lib/leaf.dart', 'int value = 1;\n');
+      await repo.write(
+        'pubspec.yaml',
+        'name: fixture\ndependencies:\n  neighbor:\n    path: ../neighbor\n',
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      final plan = await repo.plan();
+      expect(plan['mode'], 'full');
+      expect(plan['reason'], contains('local dependenc'));
+    },
+  );
+
+  test(
+    'invalid history, malformed source and missing package config exit 65 without JSON',
+    () async {
+      var result = await repo.call(['select', '--base', 'missing-ref']);
+      expect(result.exitCode, 65);
+      expect(result.stdout, isEmpty);
+      await repo.write('lib/leaf.dart', 'int value = ;');
+      result = await repo.call(['select', '--base', 'baseline']);
+      expect(result.exitCode, 65);
+      expect(result.stderr, contains('lib/leaf.dart'));
+      result = await repo.call([
+        'run',
+        '--base',
+        'baseline',
+        '--allow-full',
+        '--',
+        Platform.resolvedExecutable,
+        '--version',
+      ]);
+      expect(result.exitCode, 65);
+      expect(result.stdout, isEmpty);
+      await File(p.join(repo.path, 'lib/leaf.dart')).writeAsBytes([0xff]);
+      expect((await repo.call(['select', '--base', 'baseline'])).exitCode, 65);
+      await repo.write('lib/leaf.dart', 'int value = 1;');
+      final configFile = File(
+        p.join(repo.path, '.dart_tool/package_config.json'),
+      );
+      final config =
+          jsonDecode(await configFile.readAsString()) as Map<String, dynamic>;
+      for (final package
+          in (config['packages'] as List).cast<Map<String, dynamic>>()) {
+        if (package['name'] == 'fixture') {
+          package['rootUri'] = 'https://example.invalid/fixture/';
+        }
+      }
+      await configFile.writeAsString(jsonEncode(config));
+      expect((await repo.call(['select', '--base', 'baseline'])).exitCode, 65);
+      await configFile.delete();
+      expect((await repo.call(['select', '--base', 'baseline'])).exitCode, 65);
+    },
+  );
+
+  test(
+    'implicitly loaded Flutter configuration and Dart fixtures require full plans',
+    () async {
+      for (final path in [
+        'test/flutter_test_config.dart',
+        'test/fixtures/input.dart',
+      ]) {
+        await repo.write(path, 'int input = 1;');
+        await repo.write(
+          'test/leaf_test.dart',
+          "import '${path.substring(5)}'; void main() {}",
+        );
+        await repo.commit();
+        await repo.git(['tag', '-f', 'baseline']);
+        await repo.write(path, 'int input = 2;');
+        expect((await repo.plan())['mode'], 'full', reason: path);
+      }
+    },
+  );
+
+  test(
+    'run skips empty plans, gates full plans and preserves literal arguments and exit status',
+    () async {
+      final recorder = File(p.join(repo.path, '.dart_tool', 'record.dart'));
+      await recorder.writeAsString(
+        "import 'dart:io'; import 'dart:convert'; void main(List<String> args) { File('record.json').writeAsStringSync(jsonEncode(args)); exit(23); }",
+      );
+      final command = [
+        '--',
+        Platform.resolvedExecutable,
+        recorder.path,
+        'one argument',
+        r'$(echo unsafe)',
+      ];
+      var result = await repo.call(['run', '--base', 'baseline', ...command]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(File(p.join(repo.path, 'record.json')).existsSync(), isFalse);
+      await repo.write('test/a space_test.dart', 'void main() {}');
+      result = await repo.call(['run', '--base', 'baseline', ...command]);
+      expect(result.exitCode, 23, reason: '${result.stderr}');
+      expect(
+        jsonDecode(await File(p.join(repo.path, 'record.json')).readAsString()),
+        ['one argument', r'$(echo unsafe)', 'test/a space_test.dart'],
+      );
+      await File(p.join(repo.path, 'record.json')).delete();
+      await repo.write('assets/data', 'changed');
+      result = await repo.call(['run', '--base', 'baseline', ...command]);
+      expect(result.exitCode, 65);
+      expect(File(p.join(repo.path, 'record.json')).existsSync(), isFalse);
+      result = await repo.call([
+        'run',
+        '--base',
+        'baseline',
+        '--allow-full',
+        ...command,
+      ]);
+      expect(result.exitCode, 23);
+      expect(
+        jsonDecode(await File(p.join(repo.path, 'record.json')).readAsString()),
+        ['one argument', r'$(echo unsafe)'],
+      );
+    },
+  );
+
+  test('usage errors exit 64', () async {
+    for (final args in [
+      <String>[],
+      ['select'],
+      ['select', '--base', 'baseline', '--head', 'HEAD'],
+      ['run', '--base', 'baseline'],
+      ['select', '--base', 'baseline', '--', 'dart'],
+    ]) {
+      expect((await repo.call(args)).exitCode, 64, reason: '$args');
+    }
+  });
+
+  test('ambiguous and unrelated merge bases exit 65', () async {
+    final tree = await repo.git(['rev-parse', 'HEAD^{tree}']);
+    final a = await repo.git([
+      'commit-tree',
+      tree,
+      '-p',
+      'baseline',
+      '-m',
+      'a',
+    ]);
+    final b = await repo.git([
+      'commit-tree',
+      tree,
+      '-p',
+      'baseline',
+      '-m',
+      'b',
+    ]);
+    final left = await repo.git([
+      'commit-tree',
+      tree,
+      '-p',
+      a,
+      '-p',
+      b,
+      '-m',
+      'left',
+    ]);
+    final right = await repo.git([
+      'commit-tree',
+      tree,
+      '-p',
+      b,
+      '-p',
+      a,
+      '-m',
+      'right',
+    ]);
+    await repo.git(['reset', '--hard', left]);
+    expect((await repo.call(['select', '--base', right])).exitCode, 65);
+    final orphan = await repo.git(['commit-tree', tree, '-m', 'orphan']);
+    expect((await repo.call(['select', '--base', orphan])).exitCode, 65);
+  });
+
+  test('nested package paths and execution use --root', () async {
+    final root = p.join(repo.path, 'packages', 'fixture');
+    await Directory(root).create(recursive: true);
+    for (final name in ['lib', 'test', 'pubspec.yaml', '.dart_tool']) {
+      final old = p.join(repo.path, name);
+      if (await Directory(old).exists()) {
+        await Directory(old).rename(p.join(root, name));
+      } else {
+        await File(old).rename(p.join(root, name));
+      }
+    }
+    await repo.write('.gitignore', '.dart_tool/\n');
+    final configFile = File(p.join(root, '.dart_tool/package_config.json'));
+    final config =
+        jsonDecode(await configFile.readAsString()) as Map<String, dynamic>;
+    for (final package
+        in (config['packages'] as List).cast<Map<String, dynamic>>()) {
+      if (package['name'] == 'fixture') {
+        package['rootUri'] = Directory(root).uri.toString();
+      }
+    }
+    await configFile.writeAsString(jsonEncode(config));
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    await repo.write('packages/fixture/lib/leaf.dart', 'int value = 2;');
+    final result = await repo.call([
+      'select',
+      '--base',
+      'baseline',
+      '--root',
+      root,
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final plan = jsonDecode(result.stdout as String) as Map<String, dynamic>;
+    expect(plan['mode'], 'selected');
+    expect(plan['tests'], ['test/leaf_test.dart']);
+    expect(plan['changed_files'], ['packages/fixture/lib/leaf.dart']);
+    final recorder = File(p.join(root, '.dart_tool', 'cwd.dart'));
+    await recorder.writeAsString(
+      "import 'dart:io'; void main() { print(Directory.current.path); }",
+    );
+    final run = await repo.call([
+      'run',
+      '--base',
+      'baseline',
+      '--root',
+      root,
+      '--',
+      Platform.resolvedExecutable,
+      recorder.path,
+    ]);
+    expect(run.exitCode, 0, reason: '${run.stderr}');
+    expect(
+      (run.stdout as String).trim(),
+      await Directory(root).resolveSymbolicLinks(),
+    );
+    await repo.write('outside.txt', 'input');
+    final outside = await repo.call([
+      'select',
+      '--base',
+      'baseline',
+      '--root',
+      root,
+    ]);
+    expect((jsonDecode(outside.stdout as String) as Map)['mode'], 'full');
+  });
+
+  test(
+    'workspace package configuration in the parent requires a full plan',
+    () async {
+      await repo.write(
+        'pubspec.yaml',
+        'name: fixture\nresolution: workspace\n',
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      final workspace = await Directory.systemTemp.createTemp('dart_workspace');
+      addTearDown(() => workspace.delete(recursive: true));
+      await Directory(p.join(workspace.path, '.dart_tool')).create();
+      await File(
+        p.join(repo.path, '.dart_tool/package_config.json'),
+      ).rename(p.join(workspace.path, '.dart_tool/package_config.json'));
+      final configFile = File(
+        p.join(workspace.path, '.dart_tool/package_config.json'),
+      );
+      final config =
+          jsonDecode(await configFile.readAsString()) as Map<String, dynamic>;
+      final packageRoot = p.join(workspace.path, 'fixture');
+      for (final package
+          in (config['packages'] as List).cast<Map<String, dynamic>>()) {
+        if (package['name'] == 'fixture') {
+          package['rootUri'] = Directory(packageRoot).uri.toString();
+        }
+      }
+      await configFile.writeAsString(jsonEncode(config));
+      await repo.directory.rename(packageRoot);
+      repo = Repo(Directory(packageRoot));
+      final plan = await repo.plan();
+      expect(plan['mode'], 'full');
+      expect(plan['reason'], contains('workspace'));
+    },
+  );
+}
