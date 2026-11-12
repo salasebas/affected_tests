@@ -50,6 +50,11 @@ Future<void> main(List<String> args) async {
   final repetitions = args.isEmpty ? 1 : int.parse(args.first);
   if (repetitions < 1) throw ArgumentError('Repetitions must be positive.');
   final project = Directory.current.path;
+  final snapshot =
+      jsonDecode(
+            await File(p.join(project, 'bench/results.json')).readAsString(),
+          )
+          as Map<String, dynamic>;
   final temporaryDirectory = await Directory.systemTemp.createTemp(
     'dart_affected_bench_',
   );
@@ -251,14 +256,13 @@ Future<void> main(List<String> args) async {
         );
       }
     }
-    stdout.writeln(
-      const JsonEncoder.withIndent('  ').convert({
-        'platform': Platform.operatingSystem,
-        'dart': Platform.version,
-        'fixtures': metadata,
-        'results': rows,
-      }),
-    );
+    snapshot.addAll({
+      'platform': Platform.operatingSystem,
+      'dart': Platform.version,
+      'fixtures': metadata,
+      'results': rows,
+    });
+    stdout.writeln(const JsonEncoder.withIndent('  ').convert(snapshot));
   } finally {
     await temp.delete(recursive: true);
   }

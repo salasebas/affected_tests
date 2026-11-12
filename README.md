@@ -138,6 +138,10 @@ A test-only edit selects one file. Fewer files do not guarantee a faster run.
 The results include process startup and show the cost of selection, including
 cases where it does not pay off.
 
+The separate [consumer pilot](bench/consumer.md) checks five ordinary upstream
+AppFlowy Editor changes against independent complete runs, then recommends
+whether to adopt selection for that project.
+
 ```sh
 dart run bench/run.dart
 ```

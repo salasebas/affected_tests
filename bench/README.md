@@ -5,6 +5,10 @@ Editor is the rich-text editor package used by AppFlowy, with 196 test files.
 The runner downloads pinned public source into temporary Git checkouts, changes
 those copies, and removes them when finished.
 
+For five ordinary commits from the same project's history, see the
+[consumer pilot](consumer.md). It reports selection usefulness, total execution
+cost, and an adoption decision separately from these controlled scenarios.
+
 ## Run it
 
 From this repository, with Git, Dart, Flutter, and network access available:
@@ -36,8 +40,15 @@ not its resolved commit.
 [`results.json`](results.json) is the checked-in snapshot behind the table below.
 Routine reruns go under ignored `build/bench/`. When publishing a new measurement,
 copy the reviewed output to `bench/results.json` and update this README together.
+Publish a complete two-fixture run when replacing the controlled measurements.
 Do not commit a growing collection of per-run files. The source projects and
 build outputs stay outside this repository.
+
+The same snapshot also holds the pilot under `consumer_pilot`, including exact
+lockfiles for replay. The top-level `results` below retain their original
+controlled measurements and dependency-resolution method.
+Each runner updates its own experiment and preserves the other experiment's
+published section.
 
 ## Fixtures and cases
 
