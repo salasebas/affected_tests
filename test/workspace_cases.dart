@@ -399,9 +399,25 @@ resolution: workspace
         'packages/b package/.dart_tool/package_config.json',
         jsonEncode(bConfig),
       );
+      Future<void> verifyRuntime() async {
+        final client = File(p.join(repo.path, '.dart_tool/client.dart'));
+        await client.writeAsString(
+          "import 'package:fixture/leaf.dart'; void main() { print(value); }",
+        );
+        for (final entry in {'.': '2', 'packages/b package': '100'}.entries) {
+          final process = await Process.run(Platform.resolvedExecutable, [
+            '--packages=${p.join(repo.path, entry.key, '.dart_tool/package_config.json')}',
+            client.path,
+          ], workingDirectory: repo.path);
+          expect(process.exitCode, 0, reason: '${process.stderr}');
+          expect((process.stdout as String).trim(), entry.value);
+        }
+      }
+
       await repo.commit();
       await repo.git(['tag', '-f', 'baseline']);
       await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+      await verifyRuntime();
       var result = await call();
       expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
       expect(packages(result).map((p) => p['tests']), [
@@ -440,6 +456,7 @@ resolution: workspace
       await repo.commit();
       await repo.git(['tag', '-f', 'baseline']);
       await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+      await verifyRuntime();
       result = await call();
       expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
       expect(packages(result).map((p) => p['tests']), [

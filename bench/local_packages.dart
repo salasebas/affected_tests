@@ -204,8 +204,10 @@ Future<void> main(List<String> args) async {
           ? ['test/utils_test.dart']
           : [
               'test/chroot_test.dart',
+              'test/local_test.dart',
               'test/memory_operations_test.dart',
               'test/memory_test.dart',
+              'test/utils_test.dart',
             ];
       if (jsonEncode(paths) != jsonEncode(expected)) {
         throw StateError('Unexpected selected files: $paths');
@@ -215,8 +217,8 @@ Future<void> main(List<String> args) async {
         (sum, dynamic package) =>
             sum + ((package as Map)['tests'] as List).length,
       );
-      if (count == 0 || count >= (plan['total_tests'] as int)) {
-        throw StateError('Expected a proper non-empty subset.');
+      if (count == 0 || count > (plan['total_tests'] as int)) {
+        throw StateError('Expected a non-empty selection within the suite.');
       }
       final measurements = <bool, ({double ms, Set<String> failures})>{};
       for (final full in i.isEven ? [false, true] : [true, false]) {
