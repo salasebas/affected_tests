@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'src/execution.dart';
+
 const fixtures = [
   (
     name: 'args',
@@ -34,21 +36,6 @@ const fixtures = [
   ),
 ];
 
-Future<ProcessResult> command(
-  String executable,
-  List<String> args,
-  String cwd, {
-  bool allowFailure = false,
-}) async {
-  final result = await Process.run(executable, args, workingDirectory: cwd);
-  if (!allowFailure && result.exitCode != 0) {
-    throw StateError(
-      '$executable ${args.join(' ')}\n${result.stdout}\n${result.stderr}',
-    );
-  }
-  return result;
-}
-
 Future<void> main(List<String> args) async {
   final fixtureNames = fixtures.map((fixture) => fixture.name).toList();
   if (args.length > 2 ||
@@ -63,6 +50,11 @@ Future<void> main(List<String> args) async {
   final repetitions = args.isEmpty ? 1 : int.parse(args.first);
   if (repetitions < 1) throw ArgumentError('Repetitions must be positive.');
   final project = Directory.current.path;
+  final snapshot =
+      jsonDecode(
+            await File(p.join(project, 'bench/results.json')).readAsString(),
+          )
+          as Map<String, dynamic>;
   final temporaryDirectory = await Directory.systemTemp.createTemp(
     'dart_affected_bench_',
   );
@@ -147,55 +139,6 @@ Future<void> main(List<String> args) async {
         '--reporter',
         'json',
       ];
-      Future<({double ms, Set<String> failures})> tests(
-        List<String> paths,
-        bool shouldPass,
-      ) async {
-        final watch = Stopwatch()..start();
-        final result = await command(
-          fixture.runner,
-          [...testArgs, ...paths],
-          root,
-          allowFailure: true,
-        );
-        watch.stop();
-        final names = <int, String>{};
-        final suites = <int, String>{};
-        final failures = <String>{};
-        for (final line in const LineSplitter().convert(
-          result.stdout as String,
-        )) {
-          if (!line.startsWith('{')) continue;
-          final event = jsonDecode(line) as Map<String, dynamic>;
-          if (event['type'] == 'suite') {
-            final suite = event['suite'] as Map<String, dynamic>;
-            final suitePath = suite['path'] as String;
-            final uri = Uri.parse(suitePath);
-            final path = uri.scheme == 'file' ? uri.toFilePath() : suitePath;
-            suites[suite['id'] as int] = p.isAbsolute(path)
-                ? p.relative(path, from: root)
-                : path;
-          }
-          if (event['type'] == 'testStart') {
-            final test = event['test'] as Map<String, dynamic>;
-            names[test['id'] as int] =
-                '${suites[test['suiteID']]}: ${test['name']}';
-          }
-          if (event['type'] == 'testDone' &&
-              event['result'] != 'success' &&
-              event['skipped'] != true) {
-            failures.add(names[event['testID']] ?? 'unknown test');
-          }
-        }
-        if ((result.exitCode == 0) != shouldPass ||
-            (!shouldPass && failures.isEmpty)) {
-          throw StateError(
-            'Unexpected test result (${result.exitCode}):\n${result.stdout}\n${result.stderr}',
-          );
-        }
-        return (ms: watch.elapsedMicroseconds / 1000, failures: failures);
-      }
-
       double median(List<double> values) {
         values.sort();
         final middle = values.length ~/ 2;
@@ -204,7 +147,12 @@ Future<void> main(List<String> args) async {
             : (values[middle - 1] + values[middle]) / 2;
       }
 
-      final baseline = await tests([], true);
+      final baseline = await runTests(
+        fixture.runner,
+        testArgs,
+        root,
+        shouldPass: true,
+      );
       final leaf = File(p.join(root, fixture.leaf));
       final original = await leaf.readAsString();
       if (!original.contains(fixture.before)) {
@@ -263,8 +211,18 @@ Future<void> main(List<String> args) async {
           final selectedTimes = <double>[];
           final fullTimes = <double>[];
           for (var i = 0; i < repetitions; i++) {
-            final targeted = await tests(selected, scenario != 'regression');
-            final full = await tests([], scenario != 'regression');
+            final targeted = await runTests(
+              fixture.runner,
+              [...testArgs, ...selected],
+              root,
+              shouldPass: scenario != 'regression',
+            );
+            final full = await runTests(
+              fixture.runner,
+              testArgs,
+              root,
+              shouldPass: scenario != 'regression',
+            );
             if (targeted.failures.length != full.failures.length ||
                 !targeted.failures.containsAll(full.failures)) {
               throw StateError(
@@ -298,14 +256,13 @@ Future<void> main(List<String> args) async {
         );
       }
     }
-    stdout.writeln(
-      const JsonEncoder.withIndent('  ').convert({
-        'platform': Platform.operatingSystem,
-        'dart': Platform.version,
-        'fixtures': metadata,
-        'results': rows,
-      }),
-    );
+    snapshot.addAll({
+      'platform': Platform.operatingSystem,
+      'dart': Platform.version,
+      'fixtures': metadata,
+      'results': rows,
+    });
+    stdout.writeln(const JsonEncoder.withIndent('  ').convert(snapshot));
   } finally {
     await temp.delete(recursive: true);
   }

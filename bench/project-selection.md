@@ -44,9 +44,9 @@ promise that a larger fixture produces a larger speedup.
 
 ## Other projects considered
 
-- [The complete AppFlowy app](https://github.com/AppFlowy-IO/AppFlowy) includes Rust and local Flutter packages. That is a useful workspace follow-up, but exceeds v1's package-local selection boundary.
+- [The complete AppFlowy app](https://github.com/AppFlowy-IO/AppFlowy) includes Rust and local Flutter packages, which exceed v1's package-local selection boundary.
 - [Google's Pinball app](https://github.com/flutter/pinball/blob/main/pubspec.yaml) has several local path dependencies. Removing those dependencies would change the project being measured.
-- [Zulip's Flutter app](https://github.com/zulip/zulip-flutter/blob/main/pubspec.yaml) currently has a local `zulip_plugin` dependency and requires a development Dart SDK. It needs a separate compatible fixture plan.
+- [Zulip's Flutter app](https://github.com/zulip/zulip-flutter/blob/main/pubspec.yaml) currently has a local `zulip_plugin` dependency and requires a development Dart SDK.
 - [VGV's Slide Puzzle](https://github.com/VGVentures/slide_puzzle/blob/main/pubspec.yaml) requires Dart below 3. It would require a separate old Flutter SDK.
 
 AppFlowy Editor provides a public company-maintained Flutter suite while keeping
