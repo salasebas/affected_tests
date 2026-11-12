@@ -28,6 +28,8 @@ SDK and dependency versions, selected paths, selector samples, test times, and
 failed test identities. Dependency resolution uses currently available
 compatible versions, including an upstream Git dependency. Use the recorded SDK
 and compare dependency versions when reproducing a published result.
+The Git lint dependency follows `main`; the output records its package version,
+not its resolved commit.
 
 ## Keep one published result in Git
 
