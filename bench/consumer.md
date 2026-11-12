@@ -203,29 +203,10 @@ At the isolated-source revision, 162 of 192 test files directly import
 [`appflowy_editor.dart`](https://github.com/AppFlowy-IO/appflowy-editor/blob/de34eee2816603af5400a52eed602919c0135944/lib/appflowy_editor.dart).
 That public entry point exports core, editor, and extension modules. A
 file-level graph follows every export, so a narrow implementation change can
-reach most tests through that entry point or a shared helper. Caching the same
-graph would preserve that reach.
+reach most tests through that entry point or a shared helper.
 
 The pilot covers the editor package's in-process unit and widget tests.
 Application builds, native integration tests, workspaces, local packages, and
 runtime file access need separate evidence. Matching the one injected regression
 checks a known failure; it cannot establish that every possible regression will
 be selected.
-
-## Follow-up decisions
-
-Ordinary selector observations ranged from 302 to 1,844 ms. Executing the
-selected source-change tests took 33.2 to 66.0 s. Measure those tests' duration
-and concurrency before choosing an execution optimization. These totals do not
-identify a parsing bottleneck or demonstrate that sharding will help.
-Executing tests accounts for at least 97% of each selected source-change
-workflow. Execution is the observed bottleneck; per-file durations are still
-needed to decide whether grouping would help.
-
-| Issue | What this pilot supports |
-| --- | --- |
-| [#2: directive cache](https://github.com/salasebas/dart_affected/issues/2) | Profile the selector's stages before adding a cache. Its total elapsed cost bounds the available saving; caching preserves the same broad graph reach. |
-| [#3: workspaces and local packages](https://github.com/salasebas/dart_affected/issues/3) | This single-root package does not measure that boundary. Prioritize it when a real consumer is blocked by local package dependencies. |
-| [#4: per-file runtime evidence](https://github.com/salasebas/dart_affected/issues/4) | Keep it optional. Broad static selection motivates an experiment, but this pilot supplies no coverage attribution or safe-pruning evidence. |
-| [#5: duration-based groups](https://github.com/salasebas/dart_affected/issues/5) | Measure per-file durations and existing runner concurrency first. Whole-run times cannot show whether extra groups will improve balance after worker preparation costs. |
-| [#6: publishing and Action](https://github.com/salasebas/dart_affected/issues/6) | Distribution can make adoption easier. The timing experiment does not establish a performance benefit from packaging. |
