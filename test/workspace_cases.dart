@@ -149,11 +149,11 @@ resolution: workspace
       await workspace();
       await repo.write(
         'packages/c/lib/value.dart',
-        "export 'package:b/value.dart'; part 'piece.dart';",
+        "export 'package:b/value.dart'; part '../../b package/lib/piece.dart';",
       );
       await repo.write(
-        'packages/c/lib/piece.dart',
-        'part of "value.dart"; int value = 1;',
+        'packages/b package/lib/piece.dart',
+        'part of "../../c/lib/value.dart"; int value = 1;',
       );
       await repo.write(
         'packages/b package/lib/value.dart',
@@ -166,8 +166,8 @@ resolution: workspace
       await repo.commit();
       await repo.git(['tag', '-f', 'baseline']);
       await repo.write(
-        'packages/c/lib/piece.dart',
-        'part of "value.dart"; int value = 2;',
+        'packages/b package/lib/piece.dart',
+        'part of "../../c/lib/value.dart"; int value = 2;',
       );
       expect(packages(await call()).map((p) => (p['tests'] as List).length), [
         1,

@@ -38,10 +38,17 @@ Future<Map<String, Object>> selectWorkspace(
         graph.edge(absolute(dependent), target);
       }
     }
+    graph.parts.addAll(local.parts.map(absolute));
+    for (final entry in local.partOwners.entries) {
+      graph.partOwners
+          .putIfAbsent(absolute(entry.key), () => {})
+          .addAll(entry.value.map(absolute));
+    }
     packageTests[package.name] = local.tests.map(absolute).toSet();
     graph.tests.addAll(packageTests[package.name]!);
     graph.problems.addAll(local.problems);
   }
+  graph.validateParts();
   final changed = changes.paths.toList()..sort();
   final sources = <String>[];
   var reason =

@@ -10,6 +10,8 @@ class SourceGraph {
   final dependents = <String, Set<String>>{};
   final tests = <String>{};
   final problems = <String>[];
+  final parts = <String>{};
+  final partOwners = <String, Set<String>>{};
 
   void edge(String from, String to) {
     dependents.putIfAbsent(to, () => {}).add(from);
@@ -24,6 +26,14 @@ class SourceGraph {
       }
     }
     return reached.intersection(tests);
+  }
+
+  void validateParts() {
+    for (final part in parts) {
+      if (partOwners[part]?.length != 1) {
+        problems.add('Unresolved or ambiguous part owner: $part.');
+      }
+    }
   }
 
   static Future<SourceGraph> build(
@@ -231,8 +241,6 @@ class SourceGraph {
       return path;
     }
 
-    final parts = <String>{};
-    final owners = <String, Set<String>>{};
     for (final entry in files.entries) {
       final path = entry.key;
       final parsed = parseString(
@@ -259,11 +267,11 @@ class SourceGraph {
             graph.edge(path, dependency);
             if (directive is PartDirective) {
               graph.edge(dependency, path);
-              owners.putIfAbsent(dependency, () => {}).add(path);
+              graph.partOwners.putIfAbsent(dependency, () => {}).add(path);
             }
           }
         } else if (directive is PartOfDirective) {
-          parts.add(path);
+          graph.parts.add(path);
           if (directive.uri != null) {
             final owner = resolve(path, directive.uri!.stringValue);
             if (owner != null) graph.edge(path, owner);
@@ -271,11 +279,7 @@ class SourceGraph {
         }
       }
     }
-    for (final part in parts) {
-      if (owners[part]?.length != 1) {
-        graph.problems.add('Unresolved or ambiguous part owner: $part.');
-      }
-    }
+    if (localRoots == null) graph.validateParts();
     return graph;
   }
 }
