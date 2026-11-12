@@ -78,7 +78,12 @@ Future<void> main(List<String> arguments) async {
       help:
           'Directory containing Flutter SDKs by version, with bin/flutter inside each version directory.',
     )
-    ..addOption('case', allowed: cases.map((item) => item.id).toList());
+    ..addOption('case', allowed: cases.map((item) => item.id).toList())
+    ..addFlag(
+      'refresh-dependencies',
+      negatable: false,
+      help: 'Resolve dependencies again instead of replaying published locks.',
+    );
   final options = parser.parse(arguments);
   final project = Directory.current.path;
   if (options.rest.isNotEmpty) {
@@ -87,6 +92,13 @@ Future<void> main(List<String> arguments) async {
     return;
   }
   final requested = options.option('case');
+  final snapshot =
+      jsonDecode(
+            await File(p.join(project, 'bench/results.json')).readAsString(),
+          )
+          as Map<String, dynamic>;
+  final publishedCases =
+      (snapshot['consumer_pilot']?['cases'] as List?) ?? const [];
   final chosen = cases
       .where((item) => requested == null || item.id == requested)
       .toList();
@@ -191,7 +203,24 @@ Future<void> main(List<String> arguments) async {
       ]);
       await git(['checkout', '--quiet', '--detach', 'FETCH_HEAD']);
       final runner = runners[item.sdk]!;
-      await command(runner, ['pub', 'get'], root);
+      final lockfile = File(p.join(root, 'pubspec.lock'));
+      String? publishedLock;
+      if (!options.flag('refresh-dependencies')) {
+        for (final row in publishedCases) {
+          if (row['id'] == item.id && row['head'] == item.head) {
+            publishedLock = row['dependency_lockfile'] as String;
+          }
+        }
+      }
+      if (publishedLock != null) {
+        await lockfile.writeAsString(publishedLock);
+      }
+      await command(runner, [
+        'pub',
+        'get',
+        if (publishedLock != null) '--enforce-lockfile',
+      ], root);
+      final resolvedLock = await lockfile.readAsString();
       final restored = [
         'analysis_options.yaml',
         'example/analysis_options.yaml',
@@ -244,10 +273,11 @@ Future<void> main(List<String> arguments) async {
           root,
           shouldPass: injection == null,
         );
-        if (full.failures.length != targeted.failures.length ||
+        if (full.exitCode != targeted.exitCode ||
+            full.failures.length != targeted.failures.length ||
             !full.failures.containsAll(targeted.failures)) {
           throw StateError(
-            'Selected and full failure identities differ: ${targeted.failures} / ${full.failures}',
+            'Selected and full results differ: exit ${targeted.exitCode} / ${full.exitCode}; failures ${targeted.failures} / ${full.failures}',
           );
         }
         final selectorMs = timer.elapsedMicroseconds / 1000;
@@ -263,6 +293,7 @@ Future<void> main(List<String> arguments) async {
           'restored_after_pub_get': restored,
           'dependency_versions': dependencies.versions,
           'git_dependency_revisions': dependencies.gitRevisions,
+          'dependency_lockfile': resolvedLock,
           'plan': plan,
           'selector_ms': selectorMs,
           'full_test_ms': full.ms,
@@ -295,17 +326,15 @@ Future<void> main(List<String> arguments) async {
         );
       }
     }
-    final snapshot =
-        jsonDecode(
-              await File(p.join(project, 'bench/results.json')).readAsString(),
-            )
-            as Map<String, dynamic>;
     snapshot['consumer_pilot'] = {
       'complete': chosen.length == cases.length,
       'measured_at_utc': DateTime.now().toUtc().toIso8601String(),
       'selector_revision': selectorRevision,
       'selector_dependency_versions': selectorDependencies.versions,
       'selector_git_dependency_revisions': selectorDependencies.gitRevisions,
+      'selector_lockfile': await File(
+        p.join(project, 'pubspec.lock'),
+      ).readAsString(),
       'platform': Platform.operatingSystem,
       'selector_dart': Platform.version,
       'sdk_versions': sdkVersions,
