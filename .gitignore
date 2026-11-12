@@ -7,7 +7,7 @@ build/
 pubspec.lock
 
 # Coverage
-coverage/
+/coverage/
 
 # IDE and OS
 .idea/

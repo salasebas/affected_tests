@@ -1,0 +1,9 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+void main() {
+  test('runtime config is enabled', () async {
+    expect((await File('config/value.txt').readAsString()).trim(), 'enabled');
+  });
+}

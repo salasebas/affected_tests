@@ -1,0 +1,24 @@
+import 'dart:isolate';
+
+import 'package:coverage_fixture/spawn_leaf.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('spawned group returns 44', () async {
+    expect(await Isolate.run(spawnValue), 44);
+  });
+  test('spawnUri returns 55 and exits', () async {
+    final messages = ReceivePort();
+    final exits = ReceivePort();
+    await Isolate.spawnUri(
+      Uri.parse('package:coverage_fixture/worker.dart'),
+      [],
+      messages.sendPort,
+      onExit: exits.sendPort,
+    );
+    expect(await messages.first, 55);
+    await exits.first;
+    messages.close();
+    exits.close();
+  });
+}

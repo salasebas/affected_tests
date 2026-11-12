@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:args/args.dart';
 import 'package:dart_affected/src/execution.dart';
 import 'package:dart_affected/src/selector.dart';
+import 'package:dart_affected/src/workspace.dart';
 
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser(allowTrailingOptions: false)
@@ -12,6 +13,17 @@ Future<void> main(List<String> arguments) async {
       help: 'Git ref to compare with HEAD through their merge base.',
     )
     ..addOption('root', defaultsTo: '.', help: 'Package directory.')
+    ..addFlag(
+      'workspace',
+      negatable: false,
+      help: 'Select across resolved local packages.',
+    )
+    ..addMultiOption(
+      'package',
+      splitCommas: false,
+      help:
+          'Limit --workspace to --root, these roots, and their resolved local packages; disables repository discovery.',
+    )
     ..addOption(
       'timings',
       help:
@@ -88,11 +100,20 @@ Future<void> main(List<String> arguments) async {
         'Use select --base <ref>, or run --base <ref> [--allow-full] -- <test command>.',
       );
     }
+    final workspace = options.flag('workspace');
+    if ((!workspace && options.multiOption('package').isNotEmpty) ||
+        (workspace && scheduling)) {
+      throw const FormatException(
+        '--package requires --workspace; workspace timing is not supported.',
+      );
+    }
     if (scheduling) validateTimedCommand(testCommand, shards!);
     Map<String, Object> plan;
     final root = options.option('root')!;
     try {
-      plan = await selectPlan(root, base);
+      plan = workspace
+          ? await selectWorkspace(root, base, options.multiOption('package'))
+          : await selectPlan(root, base);
     } on Exception catch (error) {
       stderr.writeln('dart_affected: $error');
       exitCode = 65;
@@ -110,6 +131,10 @@ Future<void> main(List<String> arguments) async {
             : 'Full suite requires --allow-full. No tests were launched.',
       );
       exitCode = 65;
+      return;
+    }
+    if (workspace) {
+      exitCode = await runWorkspace(plan, testCommand);
       return;
     }
     final tests = plan['tests']! as List<String>;

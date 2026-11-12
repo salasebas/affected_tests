@@ -1,0 +1,8 @@
+import 'package:coverage_fixture/failure_leaf.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('skipped call supplies no evidence', () {
+    expect(failureValue(), 77);
+  }, skip: true);
+}

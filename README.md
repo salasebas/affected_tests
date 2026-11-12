@@ -3,7 +3,7 @@
 [![CI](https://github.com/salasebas/dart_affected/actions/workflows/ci.yml/badge.svg)](https://github.com/salasebas/dart_affected/actions/workflows/ci.yml)
 [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
 
-Select and run affected test files in one Dart or Flutter package.
+Select and run affected test files in Dart or Flutter packages.
 
 ```sh
 dart_affected select --base origin/main
@@ -14,8 +14,8 @@ The CLI builds a dependency graph from your current `lib/` and `test/` sources.
 It follows imports, exports, parts, and every conditional branch, then selects
 the tests that reach a changed file. It does not need an earlier test run.
 
-**Status:** working v1, not yet published to pub.dev. Selection is package-local
-and conservative. Unknown inputs stop execution or require an explicit full run.
+**Status:** working v1, not yet published to pub.dev. Prepared local packages can
+opt into `--workspace`. Unknown inputs stop execution or require a full run.
 
 ## Install from source
 
@@ -101,6 +101,79 @@ Use a command that runs your complete suite.
 | Invalid inputs, or full run without `--allow-full` or with `--timings` | 65 |
 | Executed test command | Its exit status |
 
+## Select across local packages
+
+Prepare dependencies before selection. For a Pub workspace, run `dart pub get`
+once at its root. For separate path packages, prepare each package.
+
+```sh
+dart_affected select --base origin/main --workspace
+dart_affected run --base origin/main --workspace -- dart test
+```
+
+`--workspace` discovers tracked and untracked non-ignored `pubspec.yaml` files
+in the Git repository. Each package must have valid resolved metadata. It follows
+workspace members and path dependencies declared in manifests or lockfiles.
+Ownership and import
+resolution come from `package_config`, rather than directory names. Missing
+packages or conflicting resolutions exit 65 without a plan. Selection remains
+read-only. All packages must be inside the same Git repository.
+Package names must be unique within the scope.
+
+For a deliberate subset, supply additional roots with repeated `--package`.
+Paths are relative to the invoking directory. This replaces repository-wide
+manifest discovery with `--root`, the supplied roots, and their resolved local
+packages. Include every consumer whose tests you want to protect. A change
+outside that scope requires a full plan for the scoped packages.
+Shared workspace metadata is still inspected when the workspace root's tests
+are outside the scope. Workspace globs discover directories on disk and require
+every member to match the prepared resolution.
+
+```sh
+dart_affected select --base origin/main --workspace --root packages/app \
+  --package packages/shared --package packages/other_app
+```
+
+The opt-in workspace plan replaces the single-package `tests` field with
+`packages`. Other top-level fields retain their meaning. Each package has this
+shape, including packages with no selected tests:
+
+```json
+{
+  "name": "app",
+  "root": "packages/app",
+  "working_directory": "/checkout/packages/app",
+  "tests": ["test/cart_test.dart"],
+  "total_tests": 12
+}
+```
+
+`root` is repository-relative, `working_directory` is absolute, and `tests`
+is package-relative. Packages are sorted by `root`, and test paths are sorted.
+The top-level `total_tests` counts all files across packages. Edges cross local
+imports and exports, including every conditional branch, parts, and cycles.
+Tests keep their package's nearest Flutter test configuration. Every import in a
+test's dependency chain uses that test package's resolution, including imports
+inside dependencies. Hosted dependency libraries are followed when imported;
+their tests never join the runnable scope. Identical resolutions share a graph.
+
+Execution visits packages sequentially in plan order, using the command you
+supply from each package's directory. Supply a command that works for every
+package in the scope. Use separate scopes when packages require different SDKs
+or runners. No runner is inferred. Empty groups launch nothing.
+All non-empty groups run even if one fails, and the first nonzero exit status is returned. A full plan still requires
+`--allow-full` and runs the command without appended paths in every scoped
+package, including packages with no discovered test files. The supplied complete
+command must handle those packages. Timed execution is currently single-package
+only.
+
+Manifests, lockfiles, overrides, shared configuration, unknown paths, deletions,
+and renames require a full plan across the scope. Local dependencies outside
+the repository and `pubspec_overrides.yaml` also
+require a full plan. Malformed metadata fails before a plan. Ordinary
+single-package commands retain the existing JSON and conservative local-package
+fallback.
+
 ## Balance selected files with timing history
 
 Timing and parallel workers are opt in. The existing `select` output and
@@ -171,7 +244,8 @@ Extra shards remain opt in until a real suite shows a repeatable end-to-end gain
 ## Selection boundaries
 
 Relative and this package's `package:` URIs are resolved with `package_config`.
-SDK and external hosted dependencies are graph boundaries. Generated Dart files
+SDK libraries are graph boundaries. In single-package mode, external hosted
+dependencies are also boundaries. Generated Dart files
 are parsed like other sources. Test helpers and cycles are included.
 Tests also depend on their nearest `flutter_test_config.dart`, including a
 configuration at the package root. Its imported helpers retain those tests.
@@ -180,7 +254,7 @@ These inputs require a full plan:
 
 - Deletions, renames, file type changes, and unmerged paths.
 - Dart sources with no mapped dependent test, unresolved directives, and symlinks.
-- Local path dependencies and Dart workspaces, including transitive path dependencies recorded in the lockfile.
+- Local path dependencies and Dart workspaces in single-package mode. Use `--workspace` to follow prepared packages in the same repository.
 - Manifests, lockfiles, overrides, SDK selection, test configuration, and code-generation configuration.
 - Assets, fixtures, goldens, native files, localization inputs, and other paths outside the supported Dart source roots.
 
@@ -212,6 +286,11 @@ whether to adopt selection for that project.
 ```sh
 dart run bench/run.dart
 ```
+
+See the [local-package benchmark](bench/local-packages.md) for an additional
+public dependency setup, [selection research](bench/selection-research.md) for
+related tools, and the [coverage experiment](bench/coverage.md) for the limits of
+runtime dependency evidence. Coverage does not remove tests from selection.
 
 ## Development
 
