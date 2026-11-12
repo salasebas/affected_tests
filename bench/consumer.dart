@@ -180,6 +180,32 @@ Future<void> main(List<String> arguments) async {
       }
     }
     sharedPreparation.stop();
+    final pilot = <String, Object?>{
+      'complete': false,
+      'measured_at_utc': DateTime.now().toUtc().toIso8601String(),
+      'selector_revision': selectorRevision,
+      'selector_dependency_versions': selectorDependencies.versions,
+      'selector_git_dependency_revisions': selectorDependencies.gitRevisions,
+      'selector_lockfile': await File(
+        p.join(project, 'pubspec.lock'),
+      ).readAsString(),
+      'platform': Platform.operatingSystem,
+      'platform_version': Platform.operatingSystemVersion,
+      'selector_dart': Platform.version,
+      'sdk_versions': sdkVersions,
+      'shared_preparation_ms': sharedPreparation.elapsedMicroseconds / 1000,
+      'repetitions': 1,
+      'execution_order': 'separate full baseline, then selected and full',
+      'cases': rows,
+    };
+    snapshot['consumer_pilot'] = pilot;
+    final checkpoint = File(
+      p.join(project, 'build/bench/consumer-progress.json'),
+    );
+    await checkpoint.parent.create(recursive: true);
+    await checkpoint.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(snapshot),
+    );
     for (final item in chosen) {
       stderr.writeln('Preparing ${item.id}: ${item.head}');
       final preparation = Stopwatch()..start();
@@ -204,16 +230,20 @@ Future<void> main(List<String> arguments) async {
       await git(['checkout', '--quiet', '--detach', 'FETCH_HEAD']);
       final runner = runners[item.sdk]!;
       final lockfile = File(p.join(root, 'pubspec.lock'));
+      final exampleLockfile = File(p.join(root, 'example/pubspec.lock'));
       String? publishedLock;
+      String? publishedExampleLock;
       if (!options.flag('refresh-dependencies')) {
         for (final row in publishedCases) {
           if (row['id'] == item.id && row['head'] == item.head) {
             publishedLock = row['dependency_lockfile'] as String;
+            publishedExampleLock = row['example_dependency_lockfile'] as String;
           }
         }
       }
       if (publishedLock != null) {
         await lockfile.writeAsString(publishedLock);
+        await exampleLockfile.writeAsString(publishedExampleLock!);
       }
       await command(runner, [
         'pub',
@@ -221,6 +251,12 @@ Future<void> main(List<String> arguments) async {
         if (publishedLock != null) '--enforce-lockfile',
       ], root);
       final resolvedLock = await lockfile.readAsString();
+      final resolvedExampleLock = await exampleLockfile.readAsString();
+      if (publishedLock != null &&
+          (resolvedLock != publishedLock ||
+              resolvedExampleLock != publishedExampleLock)) {
+        throw StateError('Dependency setup changed a published lockfile.');
+      }
       final restored = [
         'analysis_options.yaml',
         'example/analysis_options.yaml',
@@ -294,6 +330,10 @@ Future<void> main(List<String> arguments) async {
           'dependency_versions': dependencies.versions,
           'git_dependency_revisions': dependencies.gitRevisions,
           'dependency_lockfile': resolvedLock,
+          'example_dependency_lockfile': resolvedExampleLock,
+          'dependency_resolution': publishedLock == null
+              ? 'fresh public resolution'
+              : 'published lockfiles',
           'plan': plan,
           'selector_ms': selectorMs,
           'full_test_ms': full.ms,
@@ -304,6 +344,9 @@ Future<void> main(List<String> arguments) async {
           'failed_tests': full.failures.toList()..sort(),
           'injection': injection,
         });
+        await checkpoint.writeAsString(
+          const JsonEncoder.withIndent('  ').convert(snapshot),
+        );
         stderr.writeln(
           '$id: ${plan['mode']} ${selected.length}/${plan['total_tests']}; selected and full agree (${full.failures.length} failures)',
         );
@@ -326,24 +369,11 @@ Future<void> main(List<String> arguments) async {
         );
       }
     }
-    snapshot['consumer_pilot'] = {
-      'complete': chosen.length == cases.length,
-      'measured_at_utc': DateTime.now().toUtc().toIso8601String(),
-      'selector_revision': selectorRevision,
-      'selector_dependency_versions': selectorDependencies.versions,
-      'selector_git_dependency_revisions': selectorDependencies.gitRevisions,
-      'selector_lockfile': await File(
-        p.join(project, 'pubspec.lock'),
-      ).readAsString(),
-      'platform': Platform.operatingSystem,
-      'selector_dart': Platform.version,
-      'sdk_versions': sdkVersions,
-      'shared_preparation_ms': sharedPreparation.elapsedMicroseconds / 1000,
-      'repetitions': 1,
-      'execution_order': 'separate full baseline, then selected and full',
-      'cases': rows,
-    };
-    stdout.writeln(const JsonEncoder.withIndent('  ').convert(snapshot));
+    pilot['complete'] = chosen.length == cases.length;
+    pilot['measured_at_utc'] = DateTime.now().toUtc().toIso8601String();
+    final output = const JsonEncoder.withIndent('  ').convert(snapshot);
+    await checkpoint.writeAsString(output);
+    stdout.writeln(output);
   } finally {
     await temp.delete(recursive: true);
   }
