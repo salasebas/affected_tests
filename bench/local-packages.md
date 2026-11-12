@@ -71,15 +71,15 @@ that original setup with an explicit scope:
 ## Results
 
 Measured on 2026-11-12, macOS, Apple M5 Pro, Dart 3.14.0. The selector
-source is `ce4847a44d31c82b41d26b9310768e5d026d9cbd`. Each row contains three paired
+source is `6e8e17f36448e1e1c09588cbd0201315d22e3d53`. Each row contains three paired
 observations with alternating execution order. Values below are medians; workflow
 medians use each observation's complete selection-plus-execution sum.
 
 | Case | Selected files | Selector | Selection + tests | Complete suite |
 | --- | ---: | ---: | ---: | ---: |
-| Source change | 5/5 | 205 ms | 13.25 s | 13.08 s |
-| Test-only change | 1/5 | 232 ms | 0.78 s | 12.95 s |
-| Injected regression | 5/5 | 217 ms | 13.39 s | 13.17 s |
+| Source change | 5/5 | 198 ms | 13.35 s | 12.92 s |
+| Test-only change | 1/5 | 233 ms | 0.73 s | 12.43 s |
+| Injected regression | 5/5 | 224 ms | 12.91 s | 12.87 s |
 
 The test-only case demonstrates a useful reduction in this sample. Source
 selection retains all five files because the test framework reaches the local
@@ -93,13 +93,14 @@ failure, `file: test/memory_operations_test.dart: Read operations invoke opHandl
 No observed failure lay outside the selected files. This bounded mutation
 does not prove protection against every possible regression.
 
-Because this source selection retains all five files, regression agreement
-checks execution wiring rather than narrower source selection. The CLI fixtures
-exercise cross-package edges independently. This public fixture demonstrates
-its original local dependency setup and the test-only execution gain.
+Because source selection retains all five files, regression agreement checks
+execution wiring rather than narrower source selection. The CLI fixtures exercise
+cross-package edges independently. This fixture demonstrates its original local
+dependency setup and the test-only execution gain. The later full-command
+dispatch fix does not change the measured selection path.
 
-Preparation took 5.57 s; the initial complete warm-up took
-14.88 s. Both are excluded from the table. Test-file counts
+Preparation took 5.51 s; the initial complete warm-up took
+14.91 s. Both are excluded from the table. Test-file counts
 are not test-case counts, and the memory/chroot files remain indivisible. These
 are local warmed observations on one host, with possible machine activity and
 filesystem cache effects. They do not predict another project's CI runtime.
