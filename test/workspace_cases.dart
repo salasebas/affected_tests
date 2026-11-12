@@ -308,6 +308,24 @@ resolution: workspace
       final result = await call();
       expect(result.exitCode, 0);
       expect((jsonDecode(result.stdout as String) as Map)['mode'], 'full');
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+      final globPlan = await call(['--package', '.']);
+      expect(
+        (jsonDecode(globPlan.stdout as String) as Map)['mode'],
+        'selected',
+      );
+      expect(packages(globPlan).map((p) => (p['tests'] as List).length), [
+        1,
+        1,
+        1,
+      ]);
+      await repo.write(
+        'pubspec.yaml',
+        'name: fixture\nworkspace:\n  - "packages/[bad"\n',
+      );
+      expect((await call()).exitCode, 65);
     },
   );
   test(
@@ -343,6 +361,155 @@ resolution: workspace
       final plan = jsonDecode(result.stdout as String) as Map;
       expect(plan['mode'], 'full');
       expect(plan['reason'], contains('outside the Git repository'));
+    },
+  );
+  test(
+    'consumer resolution applies inside local and hosted dependencies',
+    () async {
+      await workspace();
+      final external = await Directory.systemTemp.createTemp(
+        'dependency_context',
+      );
+      addTearDown(() => external.delete(recursive: true));
+      await Directory(p.join(external.path, 'lib')).create();
+      await File(
+        p.join(external.path, 'pubspec.yaml'),
+      ).writeAsString('name: c\n');
+      await File(
+        p.join(external.path, 'lib/value.dart'),
+      ).writeAsString('int value = 100;');
+      await repo.write(
+        'packages/b package/pubspec.yaml',
+        'name: b\ndependencies:\n  c: ^1.0.0\n',
+      );
+      final rootConfig =
+          jsonDecode(
+                await File(
+                  p.join(repo.path, '.dart_tool/package_config.json'),
+                ).readAsString(),
+              )
+              as Map<String, dynamic>;
+      final bConfig =
+          jsonDecode(jsonEncode(rootConfig)) as Map<String, dynamic>;
+      for (final entry
+          in (bConfig['packages'] as List).cast<Map<String, dynamic>>()) {
+        if (entry['name'] == 'c') entry['rootUri'] = external.uri.toString();
+      }
+      await repo.write(
+        'packages/b package/.dart_tool/package_config.json',
+        jsonEncode(bConfig),
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+      var result = await call();
+      expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
+      expect(packages(result).map((p) => p['tests']), [
+        ['test/leaf_test.dart'],
+        <String>[],
+        ['test/value_test.dart'],
+      ]);
+      await repo.write('packages/c/lib/value.dart', 'int value = 1;');
+      final bridge = await Directory(p.join(external.path, 'bridge')).create();
+      await Directory(p.join(bridge.path, 'lib')).create();
+      await File(
+        p.join(bridge.path, 'pubspec.yaml'),
+      ).writeAsString('name: bridge\n');
+      await File(
+        p.join(bridge.path, 'lib/value.dart'),
+      ).writeAsString("export 'package:c/value.dart';");
+      for (final config in [rootConfig, bConfig]) {
+        (config['packages'] as List).add({
+          'name': 'bridge',
+          'rootUri': bridge.uri.toString(),
+          'packageUri': 'lib/',
+        });
+      }
+      await repo.write(
+        '.dart_tool/package_config.json',
+        jsonEncode(rootConfig),
+      );
+      await repo.write(
+        'packages/b package/.dart_tool/package_config.json',
+        jsonEncode(bConfig),
+      );
+      await repo.write(
+        'packages/b package/lib/value.dart',
+        "export 'package:bridge/value.dart';",
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+      result = await call();
+      expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
+      expect(packages(result).map((p) => p['tests']), [
+        ['test/leaf_test.dart'],
+        <String>[],
+        ['test/value_test.dart'],
+      ]);
+    },
+  );
+
+  test(
+    'an ignored pub cache inside the repository never owns runnable tests',
+    () async {
+      await workspace();
+      await repo.write('.gitignore', '.dart_tool/\n.pub-cache/\n');
+      await repo.write('.pub-cache/vendor/pubspec.yaml', 'name: vendor\n');
+      await repo.write('.pub-cache/vendor/lib/value.dart', 'int value = 1;');
+      await repo.write(
+        '.pub-cache/vendor/test/vendor_test.dart',
+        "import 'package:missing/value.dart'; void main() {}",
+      );
+      final file = File(p.join(repo.path, '.dart_tool/package_config.json'));
+      final config = jsonDecode(await file.readAsString()) as Map;
+      (config['packages'] as List).add({
+        'name': 'vendor',
+        'rootUri': Directory(
+          p.join(repo.path, '.pub-cache/vendor'),
+        ).uri.toString(),
+        'packageUri': 'lib/',
+      });
+      await file.writeAsString(jsonEncode(config));
+      await repo.write(
+        'lib/leaf.dart',
+        "export 'package:b/value.dart'; import 'package:vendor/value.dart';",
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('test/other_test.dart', 'void main() { print(1); }');
+      final result = await call();
+      expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
+      expect(packages(result).map((p) => p['name']), ['fixture', 'b', 'c']);
+      expect(packages(result).expand((p) => p['tests'] as List), [
+        'test/other_test.dart',
+      ]);
+    },
+  );
+
+  test(
+    'workspace rejects ambiguous package scope and timed execution usage',
+    () async {
+      for (final args in [
+        ['select', '--base', 'baseline', '--package', '.'],
+        [
+          'run',
+          '--base',
+          'baseline',
+          '--workspace',
+          '--timings',
+          't',
+          '--',
+          'dart',
+          'test',
+        ],
+      ]) {
+        final result = await repo.call(args);
+        expect(result.exitCode, 64);
+        expect(result.stdout, isEmpty);
+      }
+      final help = await repo.call(['--help']);
+      expect(help.stdout, contains('disables repository discovery'));
     },
   );
 }

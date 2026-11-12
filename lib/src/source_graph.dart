@@ -8,13 +8,17 @@ import 'package:yaml/yaml.dart';
 
 class SourceGraph {
   final dependents = <String, Set<String>>{};
+  final dependencies = <String, Set<String>>{};
+  final sourceProblems = <String, List<String>>{};
   final tests = <String>{};
+  final testRoots = <String, String>{};
   final problems = <String>[];
   final parts = <String>{};
   final partOwners = <String, Set<String>>{};
 
   void edge(String from, String to) {
     dependents.putIfAbsent(to, () => {}).add(from);
+    dependencies.putIfAbsent(from, () => {}).add(to);
   }
 
   Set<String> affected(Iterable<String> changed) {
@@ -28,10 +32,24 @@ class SourceGraph {
     return reached.intersection(tests);
   }
 
+  Iterable<String> problemsForTests(Iterable<String> tests) sync* {
+    yield* problems;
+    final visited = <String>{};
+    final pending = tests.toList();
+    while (pending.isNotEmpty) {
+      final source = pending.removeLast();
+      if (!visited.add(source)) continue;
+      yield* sourceProblems[source] ?? <String>[];
+      pending.addAll(dependencies[source] ?? <String>{});
+    }
+  }
+
   void validateParts() {
     for (final part in parts) {
       if (partOwners[part]?.length != 1) {
-        problems.add('Unresolved or ambiguous part owner: $part.');
+        sourceProblems
+            .putIfAbsent(part, () => [])
+            .add('Unresolved or ambiguous part owner: $part.');
       }
     }
   }
@@ -40,6 +58,7 @@ class SourceGraph {
     String root,
     String repository, {
     Map<String, String>? localRoots,
+    PackageConfig? resolution,
   }) async {
     final graph = SourceGraph();
     final manifest = loadYaml(
@@ -49,7 +68,7 @@ class SourceGraph {
       throw const FormatException('pubspec.yaml must contain a package name.');
     }
     final name = manifest['name'] as String;
-    final config = await findPackageConfig(Directory(root));
+    final config = resolution ?? await findPackageConfig(Directory(root));
     if (config == null) {
       throw const FormatException(
         'Missing package configuration. Run pub get.',
@@ -108,74 +127,76 @@ class SourceGraph {
       }
     }
     final files = <String, File>{};
-    final rootConfig = File(p.join(root, 'flutter_test_config.dart'));
-    if (await rootConfig.exists()) {
-      files['flutter_test_config.dart'] = rootConfig;
-      graph.dependents['flutter_test_config.dart'] = {};
-      if (await FileSystemEntity.isLink(rootConfig.path)) {
-        graph.problems.add(
-          'Unsupported symbolic link: flutter_test_config.dart.',
-        );
-      }
-    }
-    for (final directory in ['lib', 'test']) {
-      final folder = Directory(p.join(root, directory));
-      if (!await folder.exists()) continue;
-      await for (final entity in folder.list(
-        recursive: true,
-        followLinks: false,
-      )) {
-        if (localRoots != null &&
-            localRoots.values.any(
-              (other) =>
-                  p.isWithin(root, other) &&
-                  (p.equals(other, entity.path) ||
-                      p.isWithin(other, entity.path)),
-            )) {
-          continue;
+    final roots = localRoots?.values.toList() ?? [root];
+    String key(String path) => localRoots == null
+        ? p.relative(path, from: root).split(p.separator).join('/')
+        : path;
+    for (final sourceRoot in roots) {
+      final rootConfig = File(p.join(sourceRoot, 'flutter_test_config.dart'));
+      if (await rootConfig.exists()) {
+        files[key(rootConfig.path)] = rootConfig;
+        graph.dependents[key(rootConfig.path)] = {};
+        if (await FileSystemEntity.isLink(rootConfig.path)) {
+          graph.problems.add('Unsupported symbolic link: ${rootConfig.path}.');
         }
-        final path = p
-            .relative(entity.path, from: root)
-            .split(p.separator)
-            .join('/');
-        if (entity is Link) {
-          graph.problems.add('Unsupported symbolic link: $path.');
-        } else if (entity is File && path.endsWith('.dart')) {
-          files[path] = entity;
-          graph.dependents[path] = {};
-          if (path.startsWith('test/') && path.endsWith('_test.dart')) {
-            graph.tests.add(path);
+      }
+      for (final directory in ['lib', 'test']) {
+        final folder = Directory(p.join(sourceRoot, directory));
+        if (!await folder.exists()) continue;
+        await for (final entity in folder.list(
+          recursive: true,
+          followLinks: false,
+        )) {
+          if (roots.any(
+            (other) =>
+                p.isWithin(sourceRoot, other) &&
+                (p.equals(other, entity.path) ||
+                    p.isWithin(other, entity.path)),
+          )) {
+            continue;
+          }
+          final path = key(entity.path);
+          if (entity is Link) {
+            graph.problems.add('Unsupported symbolic link: $path.');
+          } else if (entity is File && path.endsWith('.dart')) {
+            files[path] = entity;
+            graph.dependents[path] = {};
+            if (directory == 'test' && path.endsWith('_test.dart')) {
+              graph.tests.add(path);
+              graph.testRoots[path] = sourceRoot;
+            }
           }
         }
       }
     }
-
     for (final test in graph.tests) {
-      var directory = p.posix.dirname(test);
+      var directory = p.dirname(files[test]!.path);
       while (true) {
-        final candidate = p.posix.normalize(
-          p.posix.join(directory, 'flutter_test_config.dart'),
-        );
+        final candidate = key(p.join(directory, 'flutter_test_config.dart'));
         if (files.containsKey(candidate)) {
           graph.edge(test, candidate);
           break;
         }
-        if (directory == '.' ||
-            File(p.join(root, directory, 'pubspec.yaml')).existsSync()) {
+        if (p.equals(directory, graph.testRoots[test]!) ||
+            File(p.join(directory, 'pubspec.yaml')).existsSync()) {
           break;
         }
-        directory = p.posix.dirname(directory);
+        directory = p.dirname(directory);
       }
     }
-
+    final pending = files.keys.toList();
     String? resolve(String from, String? value) {
       if (value == null) {
-        graph.problems.add('Unresolved directive in $from.');
+        graph.sourceProblems
+            .putIfAbsent(from, () => [])
+            .add('Unresolved directive in $from.');
         return null;
       }
       final uri = Uri.tryParse(value);
       if (uri == null || uri.hasQuery || uri.hasFragment || uri.hasAuthority) {
-        graph.problems.add('Unresolved URI in $from: $value.');
+        graph.sourceProblems
+            .putIfAbsent(from, () => [])
+            .add('Unresolved URI in $from: $value.');
         return null;
       }
       if (uri.scheme == 'dart') return null;
@@ -184,67 +205,61 @@ class SourceGraph {
         try {
           target = config.resolve(uri);
         } on ArgumentError {
-          graph.problems.add('Unresolved package URI in $from: $value.');
+          graph.sourceProblems
+              .putIfAbsent(from, () => [])
+              .add('Unresolved package URI in $from: $value.');
           return null;
         }
-        if (target != null && uri.pathSegments.first != name) {
-          if (localRoots != null &&
-              target.scheme == 'file' &&
-              File.fromUri(target).existsSync()) {
-            final path = File.fromUri(target).resolveSymbolicLinksSync();
-            if (localRoots.values.any(
-              (root) => p.isWithin(p.join(root, 'lib'), path),
-            )) {
-              return path;
-            }
-            if (p.isWithin(repository, path)) {
-              graph.problems.add('Unsupported local import in $from: $value.');
-            }
-          }
+        if (localRoots == null &&
+            target != null &&
+            uri.pathSegments.first != name) {
           if (target.scheme != 'file' || !File.fromUri(target).existsSync()) {
-            graph.problems.add('Unresolved import in $from: $value.');
+            graph.sourceProblems
+                .putIfAbsent(from, () => [])
+                .add('Unresolved import in $from: $value.');
           }
           return null;
         }
       } else if (!uri.hasScheme && !uri.path.startsWith('/')) {
         target = files[from]!.uri.resolveUri(uri);
       }
-      if (target == null || target.scheme != 'file') {
-        graph.problems.add('Unresolved import in $from: $value.');
+      if (target == null ||
+          target.scheme != 'file' ||
+          !File.fromUri(target).existsSync()) {
+        graph.sourceProblems
+            .putIfAbsent(from, () => [])
+            .add('Unresolved import in $from: $value.');
         return null;
       }
-      final targetFile = File.fromUri(target);
-      if (!targetFile.existsSync()) {
-        graph.problems.add('Unresolved import in $from: $value.');
-        return null;
-      }
-      final resolvedPath = targetFile.resolveSymbolicLinksSync();
+      final resolvedPath = File.fromUri(target).resolveSymbolicLinksSync();
+      final path = key(resolvedPath);
+      if (files.containsKey(path)) return path;
+      final targetPackage = config.packageOf(target);
+      final targetRoot = targetPackage?.root.scheme == 'file'
+          ? Directory.fromUri(targetPackage!.root).resolveSymbolicLinksSync()
+          : null;
       if (localRoots != null &&
-          !p.isWithin(root, resolvedPath) &&
-          localRoots.values.any(
-            (localRoot) =>
-                p.isWithin(p.join(localRoot, 'lib'), resolvedPath) ||
-                p.isWithin(p.join(localRoot, 'test'), resolvedPath),
-          )) {
-        return resolvedPath;
+          targetPackage != null &&
+          targetPackage.root.scheme == 'file' &&
+          !roots.any((root) => p.equals(root, targetRoot!)) &&
+          resolvedPath.endsWith('.dart')) {
+        files[path] = File(resolvedPath);
+        graph.dependents[path] = {};
+        pending.add(path);
+        return path;
       }
-      final path = p
-          .relative(resolvedPath, from: root)
-          .split(p.separator)
-          .join('/');
-      if (!files.containsKey(path)) {
-        graph.problems.add(
-          'Unresolved or unsupported import in $from: $value.',
-        );
-        return null;
-      }
-      return path;
+      graph.sourceProblems
+          .putIfAbsent(from, () => [])
+          .add('Unresolved or unsupported import in $from: $value.');
+      return null;
     }
 
-    for (final entry in files.entries) {
-      final path = entry.key;
+    final parsedPaths = <String>{};
+    while (pending.isNotEmpty) {
+      final path = pending.removeLast();
+      if (!parsedPaths.add(path)) continue;
       final parsed = parseString(
-        content: await entry.value.readAsString(),
+        content: await files[path]!.readAsString(),
         path: path,
         throwIfDiagnostics: false,
       );
@@ -279,7 +294,12 @@ class SourceGraph {
         }
       }
     }
-    if (localRoots == null) graph.validateParts();
+    graph.validateParts();
+    if (localRoots == null) {
+      graph.problems.addAll(
+        graph.sourceProblems.values.expand((problems) => problems),
+      );
+    }
     return graph;
   }
 }

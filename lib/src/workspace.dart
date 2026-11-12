@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:path/path.dart' as p;
 
@@ -14,47 +15,73 @@ Future<Map<String, Object>> selectWorkspace(
   root = await Directory(root).resolveSymbolicLinks();
   final changes = await GitChanges.read(root, base);
   final scope = await PackageScope.read(root, changes.repository, packageRoots);
-  final graph = SourceGraph();
-  final packageTests = <String, Set<String>>{};
   final packages = scope.packages.values.toList()
     ..sort(
       (a, b) => slash(
         p.relative(a.root, from: changes.repository),
       ).compareTo(slash(p.relative(b.root, from: changes.repository))),
     );
+  final graphs = <String, SourceGraph>{};
+  final consumerGraphs = <String, SourceGraph>{};
+  final packageTests = <String, Set<String>>{};
+  final allTests = <String>{};
+  SourceGraph? inventory;
   for (final package in packages) {
-    final local = await SourceGraph.build(
-      package.root,
-      changes.repository,
-      localRoots: {for (final entry in packages) entry.name: entry.root},
-    );
-    String absolute(String path) => p.isAbsolute(path)
-        ? path
-        : p.joinAll([package.root, ...p.posix.split(path)]);
-    for (final entry in local.dependents.entries) {
-      final target = absolute(entry.key);
-      graph.dependents.putIfAbsent(target, () => {});
-      for (final dependent in entry.value) {
-        graph.edge(absolute(dependent), target);
-      }
+    if (inventory != null &&
+        !inventory.testRoots.values.any(
+          (root) => p.equals(root, package.root),
+        )) {
+      packageTests[package.name] = {};
+      continue;
     }
-    graph.parts.addAll(local.parts.map(absolute));
-    for (final entry in local.partOwners.entries) {
-      graph.partOwners
-          .putIfAbsent(absolute(entry.key), () => {})
-          .addAll(entry.value.map(absolute));
-    }
-    packageTests[package.name] = local.tests.map(absolute).toSet();
-    graph.tests.addAll(packageTests[package.name]!);
-    graph.problems.addAll(local.problems);
+    final entries = package.config.packages.toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    final identity = jsonEncode([
+      for (final entry in entries)
+        [
+          entry.name,
+          entry.root.toString(),
+          entry.packageUriRoot.toString(),
+          entry.languageVersion.toString(),
+        ],
+    ]);
+    final graph =
+        graphs[identity] ??
+        await SourceGraph.build(
+          package.root,
+          changes.repository,
+          localRoots: {for (final entry in packages) entry.name: entry.root},
+          resolution: package.config,
+        );
+    inventory ??= graph;
+    graphs[identity] = graph;
+    consumerGraphs[package.name] = graph;
+    packageTests[package.name] = {
+      for (final test in graph.tests)
+        if (p.equals(graph.testRoots[test]!, package.root)) test,
+    };
+    allTests.addAll(packageTests[package.name]!);
   }
-  graph.validateParts();
+  Set<String> affected(Iterable<String> sources) => {
+    for (final package in packages)
+      if (packageTests[package.name]!.isNotEmpty)
+        ...consumerGraphs[package.name]!
+            .affected(sources)
+            .intersection(packageTests[package.name]!),
+  };
   final changed = changes.paths.toList()..sort();
   final sources = <String>[];
   var reason =
       changes.fullReason ??
       (scope.problems.isNotEmpty ? scope.problems.first : null) ??
-      (graph.problems.isNotEmpty ? graph.problems.first : null);
+      (packages
+          .where((package) => consumerGraphs.containsKey(package.name))
+          .expand(
+            (package) => consumerGraphs[package.name]!.problemsForTests(
+              packageTests[package.name]!,
+            ),
+          )
+          .firstOrNull);
   for (final path in changed) {
     final absolute = p.joinAll([changes.repository, ...p.posix.split(path)]);
     LocalPackage? owner;
@@ -78,13 +105,12 @@ Future<Map<String, Object>> selectWorkspace(
             )) {
       reason ??=
           'Global input or path outside supported package sources: $path.';
-    } else if (!graph.dependents.containsKey(absolute) ||
-        graph.affected([absolute]).isEmpty) {
+    } else if (affected([absolute]).isEmpty) {
       reason ??= 'Unmapped source change: $path.';
     }
     sources.add(absolute);
   }
-  final selected = reason == null ? graph.affected(sources) : graph.tests;
+  final selected = reason == null ? affected(sources) : allTests;
   return {
     'mode': reason == null ? 'selected' : 'full',
     'reason':
@@ -95,7 +121,7 @@ Future<Map<String, Object>> selectWorkspace(
     'base': changes.base,
     'head': changes.head,
     'changed_files': changed,
-    'total_tests': graph.tests.length,
+    'total_tests': allTests.length,
     'packages': [
       for (final package in packages)
         {

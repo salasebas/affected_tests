@@ -145,9 +145,9 @@ Inferring local ownership from a relative URI or an assumed `packages/name/lib`
 path misses valid configurations.
 
 Use the existing dependency's `PackageConfig.resolve` for `package:` directives
-and `PackageConfig.packageOf` for ownership. Preserve each importing package's
-resolution context when supporting legacy path-dependent packages with separate
-configurations. Canonicalize filesystem paths and verify that each selected
+and `PackageConfig.packageOf` for ownership. Preserve the test consumer's
+resolution context throughout its dependency chain, including files inside
+dependencies that have their own configurations. Canonicalize filesystem paths and verify that each selected
 package's manifest name maps back to its actual root. Treat absent or conflicting
 metadata as an error, not permission to skip that package. These APIs already
 exist in [package_config 2.2.0's public contract](https://github.com/dart-lang/tools/blob/package_config-v2.2.0/pkgs/package_config/lib/src/package_config.dart).

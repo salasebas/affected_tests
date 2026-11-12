@@ -1,15 +1,17 @@
 import 'dart:io';
 
 import 'package:package_config/package_config.dart';
+import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 String slash(String path) => path.split(p.separator).join('/');
 
 class LocalPackage {
-  LocalPackage(this.name, this.root);
+  LocalPackage(this.name, this.root, this.config);
   final String name;
   final String root;
+  final PackageConfig config;
 }
 
 class PackageScope {
@@ -84,7 +86,7 @@ class PackageScope {
       if (previous != null && !p.equals(previous.root, directory)) {
         throw FormatException('Conflicting local package name: $name.');
       }
-      scope.packages[name] = LocalPackage(name, directory);
+      scope.packages[name] = LocalPackage(name, directory, config);
       final resolvedRoots = <String, String>{
         for (final package in config.packages)
           if (package.root.scheme == 'file')
@@ -92,13 +94,6 @@ class PackageScope {
               package.root,
             ).resolveSymbolicLinks(),
       };
-      for (final package in config.packages) {
-        if (package.root.scheme != 'file') continue;
-        final path = resolvedRoots[package.name]!;
-        if (p.equals(repository, path) || p.isWithin(repository, path)) {
-          pending.add(path);
-        }
-      }
       final lock = File(p.join(directory, 'pubspec.lock'));
       if (await lock.exists()) {
         final content = loadYaml(await lock.readAsString());
@@ -122,6 +117,8 @@ class PackageScope {
             scope.problems.add(
               'Local dependency is outside the Git repository: ${entry.key}.',
             );
+          } else {
+            pending.add(path);
           }
         }
       }
@@ -144,23 +141,18 @@ class PackageScope {
           throw FormatException('Invalid workspace in $directory.');
         }
         for (final member in workspace.cast<String>()) {
-          if (member.contains(RegExp(r'[*?\[\]{}]'))) {
-            scope.problems.add('Unsupported workspace glob: $member.');
-            continue;
-          }
-          final path = await Directory(
-            p.join(directory, member),
-          ).resolveSymbolicLinks();
-          if (!config.packages.any(
-            (package) =>
-                package.root.scheme == 'file' &&
-                p.equals(resolvedRoots[package.name]!, path),
-          )) {
+          final pattern = Glob(member);
+          final matches = resolvedRoots.values
+              .where(
+                (path) => pattern.matches(p.relative(path, from: directory)),
+              )
+              .toSet();
+          if (matches.isEmpty) {
             throw FormatException(
               'Workspace member is absent from package configuration: $member.',
             );
           }
-          pending.add(path);
+          pending.addAll(matches);
         }
       }
       for (final section in [

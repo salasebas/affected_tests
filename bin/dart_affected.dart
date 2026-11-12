@@ -21,7 +21,8 @@ Future<void> main(List<String> arguments) async {
     ..addMultiOption(
       'package',
       splitCommas: false,
-      help: 'Additional package roots for --workspace.',
+      help:
+          'Limit --workspace to --root, these roots, and their resolved local packages; disables repository discovery.',
     )
     ..addOption(
       'timings',

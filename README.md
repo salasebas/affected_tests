@@ -112,8 +112,9 @@ dart_affected run --base origin/main --workspace -- dart test
 ```
 
 `--workspace` discovers tracked and untracked non-ignored `pubspec.yaml` files
-in the Git repository. Each package must have valid resolved metadata. It also
-includes local packages in each package configuration. Ownership and import
+in the Git repository. Each package must have valid resolved metadata. It follows
+workspace members and path dependencies declared in manifests or lockfiles.
+Ownership and import
 resolution come from `package_config`, rather than directory names. Missing
 packages or conflicting resolutions exit 65 without a plan. Selection remains
 read-only. All packages must be inside the same Git repository.
@@ -147,7 +148,10 @@ shape, including packages with no selected tests:
 is package-relative. Packages are sorted by `root`, and test paths are sorted.
 The top-level `total_tests` counts all files across packages. Edges cross local
 imports and exports, including every conditional branch, parts, and cycles.
-Tests keep their package's nearest Flutter test configuration.
+Tests keep their package's nearest Flutter test configuration. Every import in a
+test's dependency chain uses that test package's resolution, including imports
+inside dependencies. Hosted dependency libraries are followed when imported;
+their tests never join the runnable scope. Identical resolutions share a graph.
 
 Execution visits packages sequentially in plan order, using the command you
 supply from each package's directory. Supply a command that works for every
@@ -159,7 +163,7 @@ tests. Timed execution is currently single-package only.
 
 Manifests, lockfiles, overrides, shared configuration, unknown paths, deletions,
 and renames require a full plan across the scope. Local dependencies outside
-the repository, workspace glob declarations, and `pubspec_overrides.yaml` also
+the repository and `pubspec_overrides.yaml` also
 require a full plan. Malformed metadata fails before a plan. Ordinary
 single-package commands retain the existing JSON and conservative local-package
 fallback.
@@ -234,7 +238,8 @@ Extra shards remain opt in until a real suite shows a repeatable end-to-end gain
 ## Selection boundaries
 
 Relative and this package's `package:` URIs are resolved with `package_config`.
-SDK and external hosted dependencies are graph boundaries. Generated Dart files
+SDK libraries are graph boundaries. In single-package mode, external hosted
+dependencies are also boundaries. Generated Dart files
 are parsed like other sources. Test helpers and cycles are included.
 Tests also depend on their nearest `flutter_test_config.dart`, including a
 configuration at the package root. Its imported helpers retain those tests.
