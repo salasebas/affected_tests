@@ -98,7 +98,7 @@ Use a command that runs your complete suite.
 | --- | ---: |
 | Valid selection, or empty selected run | 0 |
 | Invalid command or options | 64 |
-| Invalid inputs, or full run without `--allow-full` | 65 |
+| Invalid inputs, or full run without `--allow-full` or with `--timings` | 65 |
 | Executed test command | Its exit status |
 
 ## Balance selected files with timing history
