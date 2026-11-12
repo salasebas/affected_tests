@@ -15,17 +15,22 @@ const fixtures = [
     before: 'bool allowTrailingOptions = true',
     after: 'bool allowTrailingOptions = false',
     test: 'test/args_test.dart',
+    restoreAfterPubGet: <String>[],
   ),
   (
-    name: 'url_launcher',
-    repository: 'https://github.com/flutter/packages.git',
-    revision: '14f9933a8cd60456bba2a47b318c4906b9720379',
-    package: 'packages/url_launcher/url_launcher',
+    name: 'appflowy_editor',
+    repository: 'https://github.com/AppFlowy-IO/appflowy-editor.git',
+    revision: '01eccc6ee36bd07698bd80915289fe7070478cd2',
+    package: '.',
     runner: 'flutter',
-    leaf: 'lib/src/link.dart',
-    before: 'bool get isDisabled => uri == null;',
-    after: 'bool get isDisabled => uri != null;',
-    test: 'test/link_test.dart',
+    leaf: 'lib/src/core/document/path.dart',
+    before: '..add(last + 1);',
+    after: '..add(last + 2);',
+    test: 'test/core/document/path_test.dart',
+    restoreAfterPubGet: [
+      'analysis_options.yaml',
+      'example/analysis_options.yaml',
+    ],
   ),
 ];
 
@@ -45,16 +50,17 @@ Future<ProcessResult> command(
 }
 
 Future<void> main(List<String> args) async {
+  final fixtureNames = fixtures.map((fixture) => fixture.name).toList();
   if (args.length > 2 ||
       (args.isNotEmpty && int.tryParse(args.first) == null) ||
-      (args.length == 2 && !['args', 'url_launcher'].contains(args[1]))) {
+      (args.length == 2 && !fixtureNames.contains(args[1]))) {
     stderr.writeln(
-      'Usage: dart run bench/run.dart [repetitions] [args|url_launcher]',
+      'Usage: dart run bench/run.dart [repetitions] [${fixtureNames.join('|')}]',
     );
     exitCode = 64;
     return;
   }
-  final repetitions = args.isEmpty ? 3 : int.parse(args.first);
+  final repetitions = args.isEmpty ? 1 : int.parse(args.first);
   if (repetitions < 1) throw ArgumentError('Repetitions must be positive.');
   final project = Directory.current.path;
   final temporaryDirectory = await Directory.systemTemp.createTemp(
@@ -86,8 +92,10 @@ Future<void> main(List<String> args) async {
           command('git', args, checkout.path);
       await git(['init', '-q']);
       await git(['remote', 'add', 'origin', fixture.repository]);
-      await git(['sparse-checkout', 'init', '--cone']);
-      await git(['sparse-checkout', 'set', fixture.package]);
+      if (fixture.package != '.') {
+        await git(['sparse-checkout', 'init', '--cone']);
+        await git(['sparse-checkout', 'set', fixture.package]);
+      }
       await git([
         'fetch',
         '--quiet',
@@ -97,8 +105,13 @@ Future<void> main(List<String> args) async {
         fixture.revision,
       ]);
       await git(['checkout', '--quiet', '--detach', 'FETCH_HEAD']);
-      final root = p.joinAll([checkout.path, ...fixture.package.split('/')]);
+      final root = p.normalize(
+        p.joinAll([checkout.path, ...fixture.package.split('/')]),
+      );
       await command(fixture.runner, ['pub', 'get'], root);
+      if (fixture.restoreAfterPubGet.isNotEmpty) {
+        await git(['restore', '--', ...fixture.restoreAfterPubGet]);
+      }
       final runnerVersion = await command(fixture.runner, ['--version'], root);
       final lock =
           loadYaml(await File(p.join(root, 'pubspec.lock')).readAsString())
@@ -106,6 +119,7 @@ Future<void> main(List<String> args) async {
       final packages = lock['packages'] as YamlMap;
       metadata[fixture.name] = {
         'revision': fixture.revision,
+        'restored_after_pub_get': fixture.restoreAfterPubGet,
         'runner_version': (runnerVersion.stdout as String).trim(),
         'dependency_versions': {
           for (final entry in packages.entries)
@@ -243,7 +257,9 @@ Future<void> main(List<String> args) async {
         double? selectedMs;
         double? fullMs;
         Set<String>? failures;
-        if (scenario == 'leaf' || scenario == 'regression') {
+        if (scenario == 'leaf' ||
+            scenario == 'test' ||
+            scenario == 'regression') {
           final selectedTimes = <double>[];
           final fullTimes = <double>[];
           for (var i = 0; i < repetitions; i++) {

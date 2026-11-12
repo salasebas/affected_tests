@@ -128,16 +128,18 @@ file access. Changes to runtime inputs must remain visible to Git.
 
 ## Benchmarks
 
-The small [benchmark](bench/README.md) uses pinned checkouts of Dart's `args`
-and Flutter's `url_launcher`. It measures selector time separately from tests
-and checks that selected and full runs detect the same injected failures.
+The [benchmark](bench/README.md) uses pinned checkouts of Dart's `args`
+and AppFlowy Editor's 196-file Flutter test suite. It measures selector time
+separately from tests and checks that selected and full runs detect the same
+injected failures.
 
-The Dart case selects 9/10 test files; the Flutter case selects 1/4. Fewer files
-do not guarantee a faster run. The results include process startup and show the
-cost of selection, including cases where it does not pay off.
+The source edits select 9/10 Dart test files and 181/196 Flutter test files.
+A test-only edit selects one file. Fewer files do not guarantee a faster run.
+The results include process startup and show the cost of selection, including
+cases where it does not pay off.
 
 ```sh
-dart run bench/run.dart 3
+dart run bench/run.dart
 ```
 
 ## Development
