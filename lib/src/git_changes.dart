@@ -61,16 +61,14 @@ class GitChanges {
         if (status.startsWith('R') || status.startsWith('C')) {
           paths.add(fields[i++]);
         }
-        if (status.startsWith('D') ||
-            status.startsWith('R') ||
-            status.startsWith('T') ||
-            status.startsWith('U')) {
-          final kind = switch (status[0]) {
-            'D' => 'deletion',
-            'R' => 'rename',
-            'T' => 'type change',
-            _ => 'unmerged path',
-          };
+        final kind = switch (status[0]) {
+          'D' => 'deletion',
+          'R' => 'rename',
+          'T' => 'type change',
+          'U' => 'unmerged path',
+          _ => null,
+        };
+        if (kind != null) {
           fullReason ??= 'File $kind requires the full suite.';
         }
       }

@@ -65,21 +65,21 @@ run through warmed caches. No speedup is promised.
 ## Results
 
 Measured on 2026-11-11, Apple M5 Pro, macOS 26.7.2, Dart 3.14.0, Flutter 3.50.0.
-Three repetitions per measured command. [Raw output](results.json) includes
+Selector compiled with analyzer 14.7.0. Three repetitions per measured command. [Raw output](results.json) includes
 versions and the selected files.
 
 | Fixture / case | Selected files | Selector | Selected tests | Full tests |
 | --- | ---: | ---: | ---: | ---: |
-| args / clean | 0/10 | 86 ms | not run | not run |
-| args / leaf | 9/10 | 87 ms | 1,417 ms | 1,438 ms |
-| args / test | 1/10 | 91 ms | not run | not run |
-| args / global | full, 10/10 | 88 ms | not run | not run |
-| args / regression | 9/10 | 86 ms | 1,529 ms | 1,486 ms |
-| url_launcher / clean | 0/4 | 95 ms | not run | not run |
-| url_launcher / leaf | 1/4 | 90 ms | 1,494 ms | 1,671 ms |
-| url_launcher / test | 1/4 | 95 ms | not run | not run |
-| url_launcher / global | full, 4/4 | 92 ms | not run | not run |
-| url_launcher / regression | 1/4 | 91 ms | 1,510 ms | 1,715 ms |
+| args / clean | 0/10 | 105 ms | not run | not run |
+| args / leaf | 9/10 | 101 ms | 1,537 ms | 1,517 ms |
+| args / test | 1/10 | 97 ms | not run | not run |
+| args / global | full, 10/10 | 91 ms | not run | not run |
+| args / regression | 9/10 | 96 ms | 1,424 ms | 1,520 ms |
+| url_launcher / clean | 0/4 | 98 ms | not run | not run |
+| url_launcher / leaf | 1/4 | 97 ms | 1,485 ms | 1,793 ms |
+| url_launcher / test | 1/4 | 107 ms | not run | not run |
+| url_launcher / global | full, 4/4 | 109 ms | not run | not run |
+| url_launcher / regression | 1/4 | 100 ms | 1,574 ms | 1,731 ms |
 
 Add the selector and selected test columns to compare the whole workflow with
 the full test column. The broad Dart edit costs more than running everything.
@@ -92,11 +92,14 @@ claim.
 
 ## Implementation sources
 
-The selector uses the public [`analyzer` parser](https://pub.dev/documentation/analyzer/8.1.1/dart_analysis_utilities/parseString.html)
+The selector uses the public [`analyzer` parser](https://pub.dev/documentation/analyzer/latest/dart_analysis_utilities/parseString.html)
 and directive AST APIs, plus [`package_config`](https://pub.dev/documentation/package_config/2.2.0/package_config/PackageConfig-class.html)
 for URI resolution. No symbol resolution or regular expressions are needed.
 Git history follows [`git merge-base --all`](https://git-scm.com/docs/git-merge-base)
 and NUL-delimited status output.
+Implicit Flutter configuration edges follow Flutter's
+[`findTestConfigFile`](https://github.com/flutter/flutter/blob/ab2912035e/packages/flutter_tools/lib/src/test/test_config.dart)
+search: use the nearest configuration and stop at a `pubspec.yaml` boundary.
 
 Prior implementations and fixtures reviewed before building v1:
 

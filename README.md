@@ -20,6 +20,7 @@ and conservative. Unknown inputs stop execution or require an explicit full run.
 ## Install from source
 
 Requires Git and Dart 3.8 or later. Flutter packages also need Flutter.
+Activate with a Dart SDK at least as new as the target package's language version.
 
 ```sh
 dart pub global activate --source git https://github.com/salasebas/dart_affected.git
@@ -78,7 +79,10 @@ dart_affected run --base origin/main --root app -- flutter test --no-pub
 
 Put runner options after `--`. The process runs from `--root`, which defaults
 to the current directory. The plan goes to stderr, leaving stdout to the runner.
-Selected test paths are appended as literal arguments without a shell.
+Selected test paths are appended through Dart's process argument list without
+enabling `runInShell`. On Windows, the operating system can still use a shell
+for `.bat` and `.cmd` runners, as documented by
+[`Process.start`](https://api.dart.dev/dart-io/Process/start.html).
 The runner's exit status is preserved. An empty selected plan launches nothing.
 
 A full plan exits 65 and launches nothing unless you opt in:
@@ -102,6 +106,8 @@ Use a command that runs your complete suite.
 Relative and this package's `package:` URIs are resolved with `package_config`.
 SDK and external hosted dependencies are graph boundaries. Generated Dart files
 are parsed like other sources. Test helpers and cycles are included.
+Tests also depend on their nearest `flutter_test_config.dart`, including a
+configuration at the package root. Its imported helpers retain those tests.
 
 These inputs require a full plan:
 

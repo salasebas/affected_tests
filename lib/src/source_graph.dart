@@ -91,6 +91,16 @@ class SourceGraph {
     }
 
     final files = <String, File>{};
+    final rootConfig = File(p.join(root, 'flutter_test_config.dart'));
+    if (await rootConfig.exists()) {
+      files['flutter_test_config.dart'] = rootConfig;
+      graph.dependents['flutter_test_config.dart'] = {};
+      if (await FileSystemEntity.isLink(rootConfig.path)) {
+        graph.problems.add(
+          'Unsupported symbolic link: flutter_test_config.dart.',
+        );
+      }
+    }
     for (final directory in ['lib', 'test']) {
       final folder = Directory(p.join(root, directory));
       if (!await folder.exists()) continue;
@@ -111,6 +121,24 @@ class SourceGraph {
             graph.tests.add(path);
           }
         }
+      }
+    }
+
+    for (final test in graph.tests) {
+      var directory = p.posix.dirname(test);
+      while (true) {
+        final candidate = p.posix.normalize(
+          p.posix.join(directory, 'flutter_test_config.dart'),
+        );
+        if (files.containsKey(candidate)) {
+          graph.edge(test, candidate);
+          break;
+        }
+        if (directory == '.' ||
+            File(p.join(root, directory, 'pubspec.yaml')).existsSync()) {
+          break;
+        }
+        directory = p.posix.dirname(directory);
       }
     }
 

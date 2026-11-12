@@ -152,16 +152,16 @@
       "selected_files": [],
       "total_tests": 10,
       "repetitions": 3,
-      "selector_ms": 86.416,
+      "selector_ms": 105.454,
       "selector_samples_ms": [
-        86.134,
-        86.416,
-        93.434
+        98.463,
+        105.454,
+        107.865
       ],
       "selected_test_ms": null,
       "full_test_ms": null,
       "failed_tests": null,
-      "baseline_test_ms": 3183.482
+      "baseline_test_ms": 3478.993
     },
     {
       "fixture": "args",
@@ -181,16 +181,16 @@
       ],
       "total_tests": 10,
       "repetitions": 3,
-      "selector_ms": 86.841,
+      "selector_ms": 100.979,
       "selector_samples_ms": [
-        86.151,
-        86.841,
-        89.692
+        96.718,
+        100.979,
+        121.455
       ],
-      "selected_test_ms": 1417.319,
-      "full_test_ms": 1437.878,
+      "selected_test_ms": 1537.044,
+      "full_test_ms": 1517.249,
       "failed_tests": [],
-      "baseline_test_ms": 3183.482
+      "baseline_test_ms": 3478.993
     },
     {
       "fixture": "args",
@@ -202,16 +202,16 @@
       ],
       "total_tests": 10,
       "repetitions": 3,
-      "selector_ms": 90.57,
+      "selector_ms": 96.55,
       "selector_samples_ms": [
-        86.751,
-        90.57,
-        99.848
+        91.324,
+        96.55,
+        97.696
       ],
       "selected_test_ms": null,
       "full_test_ms": null,
       "failed_tests": null,
-      "baseline_test_ms": 3183.482
+      "baseline_test_ms": 3478.993
     },
     {
       "fixture": "args",
@@ -232,16 +232,16 @@
       ],
       "total_tests": 10,
       "repetitions": 3,
-      "selector_ms": 87.622,
+      "selector_ms": 91.274,
       "selector_samples_ms": [
-        87.494,
-        87.622,
-        94.268
+        91.031,
+        91.274,
+        91.467
       ],
       "selected_test_ms": null,
       "full_test_ms": null,
       "failed_tests": null,
-      "baseline_test_ms": 3183.482
+      "baseline_test_ms": 3478.993
     },
     {
       "fixture": "args",
@@ -261,18 +261,18 @@
       ],
       "total_tests": 10,
       "repetitions": 3,
-      "selector_ms": 86.131,
+      "selector_ms": 96.398,
       "selector_samples_ms": [
-        86.116,
-        86.131,
-        87.649
+        93.845,
+        96.398,
+        96.887
       ],
-      "selected_test_ms": 1529.293,
-      "full_test_ms": 1485.939,
+      "selected_test_ms": 1424.343,
+      "full_test_ms": 1520.022,
       "failed_tests": [
         "test/trailing_options_test.dart: allowTrailingOptions defaults to true"
       ],
-      "baseline_test_ms": 3183.482
+      "baseline_test_ms": 3478.993
     },
     {
       "fixture": "url_launcher",
@@ -282,16 +282,16 @@
       "selected_files": [],
       "total_tests": 4,
       "repetitions": 3,
-      "selector_ms": 94.797,
+      "selector_ms": 98.201,
       "selector_samples_ms": [
-        91.916,
-        94.797,
-        112.31
+        96.086,
+        98.201,
+        120.046
       ],
       "selected_test_ms": null,
       "full_test_ms": null,
       "failed_tests": null,
-      "baseline_test_ms": 3711.273
+      "baseline_test_ms": 3863.486
     },
     {
       "fixture": "url_launcher",
@@ -303,16 +303,16 @@
       ],
       "total_tests": 4,
       "repetitions": 3,
-      "selector_ms": 89.608,
+      "selector_ms": 97.13,
       "selector_samples_ms": [
-        89.46,
-        89.608,
-        90.147
+        97.071,
+        97.13,
+        101.548
       ],
-      "selected_test_ms": 1494.221,
-      "full_test_ms": 1671.341,
+      "selected_test_ms": 1485.258,
+      "full_test_ms": 1792.948,
       "failed_tests": [],
-      "baseline_test_ms": 3711.273
+      "baseline_test_ms": 3863.486
     },
     {
       "fixture": "url_launcher",
@@ -324,16 +324,16 @@
       ],
       "total_tests": 4,
       "repetitions": 3,
-      "selector_ms": 95.241,
+      "selector_ms": 106.514,
       "selector_samples_ms": [
-        94.302,
-        95.241,
-        106.706
+        96.248,
+        106.514,
+        114.867
       ],
       "selected_test_ms": null,
       "full_test_ms": null,
       "failed_tests": null,
-      "baseline_test_ms": 3711.273
+      "baseline_test_ms": 3863.486
     },
     {
       "fixture": "url_launcher",
@@ -348,16 +348,16 @@
       ],
       "total_tests": 4,
       "repetitions": 3,
-      "selector_ms": 91.632,
+      "selector_ms": 109.341,
       "selector_samples_ms": [
-        91.625,
-        91.632,
-        100.774
+        99.775,
+        109.341,
+        112.702
       ],
       "selected_test_ms": null,
       "full_test_ms": null,
       "failed_tests": null,
-      "baseline_test_ms": 3711.273
+      "baseline_test_ms": 3863.486
     },
     {
       "fixture": "url_launcher",
@@ -369,21 +369,21 @@
       ],
       "total_tests": 4,
       "repetitions": 3,
-      "selector_ms": 91.399,
+      "selector_ms": 100.438,
       "selector_samples_ms": [
-        90.483,
-        91.399,
-        114.697
+        100.142,
+        100.438,
+        106.183
       ],
-      "selected_test_ms": 1509.588,
-      "full_test_ms": 1714.789,
+      "selected_test_ms": 1573.648,
+      "full_test_ms": 1731.345,
       "failed_tests": [
         "test/link_test.dart: Link calls url_launcher for external URLs with blank target",
         "test/link_test.dart: Link calls url_launcher for external URLs with self target",
         "test/link_test.dart: Link handles null uri correctly",
         "test/link_test.dart: Link pushes to framework for internal route names"
       ],
-      "baseline_test_ms": 3711.273
+      "baseline_test_ms": 3863.486
     }
   ]
 }

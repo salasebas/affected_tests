@@ -268,6 +268,42 @@ void main() {
       }
       await repo.write('lib/leaf.dart', 'int value = 1;\n');
       await repo.write(
+        'pubspec.lock',
+        'packages:\n  neighbor:\n    source: path\n',
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      expect((await repo.plan())['reason'], contains('local dependency'));
+      await repo.git(['rm', 'pubspec.lock']);
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      final configFile = File(
+        p.join(repo.path, '.dart_tool/package_config.json'),
+      );
+      final originalConfig = await configFile.readAsString();
+      final config = jsonDecode(originalConfig) as Map<String, dynamic>;
+      final neighbor = await Directory(p.join(repo.path, 'neighbor')).create();
+      (config['packages'] as List).add({
+        'name': 'neighbor',
+        'rootUri': '${await neighbor.resolveSymbolicLinks()}/',
+        'packageUri': 'lib/',
+        'languageVersion': '3.8',
+      });
+      await configFile.writeAsString(jsonEncode(config));
+      expect((await repo.plan())['reason'], contains('local dependency'));
+      await configFile.writeAsString(originalConfig);
+      await neighbor.delete();
+      if (!Platform.isWindows) {
+        final link = Link(p.join(repo.path, 'lib/linked.dart'));
+        await link.create('leaf.dart');
+        await repo.commit();
+        await repo.git(['tag', '-f', 'baseline']);
+        expect((await repo.plan())['reason'], contains('symbolic link'));
+        await repo.git(['rm', 'lib/linked.dart']);
+        await repo.commit();
+        await repo.git(['tag', '-f', 'baseline']);
+      }
+      await repo.write(
         'pubspec.yaml',
         'name: fixture\ndependencies:\n  neighbor:\n    path: ../neighbor\n',
       );
@@ -324,6 +360,7 @@ void main() {
   test(
     'implicitly loaded Flutter configuration and Dart fixtures require full plans',
     () async {
+      final initial = await repo.git(['rev-parse', 'baseline']);
       for (final path in [
         'test/flutter_test_config.dart',
         'test/fixtures/input.dart',
@@ -338,7 +375,49 @@ void main() {
         await repo.write(path, 'int input = 2;');
         expect((await repo.plan())['mode'], 'full', reason: path);
       }
+      for (final config in [
+        'test/flutter_test_config.dart',
+        'flutter_test_config.dart',
+      ]) {
+        await repo.git(['reset', '--hard', initial]);
+        await repo.write(config, "import 'package:fixture/setup.dart';");
+        await repo.write('lib/setup.dart', 'int setup = 1;');
+        await repo.write(
+          'test/leaf_test.dart',
+          "import 'package:fixture/setup.dart'; void main() {}",
+        );
+        await repo.write(
+          'test/nested/flutter_test_config.dart',
+          'void nestedSetup() {}',
+        );
+        await repo.write('test/nested/isolated_test.dart', 'void main() {}');
+        await repo.write('test/child/pubspec.yaml', 'name: child');
+        await repo.write('test/child/isolated_test.dart', 'void main() {}');
+        await repo.commit();
+        await repo.git(['tag', '-f', 'baseline']);
+        await repo.write('lib/setup.dart', 'int setup = 2;');
+        expect((await repo.plan())['tests'], [
+          'test/leaf_test.dart',
+          'test/other_test.dart',
+        ], reason: config);
+      }
     },
+  );
+
+  test(
+    'current Dart primary constructors remain selectable',
+    () async {
+      await repo.write(
+        'lib/leaf.dart',
+        'class Point(final int x, final int y);',
+      );
+      final plan = await repo.plan();
+      expect(plan['mode'], 'selected');
+      expect(plan['tests'], ['test/leaf_test.dart']);
+    },
+    skip: int.parse(Platform.version.split('.')[1]) < 13
+        ? 'Primary constructors require Dart 3.13.'
+        : false,
   );
 
   test(
