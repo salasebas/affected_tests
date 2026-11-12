@@ -575,8 +575,8 @@ void main() {
     ]);
     expect(run.exitCode, 0, reason: '${run.stderr}');
     expect(
-      (run.stdout as String).trim(),
-      await Directory(root).resolveSymbolicLinks(),
+      await FileSystemEntity.identical((run.stdout as String).trim(), root),
+      isTrue,
     );
     await repo.write('outside.txt', 'input');
     final outside = await repo.call([
