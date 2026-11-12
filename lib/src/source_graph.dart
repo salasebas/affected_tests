@@ -26,7 +26,11 @@ class SourceGraph {
     return reached.intersection(tests);
   }
 
-  static Future<SourceGraph> build(String root, String repository) async {
+  static Future<SourceGraph> build(
+    String root,
+    String repository, {
+    Map<String, String>? localRoots,
+  }) async {
     final graph = SourceGraph();
     final manifest = loadYaml(
       await File(p.join(root, 'pubspec.yaml')).readAsString(),
@@ -52,44 +56,47 @@ class SourceGraph {
         'Package configuration does not match --root. Run pub get.',
       );
     }
-    for (final section in [
-      'dependencies',
-      'dev_dependencies',
-      'dependency_overrides',
-    ]) {
-      final dependencies = manifest[section];
-      if (dependencies is YamlMap &&
-          dependencies.values.any(
-            (value) => value is YamlMap && value.containsKey('path'),
-          )) {
-        graph.problems.add('Unsupported local dependency in $section.');
+    if (localRoots == null) {
+      for (final section in [
+        'dependencies',
+        'dev_dependencies',
+        'dependency_overrides',
+      ]) {
+        final dependencies = manifest[section];
+        if (dependencies is YamlMap &&
+            dependencies.values.any(
+              (value) => value is YamlMap && value.containsKey('path'),
+            )) {
+          graph.problems.add('Unsupported local dependency in $section.');
+        }
+      }
+      if (manifest.containsKey('workspace') ||
+          manifest['resolution'] == 'workspace') {
+        graph.problems.add(
+          'Unsupported local dependencies in a Dart workspace.',
+        );
+      }
+      final lock = File(p.join(root, 'pubspec.lock'));
+      if (await lock.exists()) {
+        final content = loadYaml(await lock.readAsString());
+        if (content is! YamlMap || content['packages'] is! YamlMap) {
+          throw const FormatException('Invalid pubspec.lock. Run pub get.');
+        }
+        if ((content['packages'] as YamlMap).values.any(
+          (value) => value is YamlMap && value['source'] == 'path',
+        )) {
+          graph.problems.add('Unsupported local dependency in pubspec.lock.');
+        }
+      }
+      for (final package in config.packages) {
+        if (package.name != name &&
+            package.root.scheme == 'file' &&
+            (p.isWithin(repository, package.root.toFilePath()) ||
+                p.equals(repository, package.root.toFilePath()))) {
+          graph.problems.add('Unsupported local dependency: ${package.name}.');
+        }
       }
     }
-    if (manifest.containsKey('workspace') ||
-        manifest['resolution'] == 'workspace') {
-      graph.problems.add('Unsupported local dependencies in a Dart workspace.');
-    }
-    final lock = File(p.join(root, 'pubspec.lock'));
-    if (await lock.exists()) {
-      final content = loadYaml(await lock.readAsString());
-      if (content is! YamlMap || content['packages'] is! YamlMap) {
-        throw const FormatException('Invalid pubspec.lock. Run pub get.');
-      }
-      if ((content['packages'] as YamlMap).values.any(
-        (value) => value is YamlMap && value['source'] == 'path',
-      )) {
-        graph.problems.add('Unsupported local dependency in pubspec.lock.');
-      }
-    }
-    for (final package in config.packages) {
-      if (package.name != name &&
-          package.root.scheme == 'file' &&
-          (p.isWithin(repository, package.root.toFilePath()) ||
-              p.equals(repository, package.root.toFilePath()))) {
-        graph.problems.add('Unsupported local dependency: ${package.name}.');
-      }
-    }
-
     final files = <String, File>{};
     final rootConfig = File(p.join(root, 'flutter_test_config.dart'));
     if (await rootConfig.exists()) {
@@ -162,6 +169,15 @@ class SourceGraph {
           return null;
         }
         if (target != null && uri.pathSegments.first != name) {
+          final localRoot = localRoots?[uri.pathSegments.first];
+          if (localRoot != null &&
+              target.scheme == 'file' &&
+              File.fromUri(target).existsSync()) {
+            final path = File.fromUri(target).resolveSymbolicLinksSync();
+            if (p.isWithin(p.join(localRoot, 'lib'), path)) return path;
+            graph.problems.add('Unsupported local import in $from: $value.');
+            return null;
+          }
           if (target.scheme != 'file' || !File.fromUri(target).existsSync()) {
             graph.problems.add('Unresolved import in $from: $value.');
           }
@@ -179,8 +195,18 @@ class SourceGraph {
         graph.problems.add('Unresolved import in $from: $value.');
         return null;
       }
+      final resolvedPath = targetFile.resolveSymbolicLinksSync();
+      if (localRoots != null &&
+          !p.isWithin(root, resolvedPath) &&
+          localRoots.values.any(
+            (localRoot) =>
+                p.isWithin(p.join(localRoot, 'lib'), resolvedPath) ||
+                p.isWithin(p.join(localRoot, 'test'), resolvedPath),
+          )) {
+        return resolvedPath;
+      }
       final path = p
-          .relative(targetFile.resolveSymbolicLinksSync(), from: root)
+          .relative(resolvedPath, from: root)
           .split(p.separator)
           .join('/');
       if (!files.containsKey(path)) {

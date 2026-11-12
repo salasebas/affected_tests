@@ -5,6 +5,8 @@ import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+part 'workspace_cases.dart';
+
 final project = Directory.current.path;
 late String cli;
 
@@ -42,6 +44,7 @@ class Repo {
 
 void main() {
   late Repo repo;
+  group('workspace', () => workspaceCases(() => repo));
   setUpAll(() async {
     final build = await Directory.systemTemp.createTemp('dart_affected_cli');
     addTearDown(() => build.delete(recursive: true));
