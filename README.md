@@ -266,6 +266,12 @@ Unreadable files, malformed Dart, invalid package metadata, and invalid or
 ambiguous Git history exit 65 without producing a plan or executing tests.
 This is a file dependency graph. It does not resolve symbols or infer runtime
 file access. Changes to runtime inputs must remain visible to Git.
+Runtime calls can also hide dependencies on changed Dart sources. In the
+[real-package pilot](bench/crystalball-pilot.md#failure-comparison), a test starts
+a Dart child process without importing its code. A source change selects other
+tests but omits that failing process-driven test. The selector does not detect
+this gap or force a full plan for it. Keep complete CI execution for suites with
+these runtime dependencies.
 
 ## Benchmarks
 
@@ -291,6 +297,10 @@ See the [local-package benchmark](bench/local-packages.md) for an additional
 public dependency setup, [selection research](bench/selection-research.md) for
 related tools, and the [coverage experiment](bench/coverage.md) for the limits of
 runtime dependency evidence. Coverage does not remove tests from selection.
+The [consecutive-commit study](bench/history.md) compares whole upstream changes
+on AppFlowy Editor and the LocalSend application. The
+[Crystalball-inspired pilot](bench/crystalball-pilot.md) compares static and
+learned ownership against independent complete failures.
 
 ## Development
 
