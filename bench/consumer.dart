@@ -240,6 +240,11 @@ Future<void> main(List<String> arguments) async {
             publishedExampleLock = row['example_dependency_lockfile'] as String;
           }
         }
+        if (publishedLock == null) {
+          throw StateError(
+            'No published lockfiles for ${item.id}; pass --refresh-dependencies.',
+          );
+        }
       }
       if (publishedLock != null) {
         await lockfile.writeAsString(publishedLock);

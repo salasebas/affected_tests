@@ -181,6 +181,9 @@ regression produced the same 15 failed test identities across 10 files, with
 exit status 1 in both runs. It selected 178/193 files and took 35.7 s including
 selection, versus 33.7 s for the complete run. Every failure identity is in the
 JSON, including the existing path-getter test.
+The selected files equal the upstream wide-source change's selection. This
+regression does not isolate graph reach from `path.dart`; the independent
+complete run shows that no additional failing test lies outside that selection.
 
 **Recommendation: retain the complete suite as AppFlowy Editor's CI gate.** Use
 v1 for optional targeted feedback, especially test-only edits, while keeping
@@ -215,6 +218,9 @@ Ordinary selector observations ranged from 302 to 1,844 ms. Executing the
 selected source-change tests took 33.2 to 66.0 s. Measure those tests' duration
 and concurrency before choosing an execution optimization. These totals do not
 identify a parsing bottleneck or demonstrate that sharding will help.
+Executing tests accounts for at least 97% of each selected source-change
+workflow. Execution is the observed bottleneck; per-file durations are still
+needed to decide whether grouping would help.
 
 | Issue | What this pilot supports |
 | --- | --- |
