@@ -9,6 +9,18 @@ Future<void> main(List<String> args) async {
     );
   }
   final repository = Directory.current.absolute.path;
+  final dirty = await Process.run('git', [
+    'status',
+    '--porcelain',
+    '--untracked-files=all',
+    '--',
+    'lib',
+    'bin',
+    'pubspec.yaml',
+  ], workingDirectory: repository);
+  if (dirty.exitCode != 0 || dirty.stdout.toString().isNotEmpty) {
+    throw StateError('Commit selector changes before measuring.');
+  }
   final output = Directory(
     '$repository/build/bench/.crystalball-${DateTime.now().toUtc().microsecondsSinceEpoch}',
   );
@@ -48,13 +60,11 @@ Future<void> main(List<String> args) async {
   }
 
   final consumer = '${output.path}/http/pkgs/http_parser';
-  await setup('gh', [
-    'repo',
+  await setup('git', [
     'clone',
-    'dart-lang/http',
-    '${output.path}/http',
-    '--',
     '--quiet',
+    'https://github.com/dart-lang/http.git',
+    '${output.path}/http',
   ], repository);
   await setup('git', [
     'checkout',

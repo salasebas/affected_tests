@@ -14,8 +14,8 @@ chronological order, and compare each whole change with its first parent.
 The application is LocalSend at
 `8ee9b1bd13f4864eaf2caeee77a59833a2af6906`, with its last ten first-parent
 commits. Source and dependency preparation passed before freezing this endpoint;
-no selection or suite execution had begun. Use cached Flutter 3.32.4, which
-satisfies its manifests; upstream CI specifies 3.32.8. Report this mismatch.
+no selection or suite execution had begun. The SDK amendment below specifies
+the versions for this window; report the endpoint's upstream CI patch mismatch.
 Measure the complete `app` Flutter suite and `common` Dart suite. Prepare the
 declared Rust plugin's metadata, but do not invoke a runner there: it has no
 in-process Dart tests. Rust, native builds, and integration tests are outside
@@ -88,3 +88,13 @@ judging a runtime strategy.
 Interpret broad selection through measured graph reach and test imports. Prefer
 extra tests to an unjustified pruning claim. Decide whether the current approach
 helps these projects before proposing production optimizations.
+
+## Amendment before LocalSend measurement
+
+On 2026-11-12, after the window freeze in `df64245` and before any LocalSend
+selection or suite timing, source inspection found an SDK transition. Use
+Flutter 3.24.5 for the first nine commits and cached 3.32.4 for the endpoint.
+Flutter 3.32.4 pins `intl 0.20.2`, which cannot resolve the older manifests'
+`intl ^0.19.0`. The endpoint's upstream CI uses 3.32.8. Installing 3.24.5
+preserves the frozen commits without manifest changes. Both workflows use the
+same SDK within each pair; cross-commit SDK differences are not selection gains.

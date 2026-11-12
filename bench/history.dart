@@ -190,6 +190,45 @@ Future<void> main(List<String> arguments) async {
       : (jsonDecode(await checkpoint.readAsString())
                 as Map<String, dynamic>)['history_pilot']
             as Map<String, dynamic>;
+  final dependencyMode = options.flag('refresh-dependencies')
+      ? 'fresh'
+      : replay != null
+      ? 'replay'
+      : throw ArgumentError(
+          'Pass --refresh-dependencies or --replay, including on resume.',
+        );
+  final inputs = <String, String>{
+    for (final path in [
+      'bench/history.dart',
+      'bench/src/execution.dart',
+      'bench/history-projects.json',
+      'bench/history-protocol.md',
+      'pubspec.lock',
+    ])
+      path: await File(path).readAsString(),
+  };
+  for (final prior in [previous, replay].whereType<Map<String, dynamic>>()) {
+    if (jsonEncode(prior['input_contents']) != jsonEncode(inputs) ||
+        prior['selector_dart'] != Platform.version) {
+      throw StateError(
+        'Harness, protocol, projects, lockfile, or Dart SDK differs. Start a new measurement.',
+      );
+    }
+  }
+  final replayIdentity = options.option('replay') == null
+      ? null
+      : (await command('git', [
+          'hash-object',
+          p.absolute(options.option('replay')!),
+        ], project)).stdout.toString().trim();
+  if (previous != null &&
+      (previous['dependency_mode'] != dependencyMode ||
+          previous['replay_git_blob_oid'] != replayIdentity)) {
+    throw StateError('Resume requires the original dependency mode.');
+  }
+  if (replay != null && replay['complete'] != true) {
+    throw StateError('Replay requires a complete history measurement.');
+  }
   final dirty = await command('git', [
     'status',
     '--porcelain',
@@ -214,7 +253,7 @@ Future<void> main(List<String> arguments) async {
       replay != null && replay['selector_revision'] != revision) {
     throw StateError('Selector revision differs');
   }
-  final preparation = Stopwatch()..start();
+  final compilation = Stopwatch()..start();
   final selector = p.join(output.path, 'selector');
   await command(Platform.resolvedExecutable, [
     'compile',
@@ -223,6 +262,7 @@ Future<void> main(List<String> arguments) async {
     '-o',
     selector,
   ], project);
+  compilation.stop();
   final rows = previous == null ? <dynamic>[] : previous['cases'] as List;
   final pilot =
       previous ??
@@ -233,13 +273,22 @@ Future<void> main(List<String> arguments) async {
         'selector_revision': revision,
         'selector_dart': Platform.version,
         'selector_lockfile': await File('pubspec.lock').readAsString(),
+        'input_contents': inputs,
+        'dependency_mode': dependencyMode,
+        'replay_git_blob_oid': replayIdentity,
+        'selector_compile_ms': compilation.elapsedMicroseconds / 1000,
         'platform': Platform.operatingSystemVersion,
         'started_at_utc': DateTime.now().toUtc().toIso8601String(),
         'repetitions': 3,
         'cases': rows,
         'sdk_versions': <String, dynamic>{},
         'windows': <String, dynamic>{},
+        'clone_ms': <String, dynamic>{},
       };
+  if (previous != null) {
+    final resumptions = (pilot['resume_compile_ms'] ??= <double>[]) as List;
+    resumptions.add(compilation.elapsedMicroseconds / 1000);
+  }
   snapshot['history_pilot'] = pilot;
   Future<void> save() => checkpoint.writeAsString(encoder.convert(snapshot));
   await save();
@@ -248,6 +297,7 @@ Future<void> main(List<String> arguments) async {
     final id = fixture['id'] as String;
     final checkout = Directory(p.join(output.path, '.$id'));
     if (!checkout.existsSync()) {
+      final cloning = Stopwatch()..start();
       await command('git', [
         'clone',
         '--quiet',
@@ -255,6 +305,7 @@ Future<void> main(List<String> arguments) async {
         fixture['repository'] as String,
         checkout.path,
       ], project);
+      (pilot['clone_ms'] as Map)[id] = cloning.elapsedMicroseconds / 1000;
     }
     Future<ProcessResult> git(List<String> args) =>
         command('git', args, checkout.path);
@@ -337,12 +388,27 @@ Future<void> main(List<String> arguments) async {
           Platform.isWindows ? 'dart.exe' : 'dart',
         );
         final sdks = pilot['sdk_versions'] as Map;
-        sdks[sdk] ??= jsonDecode(
+        final currentSdk = jsonDecode(
           (await command(flutter, [
             '--version',
             '--machine',
           ], project)).stdout.toString(),
         );
+        for (final previousSdks in [sdks, replay?['sdk_versions']]) {
+          if (previousSdks != null && previousSdks[sdk] != null) {
+            for (final field in [
+              'frameworkVersion',
+              'frameworkRevision',
+              'engineRevision',
+              'dartSdkVersion',
+            ]) {
+              if (previousSdks[sdk][field] != currentSdk[field]) {
+                throw StateError('Flutter SDK identity differs: $sdk $field');
+              }
+            }
+          }
+        }
+        sdks[sdk] = currentSdk;
         if ((sdks[sdk] as Map)['frameworkVersion'] != sdk) {
           throw StateError('Unexpected Flutter version');
         }
@@ -492,8 +558,8 @@ Future<void> main(List<String> arguments) async {
         if ((baseline['exit_codes'] as List).any((dynamic e) => e != 0)) {
           throw StateError('Complete baseline failed');
         }
-        stage = 'selection';
         for (var pair = 0; pair < 3; pair++) {
+          stage = 'selection';
           final watch = Stopwatch()..start();
           final selected = await command(
             selector,
@@ -529,6 +595,13 @@ Future<void> main(List<String> arguments) async {
               plan['head'] != head ||
               !['selected', 'full'].contains(plan['mode'])) {
             throw StateError('Unexpected plan history or mode');
+          }
+          final plannedPaths = (plan['changed_files'] as List).cast<String>();
+          if (plannedPaths.length != paths.length ||
+              !plannedPaths.toSet().containsAll(paths)) {
+            throw StateError(
+              'Tests or setup changed non-ignored selector inputs.',
+            );
           }
           if (row['plan'] != null &&
               jsonEncode(row['plan']) != jsonEncode(plan)) {
@@ -583,7 +656,6 @@ Future<void> main(List<String> arguments) async {
       await save();
     }
   }
-  preparation.stop();
   pilot['complete'] =
       chosen.length == definitions.length &&
       rows.length ==

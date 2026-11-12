@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:test/test.dart';
 
@@ -70,6 +71,39 @@ void main() {
         ),
         throwsStateError,
       );
+    },
+  );
+
+  test(
+    'history resume rejects missing dependency mode before changing outcomes',
+    () async {
+      final temp = await Directory.systemTemp.createTemp('history_resume_');
+      try {
+        final checkpoint = File('${temp.path}/results.json');
+        final original = jsonEncode({
+          'history_pilot': {
+            'cases': [
+              {'status': 'running'},
+            ],
+          },
+        });
+        await checkpoint.writeAsString(original);
+        final result = await Process.run(Platform.resolvedExecutable, [
+          'bench/history.dart',
+          '--sdk-root',
+          temp.path,
+          '--resume',
+          checkpoint.path,
+        ]);
+        expect(result.exitCode, isNot(0));
+        expect(
+          result.stderr,
+          contains('Pass --refresh-dependencies or --replay'),
+        );
+        expect(await checkpoint.readAsString(), original);
+      } finally {
+        await temp.delete(recursive: true);
+      }
     },
   );
 }
