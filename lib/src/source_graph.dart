@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/error/error.dart' show DiagnosticSeverity;
 import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
@@ -263,10 +264,12 @@ class SourceGraph {
         path: path,
         throwIfDiagnostics: false,
       );
-      if (parsed.errors.isNotEmpty) {
-        throw FormatException(
-          'Cannot parse $path: ${parsed.errors.first.message}',
-        );
+      final errors = parsed.errors.where(
+        (diagnostic) =>
+            diagnostic.diagnosticCode.severity == DiagnosticSeverity.ERROR,
+      );
+      if (errors.isNotEmpty) {
+        throw FormatException('Cannot parse $path: ${errors.first.message}');
       }
       for (final directive in parsed.unit.directives) {
         if (directive is UriBasedDirective) {

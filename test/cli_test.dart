@@ -326,7 +326,7 @@ void main() {
       var result = await repo.call(['select', '--base', 'missing-ref']);
       expect(result.exitCode, 65);
       expect(result.stdout, isEmpty);
-      await repo.write('lib/leaf.dart', 'int value = ;');
+      await repo.write('lib/leaf.dart', '/// {@nodoc}\nint value = ;');
       result = await repo.call(['select', '--base', 'baseline']);
       expect(result.exitCode, 65);
       expect(result.stderr, contains('lib/leaf.dart'));
@@ -408,6 +408,14 @@ void main() {
       }
     },
   );
+
+  test('documentation warnings preserve source dependency selection', () async {
+    await repo.write('lib/leaf.dart', '/// {@nodoc}\nint value = 2;');
+    final plan = await repo.plan();
+    expect(plan['mode'], 'selected');
+    expect(plan['tests'], ['test/leaf_test.dart']);
+    expect(plan['changed_files'], ['lib/leaf.dart']);
+  });
 
   test(
     'current Dart primary constructors remain selectable',
