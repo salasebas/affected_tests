@@ -115,6 +115,15 @@ class SourceGraph {
         recursive: true,
         followLinks: false,
       )) {
+        if (localRoots != null &&
+            localRoots.values.any(
+              (other) =>
+                  !p.equals(other, root) &&
+                  (p.equals(other, entity.path) ||
+                      p.isWithin(other, entity.path)),
+            )) {
+          continue;
+        }
         final path = p
             .relative(entity.path, from: root)
             .split(p.separator)
