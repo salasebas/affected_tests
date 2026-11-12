@@ -12,4 +12,5 @@ jobs:
       id-token: write
     uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
     with:
+      environment: pub.dev
       use-flutter: false
