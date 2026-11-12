@@ -114,15 +114,30 @@ Future<void> main(List<String> arguments) async {
       'current': options.option('flutter')!,
       if (legacy != null) 'legacy': p.absolute(legacy),
     };
-    final sdkVersions = <String, String>{};
+    final sdkVersions = <String, Map<String, dynamic>>{};
     for (final key
         in chosen.map((item) => item.legacy ? 'legacy' : 'current').toSet()) {
-      sdkVersions[key] = (await command(runners[key]!, [
-        '--version',
-      ], project)).stdout.toString().trim();
-      final version = key == 'legacy' ? 'Flutter 3.22.0 ' : 'Flutter 3.50.0 ';
-      if (!sdkVersions[key]!.startsWith(version)) {
-        throw StateError('The $key runner must use ${version.trim()}.');
+      final info =
+          jsonDecode(
+                (await command(runners[key]!, [
+                      '--version',
+                      '--machine',
+                    ], project)).stdout
+                    as String,
+              )
+              as Map<String, dynamic>;
+      sdkVersions[key] = {
+        for (final field in [
+          'frameworkVersion',
+          'frameworkRevision',
+          'engineRevision',
+          'dartSdkVersion',
+        ])
+          field: info[field],
+      };
+      final version = key == 'legacy' ? '3.22.0' : '3.50.0';
+      if (info['frameworkVersion'] != version) {
+        throw StateError('The $key runner must use Flutter $version.');
       }
     }
     sharedPreparation.stop();
@@ -177,6 +192,7 @@ Future<void> main(List<String> arguments) async {
       preparation.stop();
       final preparationMs = preparation.elapsedMicroseconds / 1000;
       final testArgs = ['test', '--no-pub', '--reporter', 'json'];
+      final baseline = await runTests(runner, testArgs, root, shouldPass: true);
       Future<void> measure(String id, {Map<String, String>? injection}) async {
         final timer = Stopwatch()..start();
         final result = await command(executable, [
@@ -200,15 +216,15 @@ Future<void> main(List<String> arguments) async {
             'Expected a nonempty plan for the real change: $plan',
           );
         }
-        final full = await runTests(
-          runner,
-          testArgs,
-          root,
-          shouldPass: injection == null,
-        );
         final targeted = await runTests(
           runner,
           [...testArgs, if (plan['mode'] == 'selected') ...selected],
+          root,
+          shouldPass: injection == null,
+        );
+        final full = await runTests(
+          runner,
+          testArgs,
           root,
           shouldPass: injection == null,
         );
@@ -227,6 +243,7 @@ Future<void> main(List<String> arguments) async {
           'requested_base': item.base,
           'sdk': item.legacy ? 'legacy' : 'current',
           'preparation_ms': preparationMs,
+          'baseline_test_ms': baseline.ms,
           'restored_after_pub_get': restored,
           'dependency_versions': versions,
           'git_dependency_revisions': gitRevisions,
@@ -276,7 +293,7 @@ Future<void> main(List<String> arguments) async {
       'sdk_versions': sdkVersions,
       'shared_preparation_ms': sharedPreparation.elapsedMicroseconds / 1000,
       'repetitions': 1,
-      'execution_order': 'full baseline, then selected',
+      'execution_order': 'separate full baseline, then selected and full',
       'cases': rows,
     };
     stdout.writeln(const JsonEncoder.withIndent('  ').convert(snapshot));
