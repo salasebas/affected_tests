@@ -7,9 +7,19 @@
     "package": ".",
     "flutter": "3.38.5",
     "seed_consumer_case": "widely-shared-source",
-    "restore_after_pub_get": ["analysis_options.yaml", "example/analysis_options.yaml"],
-    "prepare": ["."],
-    "suites": [{"package": ".", "tool": "flutter"}]
+    "restore_after_pub_get": [
+      "analysis_options.yaml",
+      "example/analysis_options.yaml"
+    ],
+    "prepare": [
+      "."
+    ],
+    "suites": [
+      {
+        "package": ".",
+        "tool": "flutter"
+      }
+    ]
   },
   {
     "id": "localsend",
@@ -17,10 +27,28 @@
     "end": "8ee9b1bd13f4864eaf2caeee77a59833a2af6906",
     "count": 10,
     "package": "app",
-    "flutter": "3.32.4",
-    "workspace_packages": ["common"],
+    "flutter": "3.24.5",
+    "workspace_packages": [
+      "common"
+    ],
     "restore_after_pub_get": [],
-    "prepare": ["app", "common", "app/rust_builder"],
-    "suites": [{"package": "app", "tool": "flutter"}, {"package": "common", "tool": "dart"}]
+    "prepare": [
+      "app",
+      "common",
+      "app/rust_builder"
+    ],
+    "suites": [
+      {
+        "package": "app",
+        "tool": "flutter"
+      },
+      {
+        "package": "common",
+        "tool": "dart"
+      }
+    ],
+    "sdk_by_head": {
+      "8ee9b1bd13f4864eaf2caeee77a59833a2af6906": "3.32.4"
+    }
   }
 ]
