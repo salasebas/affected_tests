@@ -11,11 +11,17 @@ Use the last ten first-parent commits ending at AppFlowy Editor
 Flutter 3.38.5 environment from the earlier pilot. Include every commit, in
 chronological order, and compare each whole change with its first parent.
 
-Add one actual Flutter application after source and setup research. Freeze its
-endpoint and ten-commit first-parent window in `history-projects.json` before
-running selection or timings. Choose it for an executable, unmodified complete
-unit and widget suite, not for observed selection quality. Report rejected
-projects and setup limitations in `history-projects.md`.
+The application is LocalSend at
+`8ee9b1bd13f4864eaf2caeee77a59833a2af6906`, with its last ten first-parent
+commits. Source and dependency preparation passed before freezing this endpoint;
+no selection or suite execution had begun. Use cached Flutter 3.32.4, which
+satisfies its manifests; upstream CI specifies 3.32.8. Report this mismatch.
+Measure the complete `app` Flutter suite and `common` Dart suite. Prepare the
+declared Rust plugin's metadata, but do not invoke a runner there: it has no
+in-process Dart tests. Rust, native builds, and integration tests are outside
+this benchmark's execution boundary. All their changed paths remain selector
+inputs. This measures `select` plus these commands, not the `run` subcommand.
+Report rejected projects and setup limitations in `history-projects.md`.
 
 Do not drop documentation, generated files, dependency changes, merge commits,
 failed setups, failed baselines, or selector errors. Record these outcomes in
