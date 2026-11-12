@@ -118,11 +118,15 @@ research, so their timings are unsuitable for a speed comparison. The manual
 three-file list checks the proposed fixture, not the new selector's output.
 The benchmark runner must obtain and validate its actual plan.
 
-Include `chroot_test.dart`: it imports the memory backend as well as the local
-backend. Do not assume that a memory implementation change affects only files
-whose names begin with `memory`. Expected selection is three of five files,
-subject to confirmation by the new workspace implementation. Preserve the
-complete suite as the reference and compare failed suite paths and test names.
+The manual list includes `chroot_test.dart` because it imports both backends.
+It is not a safe static selection. The consumer-context implementation also
+follows `test` through `test_core`'s reporter configuration to `glob 2.2.0`,
+whose library imports `package:file/memory.dart`. The consumer resolves that
+import to this checkout. All five test files therefore reach the memory source.
+The corrected selector retains all five. See the published
+[local-package experiment](local-packages.md) for its actual plans and timings.
+The exact `glob` source is available in its
+[2.2.0 archive](https://pub.dev/api/archives/glob-2.2.0.tar.gz).
 
 For the non-regression source case, append a newline to this same source file.
 Keep the clean, test-only, global-input, and injected-regression cases from the

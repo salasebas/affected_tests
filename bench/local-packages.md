@@ -71,29 +71,35 @@ that original setup with an explicit scope:
 ## Results
 
 Measured on 2026-11-12, macOS, Apple M5 Pro, Dart 3.14.0. The selector
-source is `e05804962ee730657f0b0b234a1f1acc01eb48e1`. Each row contains three paired
+source is `ce4847a44d31c82b41d26b9310768e5d026d9cbd`. Each row contains three paired
 observations with alternating execution order. Values below are medians; workflow
 medians use each observation's complete selection-plus-execution sum.
 
 | Case | Selected files | Selector | Selection + tests | Complete suite |
 | --- | ---: | ---: | ---: | ---: |
-| Source change | 3/5 | 140 ms | 13.03 s | 13.51 s |
-| Test-only change | 1/5 | 130 ms | 0.62 s | 13.05 s |
-| Injected regression | 3/5 | 137 ms | 14.03 s | 12.63 s |
+| Source change | 5/5 | 205 ms | 13.25 s | 13.08 s |
+| Test-only change | 1/5 | 232 ms | 0.78 s | 12.95 s |
+| Injected regression | 5/5 | 217 ms | 13.39 s | 13.17 s |
 
 The test-only case demonstrates a useful reduction in this sample. Source
-selection retains the memory and chroot tests, which dominate runtime. The
+selection retains all five files because the test framework reaches the local
+memory backend through glob. These tests retain the complete execution cost. The
 source and regression observations vary and do not establish a stable source
 change speedup. Use the complete suite as the reference gate.
 
 All original baselines and non-regression selected and complete runs passed.
 Each injected run exited 1 in both workflows and detected exactly the same
 failure, `file: test/memory_operations_test.dart: Read operations invoke opHandle`.
-No observed failure lay outside the three selected files. This bounded mutation
+No observed failure lay outside the selected files. This bounded mutation
 does not prove protection against every possible regression.
 
-Preparation took 5.94 s; the initial complete warm-up took
-15.10 s. Both are excluded from the table. Test-file counts
+Because this source selection retains all five files, regression agreement
+checks execution wiring rather than narrower source selection. The CLI fixtures
+exercise cross-package edges independently. This public fixture demonstrates
+its original local dependency setup and the test-only execution gain.
+
+Preparation took 5.57 s; the initial complete warm-up took
+14.88 s. Both are excluded from the table. Test-file counts
 are not test-case counts, and the memory/chroot files remain indivisible. These
 are local warmed observations on one host, with possible machine activity and
 filesystem cache effects. They do not predict another project's CI runtime.
