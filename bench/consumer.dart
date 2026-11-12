@@ -14,7 +14,7 @@ const cases = [
     base: '85f0d81e50341fa644684877a31fe4490bfa03f1',
     title: 'Fix text-style font-family combination',
     why: 'One production Dart file changes, with no test or manifest edits.',
-    legacy: false,
+    sdk: '3.32.4',
   ),
   (
     id: 'shared-helper',
@@ -22,7 +22,7 @@ const cases = [
     base: 'daacca47dad7b9274a09f458196b616ac2a9b193',
     title: 'Allow a custom context-menu builder',
     why: 'Changes a shared testable-editor helper and four production files.',
-    legacy: false,
+    sdk: '3.32.4',
   ),
   (
     id: 'test-only',
@@ -30,7 +30,7 @@ const cases = [
     base: 'f32762eae0a703e15ae681947ad1ff110d2e477a',
     title: 'Extract HTML test samples into a helper',
     why: 'Only one test and its new Dart sample helper change.',
-    legacy: true,
+    sdk: '3.22.0',
   ),
   (
     id: 'global-input',
@@ -39,7 +39,7 @@ const cases = [
     title: 'Update the file-picker dependency',
     why:
         'Includes package manifests, native example configuration, and source.',
-    legacy: false,
+    sdk: '3.38.5',
   ),
   (
     id: 'widely-shared-source',
@@ -47,33 +47,31 @@ const cases = [
     base: '99e7e1efa225d143fb48e7e6b11ee883b0bbfad8',
     title: 'Support multi-step redo',
     why: 'Changes public exports, EditorState, UndoManager, and their tests.',
-    legacy: false,
+    sdk: '3.38.5',
   ),
 ];
 
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
-    ..addOption('flutter', defaultsTo: 'flutter')
     ..addOption(
-      'legacy-flutter',
-      help: 'Flutter 3.22.0 executable for the 2024 test-only case.',
+      'sdk-root',
+      defaultsTo: p.join('build', 'bench', 'sdks'),
+      help:
+          'Directory containing Flutter SDKs by version, with bin/flutter inside each version directory.',
     )
     ..addOption('case', allowed: cases.map((item) => item.id).toList());
   final options = parser.parse(arguments);
   final project = Directory.current.path;
-  final legacy = options.option('legacy-flutter');
+  if (options.rest.isNotEmpty) {
+    stderr.writeln(parser.usage);
+    exitCode = 64;
+    return;
+  }
   final requested = options.option('case');
   final chosen = cases
       .where((item) => requested == null || item.id == requested)
       .toList();
-  if (options.rest.isNotEmpty ||
-      (legacy == null && chosen.any((item) => item.legacy))) {
-    stderr.writeln(
-      'Usage: dart run bench/consumer.dart --legacy-flutter <Flutter 3.22.0 executable> [--flutter <Flutter 3.50.0 executable>] [--case <id>]',
-    );
-    exitCode = 64;
-    return;
-  }
+  final sdkRoot = p.absolute(options.option('sdk-root')!);
   final temp = Directory(
     await (await Directory.systemTemp.createTemp(
       'dart_affected_consumer_',
@@ -110,23 +108,27 @@ Future<void> main(List<String> arguments) async {
       '-o',
       executable,
     ], project);
-    final runners = <String, String>{
-      'current': options.option('flutter')!,
-      if (legacy != null) 'legacy': p.absolute(legacy),
+    final runners = {
+      for (final sdk in chosen.map((item) => item.sdk).toSet())
+        sdk: p.join(
+          sdkRoot,
+          sdk,
+          'bin',
+          Platform.isWindows ? 'flutter.bat' : 'flutter',
+        ),
     };
     final sdkVersions = <String, Map<String, dynamic>>{};
-    for (final key
-        in chosen.map((item) => item.legacy ? 'legacy' : 'current').toSet()) {
+    for (final entry in runners.entries) {
       final info =
           jsonDecode(
-                (await command(runners[key]!, [
+                (await command(entry.value, [
                       '--version',
                       '--machine',
                     ], project)).stdout
                     as String,
               )
               as Map<String, dynamic>;
-      sdkVersions[key] = {
+      sdkVersions[entry.key] = {
         for (final field in [
           'frameworkVersion',
           'frameworkRevision',
@@ -135,9 +137,8 @@ Future<void> main(List<String> arguments) async {
         ])
           field: info[field],
       };
-      final version = key == 'legacy' ? '3.22.0' : '3.50.0';
-      if (info['frameworkVersion'] != version) {
-        throw StateError('The $key runner must use Flutter $version.');
+      if (info['frameworkVersion'] != entry.key) {
+        throw StateError('Expected Flutter ${entry.key} under --sdk-root.');
       }
     }
     sharedPreparation.stop();
@@ -163,11 +164,12 @@ Future<void> main(List<String> arguments) async {
         item.head,
       ]);
       await git(['checkout', '--quiet', '--detach', 'FETCH_HEAD']);
-      final runner = runners[item.legacy ? 'legacy' : 'current']!;
+      final runner = runners[item.sdk]!;
       await command(runner, ['pub', 'get'], root);
-      final restored = item.legacy
-          ? <String>[]
-          : ['analysis_options.yaml', 'example/analysis_options.yaml'];
+      final restored = [
+        'analysis_options.yaml',
+        'example/analysis_options.yaml',
+      ];
       if (restored.isNotEmpty) await git(['restore', '--', ...restored]);
       final dirty = await git(['status', '--porcelain']);
       if ((dirty.stdout as String).isNotEmpty) {
@@ -241,7 +243,7 @@ Future<void> main(List<String> arguments) async {
           'why_selected': item.why,
           'head': item.head,
           'requested_base': item.base,
-          'sdk': item.legacy ? 'legacy' : 'current',
+          'sdk': item.sdk,
           'preparation_ms': preparationMs,
           'baseline_test_ms': baseline.ms,
           'restored_after_pub_get': restored,
