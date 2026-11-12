@@ -146,7 +146,9 @@ keeps your console reporter available. Concurrent workers share the console, so
 their output can interleave.
 
 The versioned JSON history uses package-relative paths. Its environment identity
-contains the runner command, `--version` output, and lockfile contents. Records
+contains the runner command, version identity, and lockfile contents. Flutter
+uses `--version --machine` without its local SDK path, so relative SDK age text
+cannot expire the cache. Dart uses `--version`. Records
 expire after 30 days. Missing, incompatible, malformed, or expired history affects
 grouping estimates only; it never removes selected files. Put the cache in an
 ignored directory, and use one writer per cache path. Use separate caches for
@@ -154,8 +156,10 @@ different environments that have the same runner and lockfile, such as different
 hardware or environment variables.
 
 History updates atomically only when every worker exits zero and reports a
-complete successful run covering every selected file with a non-skipped test.
-Failed, interrupted, skipped-only, and incomplete reports leave history unchanged.
+complete successful run. Only files with a non-skipped test update their duration.
+Skipped files keep any valid prior timing, or use the unknown-file estimate.
+They do not block updates for the other files. Failed, interrupted, and incomplete
+reports leave history unchanged, as do runs with no measured test durations.
 Timing-report and cache-write warnings do not change a successful runner status.
 All started workers are awaited. If several fail, the first nonzero status in
 group order becomes the command's exit status.

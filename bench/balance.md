@@ -54,6 +54,12 @@ Dart 3.14.0. Each row has three observations. All Flutter runs passed 905 tests;
 all Dart runs passed 284 tests. Each run returned zero. Raw snapshots include
 the [Flutter measurements](balance-results.json) and [Dart measurements](balance-args-results.json).
 
+These snapshots measure implementation `225bf59`. The review fixes preserve its
+grouping and concurrency, use stable Flutter machine version metadata, and let
+successful files update history when another file is skipped. The final Flutter
+flow was also checked on the same 181-file selection; these earlier timings do
+not claim an exact performance result for the revised metadata query.
+
 | Fixture and execution | Workflow median | Workflow range | Median plus warm preparation |
 | --- | ---: | ---: | ---: |
 | AppFlowy, ordinary runner | 50,971 ms | 48,230–51,689 ms | 52,055 ms |

@@ -45,19 +45,36 @@ Future<int> runTimedTests({
   required int shards,
   required int concurrency,
 }) async {
-  if (tests.isEmpty) return 0;
   root = await Directory(root).resolveSymbolicLinks();
+  final flutter = p.basenameWithoutExtension(command.first) == 'flutter';
   final version = await Process.run(command.first, [
     '--version',
+    if (flutter) '--machine',
   ], workingDirectory: root);
   if (version.exitCode != 0) {
     stderr.write(version.stderr);
     return version.exitCode;
   }
+  Object versionIdentity = '${version.stdout}${version.stderr}'.trim();
+  if (flutter) {
+    try {
+      final data = jsonDecode(version.stdout as String) as Map<String, dynamic>;
+      data.remove('flutterRoot');
+      versionIdentity = data;
+    } on FormatException catch (error) {
+      stderr.writeln('dart_affected: invalid Flutter version metadata: $error');
+      return 65;
+    } on TypeError {
+      stderr.writeln(
+        'dart_affected: expected Flutter version metadata as a JSON object.',
+      );
+      return 65;
+    }
+  }
   final lock = File(p.join(root, 'pubspec.lock'));
   final environment = jsonEncode({
     'command': command,
-    'runner_version': '${version.stdout}${version.stderr}'.trim(),
+    'runner_version': versionIdentity,
     'lockfile': await lock.exists() ? await lock.readAsString() : null,
   });
   final history = TimingHistory(
@@ -104,9 +121,7 @@ Future<int> runTimedTests({
       final timings = await report.exists()
           ? readTimings(await report.readAsString(), root)
           : null;
-      if (timings == null ||
-          timings.length != groups[i].length ||
-          !groups[i].every(timings.containsKey)) {
+      if (timings == null) {
         stderr.writeln(
           'dart_affected: incomplete timing report; history unchanged.',
         );
@@ -114,6 +129,7 @@ Future<int> runTimedTests({
       }
       measured.addAll(timings);
     }
+    if (measured.isEmpty) return 0;
     try {
       await history.save(measured);
     } on FileSystemException catch (error) {

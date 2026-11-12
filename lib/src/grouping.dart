@@ -6,7 +6,6 @@ List<List<String>> balanceTests(
   int shards,
 ) {
   if (shards < 1) throw ArgumentError.value(shards, 'shards');
-  if (tests.isEmpty) return [];
   final known = [
     for (final file in tests)
       if (timings.containsKey(file)) timings[file]!,

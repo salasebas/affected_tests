@@ -616,8 +616,51 @@ void main() { test('$name', () async { await Future<void>.delayed(const Duration
       final broken = await run();
       expect(broken.exitCode, 0, reason: '${broken.stdout}\n${broken.stderr}');
       expect(groups(broken), groups(first));
+      await history.writeAsString(jsonEncode(data));
+      await repo.write(
+        'test/third_test.dart',
+        "import 'package:test/test.dart'; void main() { test('disabled', () {}, skip: true); }",
+      );
+      final skipped = await run();
+      expect(
+        skipped.exitCode,
+        0,
+        reason: '${skipped.stdout}\n${skipped.stderr}',
+      );
+      expect(skipped.stderr, isNot(contains('incomplete timing report')));
+      final partial = jsonDecode(await history.readAsString()) as Map;
+      expect(
+        ((partial['files'] as Map)['test/leaf_test.dart']
+            as Map)['duration_ms'],
+        greaterThanOrEqualTo(20),
+      );
+      expect(
+        (partial['files'] as Map).containsKey('test/third_test.dart'),
+        isFalse,
+      );
     },
   );
+
+  test('timed full plans exit 65 without launching the runner', () async {
+    await repo.write('assets/global', 'changed');
+    for (final allow in [false, true]) {
+      final result = await repo.call([
+        'run',
+        '--base',
+        'baseline',
+        '--timings',
+        '.dart_tool/timings.json',
+        if (allow) '--allow-full',
+        '--',
+        'dart',
+        'test',
+      ]);
+      expect(result.exitCode, 65, reason: '${result.stderr}');
+      expect(result.stderr, contains('without --timings'));
+      expect(result.stderr, isNot(contains('"groups"')));
+      expect(result.stderr, isNot(contains('(defaults to')));
+    }
+  });
 
   test(
     'waits for failed workers and preserves their exit status and history',
@@ -626,7 +669,12 @@ void main() { test('$name', () async { await Future<void>.delayed(const Duration
       await source.writeAsString('''
 import 'dart:io';
 Future<void> main(List<String> args) async {
-  if (args.contains('--version')) { print('fixture'); return; }
+  if (args.contains('--version')) {
+    final flutter = Platform.resolvedExecutable.split(Platform.pathSeparator).last.startsWith('flutter');
+    if (flutter && !args.contains('--machine')) exit(42);
+    print(flutter ? '{"frameworkRevision":"fixture","flutterRoot":"/fake/sdk"}' : 'fixture');
+    return;
+  }
   File('.dart_tool/' + args.last.split('/').last + '.args').writeAsStringSync(args.join('\\n'));
   if (args.last.contains('leaf') && !args.contains('--no-failure')) exit(23);
   await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -703,6 +751,24 @@ Future<void> main(List<String> args) async {
       expect(incomplete.exitCode, 0, reason: '${incomplete.stderr}');
       expect(incomplete.stderr, contains('incomplete timing report'));
       expect(await history.readAsString(), 'existing history');
+      final flutter = p.join(
+        repo.path,
+        '.dart_tool',
+        Platform.isWindows ? 'flutter.exe' : 'flutter',
+      );
+      await File(runner).copy(flutter);
+      final stableVersion = await repo.call([
+        'run',
+        '--base',
+        'baseline',
+        '--timings',
+        '.dart_tool/timings.json',
+        '--',
+        flutter,
+        'test',
+        '--no-failure',
+      ]);
+      expect(stableVersion.exitCode, 0, reason: '${stableVersion.stderr}');
     },
   );
 

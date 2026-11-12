@@ -103,9 +103,11 @@ Future<void> main(List<String> arguments) async {
       return;
     }
     stderr.writeln(jsonEncode(plan));
-    if (plan['mode'] == 'full' && !options.flag('allow-full')) {
+    if (plan['mode'] == 'full' && (scheduling || !options.flag('allow-full'))) {
       stderr.writeln(
-        'Full suite requires --allow-full. No tests were launched.',
+        scheduling
+            ? 'Timed execution requires a selected plan. Run a full plan without --timings. No tests were launched.'
+            : 'Full suite requires --allow-full. No tests were launched.',
       );
       exitCode = 65;
       return;
@@ -113,11 +115,6 @@ Future<void> main(List<String> arguments) async {
     final tests = plan['tests']! as List<String>;
     if (plan['mode'] == 'selected' && tests.isEmpty) return;
     if (scheduling) {
-      if (plan['mode'] == 'full') {
-        throw const FormatException(
-          'Timed execution requires a selected plan. Run a full plan without --timings.',
-        );
-      }
       exitCode = await runTimedTests(
         root: root,
         command: testCommand,
