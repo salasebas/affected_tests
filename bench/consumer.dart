@@ -51,6 +51,25 @@ const cases = [
   ),
 ];
 
+Future<({Map<String, Object?> versions, Map<String, Object?> gitRevisions})>
+resolvedDependencies(String root) async {
+  final lock =
+      loadYaml(await File(p.join(root, 'pubspec.lock')).readAsString())
+          as YamlMap;
+  final packages = lock['packages'] as YamlMap;
+  final versions = <String, Object?>{};
+  final gitRevisions = <String, Object?>{};
+  for (final entry in packages.entries) {
+    final value = entry.value as YamlMap;
+    versions[entry.key as String] = value['version'];
+    if (value['source'] == 'git') {
+      gitRevisions[entry.key as String] =
+          (value['description'] as YamlMap)['resolved-ref'];
+    }
+  }
+  return (versions: versions, gitRevisions: gitRevisions);
+}
+
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
     ..addOption(
@@ -81,12 +100,18 @@ Future<void> main(List<String> arguments) async {
   final sharedPreparation = Stopwatch()..start();
   try {
     final selectorRevision = (await command('git', [
-      'rev-parse',
-      'HEAD',
+      'log',
+      '-1',
+      '--format=%H',
+      '--',
+      'bin',
+      'lib',
+      'pubspec.yaml',
     ], project)).stdout.toString().trim();
     final selectorChanges = await command('git', [
-      'diff',
-      'HEAD',
+      'status',
+      '--porcelain',
+      '--untracked-files=all',
       '--',
       'bin',
       'lib',
@@ -97,6 +122,7 @@ Future<void> main(List<String> arguments) async {
         'Commit selector changes before measuring their identity.',
       );
     }
+    final selectorDependencies = await resolvedDependencies(project);
     final executable = p.join(
       temp.path,
       Platform.isWindows ? 'selector.exe' : 'selector',
@@ -170,31 +196,19 @@ Future<void> main(List<String> arguments) async {
         'analysis_options.yaml',
         'example/analysis_options.yaml',
       ];
-      if (restored.isNotEmpty) await git(['restore', '--', ...restored]);
+      await git(['restore', '--', ...restored]);
       final dirty = await git(['status', '--porcelain']);
       if ((dirty.stdout as String).isNotEmpty) {
         throw StateError(
           'Setup changed tracked or non-ignored inputs: ${dirty.stdout}',
         );
       }
-      final lock =
-          loadYaml(await File(p.join(root, 'pubspec.lock')).readAsString())
-              as YamlMap;
-      final packages = lock['packages'] as YamlMap;
-      final versions = <String, Object?>{};
-      final gitRevisions = <String, Object?>{};
-      for (final entry in packages.entries) {
-        final value = entry.value as YamlMap;
-        versions[entry.key as String] = value['version'];
-        if (value['source'] == 'git') {
-          gitRevisions[entry.key as String] =
-              (value['description'] as YamlMap)['resolved-ref'];
-        }
-      }
+      final dependencies = await resolvedDependencies(root);
       preparation.stop();
       final preparationMs = preparation.elapsedMicroseconds / 1000;
       final testArgs = ['test', '--no-pub', '--reporter', 'json'];
       final baseline = await runTests(runner, testArgs, root, shouldPass: true);
+      stderr.writeln('${item.id}: complete baseline passed');
       Future<void> measure(String id, {Map<String, String>? injection}) async {
         final timer = Stopwatch()..start();
         final result = await command(executable, [
@@ -247,8 +261,8 @@ Future<void> main(List<String> arguments) async {
           'preparation_ms': preparationMs,
           'baseline_test_ms': baseline.ms,
           'restored_after_pub_get': restored,
-          'dependency_versions': versions,
-          'git_dependency_revisions': gitRevisions,
+          'dependency_versions': dependencies.versions,
+          'git_dependency_revisions': dependencies.gitRevisions,
           'plan': plan,
           'selector_ms': selectorMs,
           'full_test_ms': full.ms,
@@ -290,6 +304,8 @@ Future<void> main(List<String> arguments) async {
       'complete': chosen.length == cases.length,
       'measured_at_utc': DateTime.now().toUtc().toIso8601String(),
       'selector_revision': selectorRevision,
+      'selector_dependency_versions': selectorDependencies.versions,
+      'selector_git_dependency_revisions': selectorDependencies.gitRevisions,
       'platform': Platform.operatingSystem,
       'selector_dart': Platform.version,
       'sdk_versions': sdkVersions,
