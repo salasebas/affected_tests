@@ -1,0 +1,12 @@
+[
+  {
+    "id": "appflowy_editor",
+    "repository": "https://github.com/AppFlowy-IO/appflowy-editor.git",
+    "end": "37521c205f8590c4e761582710c7f246ff837920",
+    "count": 10,
+    "package": ".",
+    "flutter": "3.38.5",
+    "seed_consumer_case": "widely-shared-source",
+    "restore_after_pub_get": ["analysis_options.yaml", "example/analysis_options.yaml"]
+  }
+]

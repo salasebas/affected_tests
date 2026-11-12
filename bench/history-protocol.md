@@ -1,0 +1,84 @@
+# Consecutive-commit evaluation protocol
+
+Registered before selecting or timing any commit in these windows on 2026-11-12.
+The selector is merged revision `2cb9c897d41a7ebfd6eb8f8b22ac5a5ce43f9aff`.
+Production selection and execution stay unchanged during the study.
+
+## Sample
+
+Use the last ten first-parent commits ending at AppFlowy Editor
+`37521c205f8590c4e761582710c7f246ff837920`. This endpoint reuses the upstream
+Flutter 3.38.5 environment from the earlier pilot. Include every commit, in
+chronological order, and compare each whole change with its first parent.
+
+Add one actual Flutter application after source and setup research. Freeze its
+endpoint and ten-commit first-parent window in `history-projects.json` before
+running selection or timings. Choose it for an executable, unmodified complete
+unit and widget suite, not for observed selection quality. Report rejected
+projects and setup limitations in `history-projects.md`.
+
+Do not drop documentation, generated files, dependency changes, merge commits,
+failed setups, failed baselines, or selector errors. Record these outcomes in
+the denominator of attempted commits. Report speedups only for valid comparable
+baselines, and state that smaller denominator separately. A production-code
+commit changes a Dart file under a package's `lib/`, including local packages.
+Commits may also change tests and metadata. Classify those combinations rather
+than removing the non-code paths from the change.
+
+## Measurement
+
+Compile the selector once. Record its source, SDK, and exact lockfile. Keep the
+consumer's original source and manifests. Record exact dependency lockfiles,
+SDK identities, preparation time, restored analysis-only migration files, and
+any setup failure. Initial dependency resolution may start from a previously
+published compatible lockfile; record that seed. Replays enforce the recorded
+lockfiles. Never add an override to make the application pass.
+
+Run an independent complete baseline first. Require exit zero, a successful
+terminal JSON event, completed tests, and the expected test-file inventory.
+A failing or incomplete baseline is an outcome, not an optimization success.
+Keep raw stdout and stderr under ignored `build/bench/`.
+
+For each passing baseline, run three pairs of selected and complete execution.
+Alternate order by pair and commit so neither workflow always receives the
+warmer cache. Launch a new selector process in every pair. Include its process
+startup, Git inspection, metadata, AST parsing, and graph traversal in selected
+workflow time. Include runner startup and compilation in both test timers.
+Exclude cloning, dependency setup, selector compilation, and baseline warm-up
+from the paired comparison, and report those costs separately.
+
+A full plan executes the complete command. A selected plan executes exactly its
+test paths. An empty selected plan starts no test runner. Validate every report
+against its expected test files and compare exit codes and failed identities.
+Never time two experiments concurrently on this machine.
+
+## Outcomes fixed before measurement
+
+For each commit publish all three paired observations, selector time, selected
+fraction, median workflow time, median complete time, and paired percentage
+savings. Positive savings mean less wall time including selection.
+
+The primary descriptive outcome is the number of comparable production-code
+commits whose median paired savings reach 10%. Also report how many improve in
+all three pairs, how many satisfy both conditions, how many regress by at least
+10%, and how many require full plans. Give the same counts for all comparable
+commits, plus per-project results and observed ranges. Three pairs measure local
+repeatability; they do not establish statistical significance.
+
+Do not turn this fixed convenience sample into a population estimate or claim
+that adjacent commits are independent. Report preparation and baseline failures
+with their exact commits. Repeated timing does not increase the number of
+independent changes in the sample.
+
+## Correctness and interpretation
+
+Passing ordinary commits can compare cost and expose execution disagreement.
+They cannot establish failure recall. Keep explicit regression injections and
+the isolated Crystalball-inspired pilot separate from the history denominator.
+Require an independent complete reference for each injected failure and report
+every missed failure. Training, invalidation, and unsupported inputs count when
+judging a runtime strategy.
+
+Interpret broad selection through measured graph reach and test imports. Prefer
+extra tests to an unjustified pruning claim. Decide whether the current approach
+helps these projects before proposing production optimizations.
