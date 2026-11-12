@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:analyzer/dart/analysis/features.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/error/error.dart' show DiagnosticSeverity;
 import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
+import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
 class SourceGraph {
@@ -259,9 +261,16 @@ class SourceGraph {
     while (pending.isNotEmpty) {
       final path = pending.removeLast();
       if (!parsedPaths.add(path)) continue;
+      final language = config.packageOf(files[path]!.uri)?.languageVersion;
       final parsed = parseString(
         content: await files[path]!.readAsString(),
         path: path,
+        featureSet: language == null
+            ? null
+            : FeatureSet.fromEnableFlags2(
+                sdkLanguageVersion: Version(language.major, language.minor, 0),
+                flags: [],
+              ),
         throwIfDiagnostics: false,
       );
       final errors = parsed.errors.where(
