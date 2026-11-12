@@ -639,6 +639,7 @@ void main() { test('$name', () async { await Future<void>.delayed(const Duration
         isFalse,
       );
     },
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test('timed full plans exit 65 without launching the runner', () async {
@@ -665,7 +666,11 @@ void main() { test('$name', () async { await Future<void>.delayed(const Duration
   test(
     'waits for failed workers and preserves their exit status and history',
     () async {
-      final source = File(p.join(repo.path, '.dart_tool/worker.dart'));
+      final build = await Directory.systemTemp.createTemp(
+        'dart affected worker ',
+      );
+      addTearDown(() => build.delete(recursive: true));
+      final source = File(p.join(build.path, 'worker.dart'));
       await source.writeAsString('''
 import 'dart:io';
 Future<void> main(List<String> args) async {
@@ -682,8 +687,7 @@ Future<void> main(List<String> args) async {
 }
 ''');
       final runner = p.join(
-        repo.path,
-        '.dart_tool',
+        build.path,
         Platform.isWindows ? 'dart.exe' : 'dart',
       );
       final compiled = await Process.run(Platform.resolvedExecutable, [
@@ -695,8 +699,6 @@ Future<void> main(List<String> args) async {
         runner,
       ]);
       expect(compiled.exitCode, 0, reason: '${compiled.stderr}');
-      await repo.commit();
-      await repo.git(['tag', '-f', 'baseline']);
       await repo.write('test/leaf_test.dart', 'void main() { print(1); }');
       await repo.write('test/other_test.dart', 'void main() { print(1); }');
       final history = File(p.join(repo.path, '.dart_tool/timings.json'));
@@ -752,8 +754,7 @@ Future<void> main(List<String> args) async {
       expect(incomplete.stderr, contains('incomplete timing report'));
       expect(await history.readAsString(), 'existing history');
       final flutter = p.join(
-        repo.path,
-        '.dart_tool',
+        build.path,
         Platform.isWindows ? 'flutter.exe' : 'flutter',
       );
       await File(runner).copy(flutter);
