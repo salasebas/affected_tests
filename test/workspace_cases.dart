@@ -259,9 +259,24 @@ resolution: workspace
         ).map((p) => (p['tests'] as List).length),
         [1, 1, 1],
       );
-      await File(
+      final external = await Directory.systemTemp.createTemp('hosted_fixture');
+      addTearDown(() => external.delete(recursive: true));
+      final bConfig = File(
         p.join(repo.path, 'packages/b package/.dart_tool/package_config.json'),
-      ).writeAsString('{}');
+      );
+      final bData = jsonDecode(await bConfig.readAsString()) as Map;
+      (bData['packages'] as List).add({
+        'name': 'fixture',
+        'rootUri': external.uri.toString(),
+        'packageUri': 'lib/',
+      });
+      await bConfig.writeAsString(jsonEncode(bData));
+      expect(packages(await call()).map((p) => (p['tests'] as List).length), [
+        1,
+        1,
+        1,
+      ]);
+      await bConfig.writeAsString('{}');
       expect((await call()).exitCode, 65);
     },
   );

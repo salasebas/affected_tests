@@ -7,11 +7,9 @@ import 'package:yaml/yaml.dart';
 String slash(String path) => path.split(p.separator).join('/');
 
 class LocalPackage {
-  LocalPackage(this.name, this.root, this.config, this.manifest);
+  LocalPackage(this.name, this.root);
   final String name;
   final String root;
-  final PackageConfig config;
-  final YamlMap manifest;
 }
 
 class PackageScope {
@@ -86,7 +84,7 @@ class PackageScope {
       if (previous != null && !p.equals(previous.root, directory)) {
         throw FormatException('Conflicting local package name: $name.');
       }
-      scope.packages[name] = LocalPackage(name, directory, config, manifest);
+      scope.packages[name] = LocalPackage(name, directory);
       final resolvedRoots = <String, String>{
         for (final package in config.packages)
           if (package.root.scheme == 'file')
@@ -206,21 +204,6 @@ class PackageScope {
           } else {
             pending.add(path);
           }
-        }
-      }
-    }
-    for (final package in scope.packages.values) {
-      for (final other in scope.packages.values) {
-        final resolved = package.config[other.name];
-        if (resolved != null &&
-            (resolved.root.scheme != 'file' ||
-                !p.equals(
-                  await Directory.fromUri(resolved.root).resolveSymbolicLinks(),
-                  other.root,
-                ))) {
-          throw FormatException(
-            'Inconsistent package resolution for ${other.name}.',
-          );
         }
       }
     }

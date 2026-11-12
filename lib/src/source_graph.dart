@@ -118,7 +118,7 @@ class SourceGraph {
         if (localRoots != null &&
             localRoots.values.any(
               (other) =>
-                  !p.equals(other, root) &&
+                  p.isWithin(root, other) &&
                   (p.equals(other, entity.path) ||
                       p.isWithin(other, entity.path)),
             )) {
@@ -178,14 +178,18 @@ class SourceGraph {
           return null;
         }
         if (target != null && uri.pathSegments.first != name) {
-          final localRoot = localRoots?[uri.pathSegments.first];
-          if (localRoot != null &&
+          if (localRoots != null &&
               target.scheme == 'file' &&
               File.fromUri(target).existsSync()) {
             final path = File.fromUri(target).resolveSymbolicLinksSync();
-            if (p.isWithin(p.join(localRoot, 'lib'), path)) return path;
-            graph.problems.add('Unsupported local import in $from: $value.');
-            return null;
+            if (localRoots.values.any(
+              (root) => p.isWithin(p.join(root, 'lib'), path),
+            )) {
+              return path;
+            }
+            if (p.isWithin(repository, path)) {
+              graph.problems.add('Unsupported local import in $from: $value.');
+            }
           }
           if (target.scheme != 'file' || !File.fromUri(target).existsSync()) {
             graph.problems.add('Unresolved import in $from: $value.');
