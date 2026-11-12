@@ -285,7 +285,9 @@ void main() {
       final neighbor = await Directory(p.join(repo.path, 'neighbor')).create();
       (config['packages'] as List).add({
         'name': 'neighbor',
-        'rootUri': '${await neighbor.resolveSymbolicLinks()}/',
+        'rootUri': Directory(
+          await neighbor.resolveSymbolicLinks(),
+        ).uri.toString(),
         'packageUri': 'lib/',
         'languageVersion': '3.8',
       });
