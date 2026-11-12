@@ -44,9 +44,7 @@ and published to pub.dev with
    to pub.dev from the `pub.dev` environment. No pub.dev token is stored in the
    repository.
 
-### Repository setup
-
-These are already configured; this section records them.
+### One-time repository setup
 
 - **GitHub App:** Release Please authenticates as a GitHub App, because tags
   pushed with the default `GITHUB_TOKEN` do not trigger other workflows. The app
@@ -56,7 +54,7 @@ These are already configured; this section records them.
   `RELEASE_APP_CLIENT_ID` and secret `RELEASE_APP_PRIVATE_KEY`.
 - **`pub.dev` environment** (tags `v*` only): used by `publish.yml`.
 - **Merge settings:** squash merge only, with the PR title as the commit title.
-- **pub.dev:** the first version was published manually with `dart pub publish`.
-  The package's **Admin** tab enables automated publishing from GitHub Actions
+- **pub.dev:** publish the first version manually with `dart pub publish`, because
+  automated publishing can only be enabled on an existing package. Then the package's **Admin** tab enables automated publishing from GitHub Actions
   for `salasebas/dart_affected`, tag pattern `v{{version}}`, and requires the
   `pub.dev` environment.
