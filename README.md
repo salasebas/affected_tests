@@ -101,6 +101,69 @@ Use a command that runs your complete suite.
 | Invalid inputs, or full run without `--allow-full` | 65 |
 | Executed test command | Its exit status |
 
+## Balance selected files with timing history
+
+Timing and parallel workers are opt in. The existing `select` output and
+ordinary `run` behavior stay the same.
+
+```sh
+dart_affected run --base origin/main --timings .dart_tool/affected-timings.json \
+  --shards 1 --concurrency 4 -- flutter test --no-pub
+dart_affected run --base origin/main --timings .dart_tool/affected-dart-timings.json \
+  --shards 2 --concurrency 4 -- dart test
+```
+
+`--shards` caps runner processes. `--concurrency` is the total number of suite
+slots across those processes. Both default to one in timed mode. There are at
+most `min(shards, concurrency, selected files)` non-empty groups. Slots are
+divided evenly; earlier groups receive any remainder. Choose limits for your
+machine's memory and shared resources. Preparation such as `flutter pub get`
+runs once before this command. Use `--no-pub` to avoid repeating it per worker.
+
+Flutter requires `--shards=1`. Concurrent Flutter invocations share build
+artifacts and can fail even after dependency preparation. One runner uses
+Flutter's native suite concurrency and receives files in historical duration
+order. Multiple local worker processes are supported for Dart tests.
+
+Each file appears in exactly one group. Files are ordered by descending estimated
+duration, then path, and assigned to the lightest group. Equal loads prefer fewer
+files, then the earlier group. A slow file remains indivisible. Unknown files use
+the median known duration, with a minimum estimate of 1 ms. With no history, all
+files have the same estimate. The group list and each worker's status go to stderr.
+
+Timed mode accepts `dart test` and `flutter test`, including absolute executable
+paths. Runner options must use long flags or `--option=value`, for example
+`--reporter=expanded`. Extra test paths, runner concurrency, native shard options,
+and file reporters are rejected because the executor owns them. Full plans still
+require `--allow-full`; execute them without `--timings` to preserve the complete
+runner command. Empty selected plans launch nothing.
+
+The [JSON reporter protocol](https://github.com/dart-lang/test/blob/master/pkgs/test/doc/json_reporter.md)
+provides test intervals per suite. Timings include test bodies and hooks, with
+overlapping intervals counted once per suite. They exclude virtual suite-loading
+tests, process startup, and dependency preparation. An additional file reporter
+keeps your console reporter available. Concurrent workers share the console, so
+their output can interleave.
+
+The versioned JSON history uses package-relative paths. Its environment identity
+contains the runner command, `--version` output, and lockfile contents. Records
+expire after 30 days. Missing, incompatible, malformed, or expired history affects
+grouping estimates only; it never removes selected files. Put the cache in an
+ignored directory, and use one writer per cache path. Use separate caches for
+different environments that have the same runner and lockfile, such as different
+hardware or environment variables.
+
+History updates atomically only when every worker exits zero and reports a
+complete successful run covering every selected file with a non-skipped test.
+Failed, interrupted, skipped-only, and incomplete reports leave history unchanged.
+Timing-report and cache-write warnings do not change a successful runner status.
+All started workers are awaited. If several fail, the first nonzero status in
+group order becomes the command's exit status.
+
+See [implementation research](bench/timing-research.md) and the
+[execution benchmark](bench/balance.md) for sources, overhead, and measured limits.
+Extra shards remain opt in until a real suite shows a repeatable end-to-end gain.
+
 ## Selection boundaries
 
 Relative and this package's `package:` URIs are resolved with `package_config`.

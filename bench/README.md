@@ -9,6 +9,10 @@ For five ordinary commits from the same project's history, see the
 [consumer pilot](consumer.md). It reports selection usefulness, total execution
 cost, and an adoption decision separately from these controlled scenarios.
 
+For opt-in historical grouping at a fixed total concurrency, see the
+[worker overhead experiment](balance.md). It measures the complete selected
+workflow, including the startup and report costs of extra runner processes.
+
 ## Run it
 
 From this repository, with Git, Dart, Flutter, and network access available:

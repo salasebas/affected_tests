@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:dart_affected/src/execution.dart';
 import 'package:dart_affected/src/selector.dart';
 
 Future<void> main(List<String> arguments) async {
@@ -11,6 +12,21 @@ Future<void> main(List<String> arguments) async {
       help: 'Git ref to compare with HEAD through their merge base.',
     )
     ..addOption('root', defaultsTo: '.', help: 'Package directory.')
+    ..addOption(
+      'timings',
+      help:
+          'Opt in to timing history at this package-relative or absolute path.',
+    )
+    ..addOption(
+      'shards',
+      defaultsTo: '1',
+      help: 'Maximum runner processes for a timed run.',
+    )
+    ..addOption(
+      'concurrency',
+      defaultsTo: '1',
+      help: 'Total suite concurrency budget across timed workers.',
+    )
     ..addFlag(
       'allow-full',
       negatable: false,
@@ -43,6 +59,25 @@ Future<void> main(List<String> arguments) async {
     final testCommand = separator < 0
         ? <String>[]
         : arguments.sublist(separator + 1);
+    final timings = options.option('timings');
+    final shards = int.tryParse(options.option('shards')!);
+    final concurrency = int.tryParse(options.option('concurrency')!);
+    final scheduling =
+        timings != null ||
+        options.wasParsed('shards') ||
+        options.wasParsed('concurrency');
+    if (scheduling &&
+        (command != 'run' ||
+            timings == null ||
+            timings.isEmpty ||
+            shards == null ||
+            shards < 1 ||
+            concurrency == null ||
+            concurrency < 1)) {
+      throw const FormatException(
+        'Timed execution requires run --timings <file>, with positive --shards and --concurrency.',
+      );
+    }
     if (base == null ||
         base.isEmpty ||
         options.rest.isNotEmpty ||
@@ -53,6 +88,7 @@ Future<void> main(List<String> arguments) async {
         'Use select --base <ref>, or run --base <ref> [--allow-full] -- <test command>.',
       );
     }
+    if (scheduling) validateTimedCommand(testCommand, shards!);
     Map<String, Object> plan;
     final root = options.option('root')!;
     try {
@@ -76,6 +112,22 @@ Future<void> main(List<String> arguments) async {
     }
     final tests = plan['tests']! as List<String>;
     if (plan['mode'] == 'selected' && tests.isEmpty) return;
+    if (scheduling) {
+      if (plan['mode'] == 'full') {
+        throw const FormatException(
+          'Timed execution requires a selected plan. Run a full plan without --timings.',
+        );
+      }
+      exitCode = await runTimedTests(
+        root: root,
+        command: testCommand,
+        tests: tests,
+        timingsPath: timings!,
+        shards: shards!,
+        concurrency: concurrency!,
+      );
+      return;
+    }
     final process = await Process.start(
       testCommand.first,
       [...testCommand.skip(1), if (plan['mode'] == 'selected') ...tests],
