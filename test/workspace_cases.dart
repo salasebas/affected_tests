@@ -382,6 +382,14 @@ resolution: workspace
         'packages/b package/pubspec.yaml',
         'name: b\ndependencies:\n  c: ^1.0.0\n',
       );
+      await repo.write(
+        'pubspec.yaml',
+        'name: fixture\nenvironment:\n  sdk: ^3.8.0\ndependencies:\n  b:\n    path: packages/b package\ndependency_overrides:\n  c:\n    path: packages/c\n',
+      );
+      await repo.write(
+        'packages/c/pubspec.yaml',
+        'name: c\nenvironment:\n  sdk: ^3.8.0\n',
+      );
       final rootConfig =
           jsonDecode(
                 await File(
@@ -389,6 +397,10 @@ resolution: workspace
                 ).readAsString(),
               )
               as Map<String, dynamic>;
+      await repo.write(
+        'packages/c/.dart_tool/package_config.json',
+        jsonEncode(rootConfig),
+      );
       final bConfig =
           jsonDecode(jsonEncode(rootConfig)) as Map<String, dynamic>;
       for (final entry
@@ -529,4 +541,147 @@ resolution: workspace
       expect(help.stdout, contains('disables repository discovery'));
     },
   );
+  test(
+    'filesystem workspace globs reject members absent from resolution',
+    () async {
+      await workspace();
+      await repo.write(
+        'pubspec.yaml',
+        'name: fixture\nworkspace:\n  - packages/*\n',
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      final file = File(p.join(repo.path, '.dart_tool/package_config.json'));
+      final config = jsonDecode(await file.readAsString()) as Map;
+      (config['packages'] as List).removeWhere(
+        (dynamic entry) => (entry as Map)['name'] == 'c',
+      );
+      await file.writeAsString(jsonEncode(config));
+      await repo.write('packages/b package/lib/value.dart', 'int value = 2;');
+      final result = await call(['--package', '.']);
+      expect(result.exitCode, 65);
+      expect(result.stdout, isEmpty);
+    },
+  );
+
+  test(
+    'explicit members inspect shared workspace metadata without running siblings',
+    () async {
+      await workspace();
+      final external = await Directory.systemTemp.createTemp(
+        'workspace_external',
+      );
+      addTearDown(() => external.delete(recursive: true));
+      await File(
+        p.join(external.path, 'pubspec.yaml'),
+      ).writeAsString('name: external\n');
+      await Directory(p.join(external.path, 'lib')).create();
+      final file = File(p.join(repo.path, '.dart_tool/package_config.json'));
+      final config = jsonDecode(await file.readAsString()) as Map;
+      (config['packages'] as List).add({
+        'name': 'external',
+        'rootUri': external.uri.toString(),
+        'packageUri': 'lib/',
+      });
+      await file.writeAsString(jsonEncode(config));
+      await repo.write(
+        'pubspec.yaml',
+        '${await File(p.join(repo.path, 'pubspec.yaml')).readAsString()}dependency_overrides:\n  external:\n    path: ${external.path.replaceAll(p.separator, "/")}\n',
+      );
+      await repo.write(
+        'packages/c/pubspec.yaml',
+        'name: c\nresolution: workspace\ndependencies:\n  external: ^1.0.0\n',
+      );
+      await repo.write(
+        'pubspec.lock',
+        'packages:\n  external:\n    source: path\n',
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      Future<ProcessResult> scoped() =>
+          call(['--root', 'packages/c', '--package', 'packages/c']);
+      final result = await scoped();
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect((jsonDecode(result.stdout as String) as Map)['mode'], 'full');
+      expect(packages(result).map((p) => p['name']), ['c']);
+      expect((jsonDecode(result.stdout as String) as Map)['total_tests'], 1);
+      await repo.write('pubspec.lock', 'invalid lock');
+      var invalid = await scoped();
+      expect(invalid.exitCode, 65);
+      expect(invalid.stdout, isEmpty);
+      await repo.write(
+        'pubspec.lock',
+        'packages:\n  external:\n    source: path\n',
+      );
+      await repo.write('pubspec_overrides.yaml', 'broken: [');
+      invalid = await scoped();
+      expect(invalid.exitCode, 65);
+      expect(invalid.stdout, isEmpty);
+      await File(p.join(repo.path, 'pubspec_overrides.yaml')).delete();
+      await repo.write(
+        'pubspec.yaml',
+        (await File(
+          p.join(repo.path, 'pubspec.yaml'),
+        ).readAsString()).replaceFirst('name: fixture', 'name: renamed'),
+      );
+      invalid = await scoped();
+      expect(invalid.exitCode, 65);
+      expect(invalid.stdout, isEmpty);
+    },
+  );
+
+  test('effective path overrides replace superseded dependency paths', () async {
+    await workspace();
+    final original = await Directory.systemTemp.createTemp('original_b');
+    addTearDown(() async {
+      if (await original.exists()) await original.delete(recursive: true);
+    });
+    await File(
+      p.join(original.path, 'pubspec.yaml'),
+    ).writeAsString('name: b\nenvironment:\n  sdk: ^3.8.0\n');
+    await repo.write(
+      'pubspec.yaml',
+      'name: fixture\nenvironment:\n  sdk: ^3.8.0\ndependencies:\n  b:\n    path: ${original.path.replaceAll(p.separator, "/")}\ndependency_overrides:\n  b:\n    path: packages/b package\n',
+    );
+    await repo.write(
+      'packages/b package/pubspec.yaml',
+      'name: b\nenvironment:\n  sdk: ^3.8.0\n',
+    );
+    await repo.write('packages/b package/lib/value.dart', 'int value = 1;');
+    for (final root in ['.', 'packages/b package']) {
+      final prepared = await Process.run(Platform.resolvedExecutable, [
+        'pub',
+        'get',
+      ], workingDirectory: p.join(repo.path, root));
+      expect(prepared.exitCode, 0, reason: '${prepared.stderr}');
+    }
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    await repo.write('packages/b package/lib/value.dart', 'int value = 2;');
+    var result = await call(['--package', '.']);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
+    expect(packages(result).map((p) => p['name']), ['fixture', 'b']);
+    expect(packages(result).map((p) => (p['tests'] as List).length), [1, 1]);
+    await original.delete(recursive: true);
+    result = await call(['--package', '.']);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
+  });
+  test('workspace override files replace the declared member list', () async {
+    await workspace();
+    await repo.write('pubspec_overrides.yaml', 'workspace:\n  - packages/c\n');
+    final file = File(p.join(repo.path, '.dart_tool/package_config.json'));
+    final config = jsonDecode(await file.readAsString()) as Map;
+    (config['packages'] as List).removeWhere(
+      (dynamic entry) => (entry as Map)['name'] == 'b',
+    );
+    await file.writeAsString(jsonEncode(config));
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    final result = await call(['--package', '.']);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect((jsonDecode(result.stdout as String) as Map)['mode'], 'full');
+    expect(packages(result).map((p) => p['name']), ['fixture', 'c']);
+  });
 }

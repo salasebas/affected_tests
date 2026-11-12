@@ -164,6 +164,13 @@ Keep 2.2-compatible APIs unless intentionally raising that minimum.
 Its `findPackageConfig` searches parents, and `loadPackageConfig` can load an
 explicit file. Let errors throw instead of requesting best-effort recovery.
 
+Track the effective configuration directory even for explicit member scopes.
+Its shared lockfile and workspace overrides remain safety inputs. Discover glob
+members from filesystem directories before checking their resolved identities.
+Apply effective overrides before validating path declarations, so superseded
+paths are never mistaken for stale resolution. This follows Pub's
+[workspace discovery and override precedence](https://github.com/dart-lang/pub/blob/fe190660d68a4dd3070fe33fc406ff58d754dccc/lib/src/package.dart).
+
 The official [Pub workspace list implementation](https://github.com/dart-lang/pub/blob/fe190660d68a4dd3070fe33fc406ff58d754dccc/lib/src/command/workspace_list.dart)
 provides `dart pub workspace list --json`, with package names and canonical
 paths. This is useful for caller preparation or fixture validation. Keep `pub

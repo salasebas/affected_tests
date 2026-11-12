@@ -124,6 +124,9 @@ Paths are relative to the invoking directory. This replaces repository-wide
 manifest discovery with `--root`, the supplied roots, and their resolved local
 packages. Include every consumer whose tests you want to protect. A change
 outside that scope requires a full plan for the scoped packages.
+Shared workspace metadata is still inspected when the workspace root's tests
+are outside the scope. Workspace globs discover directories on disk and require
+every member to match the prepared resolution.
 
 ```sh
 dart_affected select --base origin/main --workspace --root packages/app \
