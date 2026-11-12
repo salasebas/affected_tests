@@ -1,8 +1,9 @@
-# Small Dart and Flutter benchmarks
+# Public Dart and Flutter benchmarks
 
-Five repeatable scenarios on two real OSS packages. The runner downloads only
-the needed package directories into temporary sparse Git checkouts. It changes
-those copies and removes them when finished.
+Five repeatable scenarios on AppFlowy Editor and a small Dart control. AppFlowy
+Editor is the rich-text editor package used by AppFlowy, with 196 test files.
+The runner downloads pinned public source into temporary Git checkouts, changes
+those copies, and removes them when finished.
 
 ## Run it
 
@@ -10,99 +11,112 @@ From this repository, with Git, Dart, Flutter, and network access available:
 
 ```sh
 dart pub get
-dart run bench/run.dart 3 > bench/results.json
+mkdir -p build/bench
+dart run bench/run.dart > build/bench/results.json
 ```
 
-Run just one project or change the repetition count:
+The default is one repetition to keep the larger suite affordable. Run just one
+project, or use three repetitions for medians from repeated measurements:
 
 ```sh
-dart run bench/run.dart 1 args
-dart run bench/run.dart 3 url_launcher
+dart run bench/run.dart 1 appflowy_editor
+dart run bench/run.dart 3 args
 ```
 
-Progress goes to stderr. JSON goes to stdout. The output records exact source
-commits, SDK and dependency versions, selected paths, selector samples, median
-times, and failed test identities. Package resolution uses the currently
-available compatible dependencies, so compare the recorded versions too.
+Progress goes to stderr. JSON goes to stdout. The output records source commits,
+SDK and dependency versions, selected paths, selector samples, test times, and
+failed test identities. Dependency resolution uses currently available
+compatible versions, including an upstream Git dependency. Use the recorded SDK
+and compare dependency versions when reproducing a published result.
+
+## Keep one published result in Git
+
+[`results.json`](results.json) is the checked-in snapshot behind the table below.
+Routine reruns go under ignored `build/bench/`. When publishing a new measurement,
+copy the reviewed output to `bench/results.json` and update this README together.
+Do not commit a growing collection of per-run files. The source projects and
+build outputs stay outside this repository.
 
 ## Fixtures and cases
 
 | Fixture | Pinned source | Package | Test files |
 | --- | --- | --- | ---: |
+| AppFlowy Editor | [`01eccc6`](https://github.com/AppFlowy-IO/appflowy-editor/tree/01eccc6ee36bd07698bd80915289fe7070478cd2) | repository root | 196 |
 | Dart `args` | [`fa0c6b7`](https://github.com/dart-lang/core/tree/fa0c6b77d67b6837eb2891e251c40cdfbeab1f4d/pkgs/args) | `pkgs/args` | 10 |
-| Flutter `url_launcher` | [`14f9933`](https://github.com/flutter/packages/tree/14f9933a8cd60456bba2a47b318c4906b9720379/packages/url_launcher/url_launcher) | `packages/url_launcher/url_launcher` | 4 |
+
+[Project selection](project-selection.md) explains the source checks, setup, and
+why the complete AppFlowy app and several other large apps exceed v1's boundary.
 
 Each project gets the same cases:
 
 | Case | Edit | Expected behavior |
 | --- | --- | --- |
 | `clean` | None | Empty selected plan |
-| `leaf` | Append a newline to a source file | Select dependent tests; selected and full suites pass |
-| `test` | Append a newline to one test | Select that test |
+| `leaf` | Append a newline to a source file | Dependent tests selected; selected and complete suites pass |
+| `test` | Append a newline to one test | One test file selected; selected and complete suites pass |
 | `global` | Append a newline to `pubspec.yaml` | Full plan |
-| `regression` | Break behavior in the source file | Selected and full suites fail on the same test identities |
+| `regression` | Break behavior in the source file | Selected and complete suites fail on the same test identities |
 
-The source targets are `args/lib/src/arg_parser.dart` and
-`url_launcher/lib/src/link.dart`. The first is broadly shared, which deliberately
-shows a case where selection saves little. Regression injection changes
-`ArgParser`'s `allowTrailingOptions` default to false and inverts `Link.isDisabled`.
-The runner first verifies that each original complete suite passes.
+AppFlowy Editor's source target is `lib/src/core/document/path.dart`. The
+regression changes `PathExtensions.next` to advance by two instead of one.
+The matching existing test is `test/core/document/path_test.dart`.
+
+The Dart control changes `lib/src/arg_parser.dart`, flipping `ArgParser`'s
+`allowTrailingOptions` default to false for the regression. Each original
+complete suite must pass before timing edited cases.
 
 ## Method
 
 - Compile the selector once with `dart compile exe`. Exclude compilation, cloning, dependency resolution, and version checks from timings.
-- Start a fresh selector process for every sample. Include process startup, Git queries, package metadata, source reads, parsing, and a cold graph build. There is no persistent graph cache. Filesystem caches may be warm.
-- Report the median of three repetitions by default. Selected and complete test commands also run three times for `leaf` and `regression`, always selected first.
+- Restore AppFlowy Editor's root and example `analysis_options.yaml` to the pinned revision after Flutter 3.50's automatic `pub get` migration. Record both paths in the output. Leave application and test source intact for the clean baseline.
+- Start a fresh selector process for every sample. Include process startup, Git queries, metadata, source reads, parsing, and a cold graph build. There is no persistent graph cache; filesystem caches may be warm.
+- With one repetition, report a single sample. With more repetitions, report medians. Selected and complete test commands run for `leaf`, `test`, and `regression`, always selected first.
 - Time tests separately with `dart test --reporter json` or `flutter test --no-pub --reporter json`. Their timers include runner startup and compilation.
-- Compare failed test identities using each test's suite path and name. Stop on a failed baseline, unexpected plan, missing regression failure, or disagreement between selected and full failures.
-- `clean`, `test`, and `global` measure selection only. The full plan is inspected without launching another suite. Null test timings mean no test command was measured for that row.
+- Compare failed test identities using suite path and test name. Stop on a failing baseline, unexpected plan, missing regression failure, or disagreement between selected and complete failures.
+- `clean` and `global` measure selection only. Inspect the full plan without launching another suite. Null test timings mean no test command was measured for that row.
 
-This measures an ahead-of-time compiled CLI. `dart run` and globally activated
-entrypoints can have different startup costs. These tiny suites do not predict
-large application performance, and fixed execution order can favor the full
-run through warmed caches. No speedup is promised.
+This measures an ahead-of-time compiled CLI. `dart run` and global activation
+can have different startup costs. Fixed execution order can favor the complete
+run through warm caches. Broad exports may cause a file-level graph to select
+most of the editor suite. Keep that result visible; a larger project does not
+guarantee a useful speedup.
 
 ## Results
 
-Measured on 2026-11-11, Apple M5 Pro, macOS 26.7.2, Dart 3.14.0, Flutter 3.50.0.
-Selector compiled with analyzer 14.7.0. Three repetitions per measured command. [Raw output](results.json) includes
-versions and the selected files.
+Measured on 2026-11-12, Apple M5 Pro, macOS 26.7.2, Dart 3.14.0 and Flutter 3.50.0.
+Selector compiled with analyzer 14.7.0. One repetition per command. These are
+single observations, not stable performance estimates. [Raw output](results.json)
+includes versions, selector samples, selected files, and failure identities.
 
-| Fixture / case | Selected files | Selector | Selected tests | Full tests |
+| Fixture / case | Selected files | Selector | Selected tests | Complete tests |
 | --- | ---: | ---: | ---: | ---: |
-| args / clean | 0/10 | 105 ms | not run | not run |
-| args / leaf | 9/10 | 101 ms | 1,537 ms | 1,517 ms |
-| args / test | 1/10 | 97 ms | not run | not run |
-| args / global | full, 10/10 | 91 ms | not run | not run |
-| args / regression | 9/10 | 96 ms | 1,424 ms | 1,520 ms |
-| url_launcher / clean | 0/4 | 98 ms | not run | not run |
-| url_launcher / leaf | 1/4 | 97 ms | 1,485 ms | 1,793 ms |
-| url_launcher / test | 1/4 | 107 ms | not run | not run |
-| url_launcher / global | full, 4/4 | 109 ms | not run | not run |
-| url_launcher / regression | 1/4 | 100 ms | 1,574 ms | 1,731 ms |
+| args / clean | 0/10 | 104 ms | not run | not run |
+| args / leaf | 9/10 | 100 ms | 1,788 ms | 1,534 ms |
+| args / test | 1/10 | 101 ms | 863 ms | 1,507 ms |
+| args / global | full, 10/10 | 100 ms | not run | not run |
+| args / regression | 9/10 | 105 ms | 1,828 ms | 1,478 ms |
+| AppFlowy Editor / clean | 0/196 | 205 ms | not run | not run |
+| AppFlowy Editor / leaf | 181/196 | 199 ms | 28,661 ms | 29,241 ms |
+| AppFlowy Editor / test | 1/196 | 208 ms | 2,248 ms | 32,590 ms |
+| AppFlowy Editor / global | full, 196/196 | 202 ms | not run | not run |
+| AppFlowy Editor / regression | 181/196 | 203 ms | 30,898 ms | 32,218 ms |
 
-Add the selector and selected test columns to compare the whole workflow with
-the full test column. The broad Dart edit costs more than running everything.
-The narrow Flutter edit saves some time here, but startup dominates both.
-
-Both selected and complete runs detect the one injected Dart failure and the
-four injected Flutter failures. The JSON lists their identities. These cases
-establish regression detection for these edits, not a universal completeness
-claim.
+Add selector and selected execution time to compare with a complete run. The
+broad source edit still selects 181 of 196 editor test files; the test-only edit
+selects one. The regression comparison detected the same failed test identities
+in selected and complete runs. See JSON for every identity and the baseline time.
 
 ## Implementation sources
 
 The selector uses the public [`analyzer` parser](https://pub.dev/documentation/analyzer/latest/dart_analysis_utilities/parseString.html)
 and directive AST APIs, plus [`package_config`](https://pub.dev/documentation/package_config/2.2.0/package_config/PackageConfig-class.html)
-for URI resolution. No symbol resolution or regular expressions are needed.
-Git history follows [`git merge-base --all`](https://git-scm.com/docs/git-merge-base)
-and NUL-delimited status output.
-Implicit Flutter configuration edges follow Flutter's
-[`findTestConfigFile`](https://github.com/flutter/flutter/blob/ab2912035e/packages/flutter_tools/lib/src/test/test_config.dart)
-search: use the nearest configuration and stop at a `pubspec.yaml` boundary.
+for URI resolution. Git history follows [`git merge-base --all`](https://git-scm.com/docs/git-merge-base)
+and NUL-delimited status output. Implicit Flutter configuration edges follow
+Flutter's [`findTestConfigFile`](https://github.com/flutter/flutter/blob/ab2912035e/packages/flutter_tools/lib/src/test/test_config.dart)
+search, using the nearest configuration and stopping at a `pubspec.yaml` boundary.
 
 Prior implementations and fixtures reviewed before building v1:
 
-- [Flutter Diff Action's graph](https://github.com/ProjectAJ14/flutter_diff_action/blob/main/packages/dart_diff_cli/lib/src/utils/import_graph.dart) and [graph/Git tests](https://github.com/ProjectAJ14/flutter_diff_action/blob/main/packages/dart_diff_cli/test/src/utils/utils_test.dart) cover exports, parts, conditional branches, local packages, and Git states. Its regex scanner and permissive handling of unknown paths do not meet this issue's parser and error requirements.
-- [Lakos's graph builder](https://github.com/OlegAlexander/lakos/blob/master/lib/src/build_model.dart) and [tests](https://github.com/OlegAlexander/lakos/blob/master/test/build_model_test.dart) provide a small package graph example. Its line parser handles imports and exports, without the part handling required here.
-- [flutter_testmap's parser](https://github.com/faroukmoamed337-blip/flutter_testmap/blob/main/lib/src/analyzer/dart_file_analyzer.dart) uses `analyzer`'s `parseString` and directive AST. Its [dependency graph tests](https://github.com/faroukmoamed337-blip/flutter_testmap/blob/main/test/analyzer/dependency_graph_test.dart) exercise transitive traversal and cycles. This v1 uses the parser approach with explicit errors, part ownership, and every conditional branch, and omits its symbol and cache layers.
+- [Flutter Diff Action's graph](https://github.com/ProjectAJ14/flutter_diff_action/blob/main/packages/dart_diff_cli/lib/src/utils/import_graph.dart) and [tests](https://github.com/ProjectAJ14/flutter_diff_action/blob/main/packages/dart_diff_cli/test/src/utils/utils_test.dart) cover exports, parts, conditional branches, local packages, and Git states. Its regex scanner and permissive unknown-input handling differ from this CLI's parser and error requirements.
+- [Lakos's graph builder](https://github.com/OlegAlexander/lakos/blob/master/lib/src/build_model.dart) and [tests](https://github.com/OlegAlexander/lakos/blob/master/test/build_model_test.dart) provide a small package graph example. Its line parser handles imports and exports without part ownership.
+- [flutter_testmap's parser](https://github.com/faroukmoamed337-blip/flutter_testmap/blob/main/lib/src/analyzer/dart_file_analyzer.dart) uses `analyzer`'s directive AST. Its [graph tests](https://github.com/faroukmoamed337-blip/flutter_testmap/blob/main/test/analyzer/dependency_graph_test.dart) exercise traversal and cycles. This v1 uses that parser approach with explicit errors, parts, and every conditional branch, without symbol or cache layers.
