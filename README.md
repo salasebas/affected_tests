@@ -247,8 +247,8 @@ Relative and this package's `package:` URIs are resolved with `package_config`.
 SDK libraries are graph boundaries. In single-package mode, external hosted
 dependencies are also boundaries. Generated Dart files
 are parsed like other sources. Test helpers and cycles are included.
-Parsing uses the owning package's language version when its metadata supplies
-one; documentation warnings do not invalidate otherwise valid Dart source.
+Parsing uses the owning package's prepared language version. Documentation
+warnings do not invalidate otherwise valid Dart source.
 Tests also depend on their nearest `flutter_test_config.dart`, including a
 configuration at the package root. Its imported helpers retain those tests.
 
@@ -268,12 +268,11 @@ Unreadable files, malformed Dart, invalid package metadata, and invalid or
 ambiguous Git history exit 65 without producing a plan or executing tests.
 This is a file dependency graph. It does not resolve symbols or infer runtime
 file access. Changes to runtime inputs must remain visible to Git.
-Runtime calls can also hide dependencies on changed Dart sources. In the
-[real-package pilot](bench/crystalball-pilot.md#failure-comparison), a test starts
-a Dart child process without importing its code. A source change selects other
-tests but omits that failing process-driven test. The selector does not detect
-this gap or force a full plan for it. Keep complete CI execution for suites with
-these runtime dependencies.
+Runtime dependencies on changed Dart source can also be hidden. The
+[public consumer experiment](https://github.com/salasebas/dart_affected/blob/36f4416bb2a9ef2d193228498aaf72a850cab90d/bench/crystalball-pilot.md#failure-comparison)
+found a failing test that starts a Dart child process without importing its
+code. The selector does not detect that gap. Keep complete CI execution for
+suites with these runtime dependencies.
 
 ## Benchmarks
 
@@ -299,10 +298,6 @@ See the [local-package benchmark](bench/local-packages.md) for an additional
 public dependency setup, [selection research](bench/selection-research.md) for
 related tools, and the [coverage experiment](bench/coverage.md) for the limits of
 runtime dependency evidence. Coverage does not remove tests from selection.
-The [consecutive-commit study](bench/history.md) compares whole upstream changes
-on AppFlowy Editor and the LocalSend application. The
-[Crystalball-inspired pilot](bench/crystalball-pilot.md) compares static and
-learned ownership against independent complete failures.
 
 ## Development
 
