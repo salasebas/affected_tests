@@ -227,6 +227,10 @@ resolution: workspace
     () async {
       await workspace();
       await repo.write(
+        'lib/leaf.dart',
+        "export 'package:b/value.dart'; void consume(final int value) {}",
+      );
+      await repo.write(
         'pubspec.yaml',
         'name: fixture\nenvironment:\n  sdk: ^3.8.0\ndependencies:\n  b:\n    path: packages/b package\n',
       );
@@ -280,6 +284,45 @@ resolution: workspace
       expect((await call()).exitCode, 65);
     },
   );
+
+  test('independent nested packages keep their own language version', () async {
+    await repo.write(
+      'pubspec.yaml',
+      'name: fixture\nenvironment:\n  sdk: ">=2.12.0 <4.0.0"\n',
+    );
+    await repo.write(
+      'packages/child/pubspec.yaml',
+      'name: child\nenvironment:\n  sdk: ^3.8.0\n',
+    );
+    await repo.write(
+      'packages/child/lib/value.dart',
+      '(int, int) value = (1, 2);',
+    );
+    await repo.write(
+      'packages/child/test/value_test.dart',
+      "import 'package:child/value.dart'; void main() {}",
+    );
+    for (final root in ['.', 'packages/child']) {
+      final result = await Process.run(Platform.resolvedExecutable, [
+        'pub',
+        'get',
+      ], workingDirectory: p.join(repo.path, root));
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+    }
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    await repo.write(
+      'packages/child/lib/value.dart',
+      '(int, int) value = (2, 3);',
+    );
+    final result = await call(['--package', 'packages/child']);
+    final selected = packages(result);
+    expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
+    expect(selected.map((group) => group['tests']), [
+      <String>[],
+      ['test/value_test.dart'],
+    ]);
+  });
 
   test(
     'workspace rejects malformed metadata and stale workspace membership',
