@@ -43,8 +43,14 @@ For exact consumer-lock replay:
 	dart bench/history.dart --sdk-root /path/to/sdks --replay bench/results.json
 ```
 
-Restore `history_pilot.selector_lockfile` to this checkout's ignored
-`pubspec.lock` and run `dart pub get --enforce-lockfile` first. The runner refuses
+Restore the selector lock before replay:
+
+```sh
+	dart bench/restore_selector_lock.dart history_pilot
+	dart pub get --enforce-lockfile
+```
+
+The runner refuses
 changes in the measurement code, protocol, project definitions, selector lock,
 Dart SDK, or selector revision. It compares stored complete input contents,
 rather than trusting a Git revision for ignored or uncommitted files. Flutter
@@ -68,6 +74,7 @@ Generate the descriptive counts and per-commit medians with:
 
 ```sh
 	dart bench/history_summary.dart build/bench/.history-<timestamp>/results.json
+	dart bench/history_summary.dart bench/results.json history_initial_pilot
 ```
 
 Only publish a reviewed complete run's `history_pilot` section into the single

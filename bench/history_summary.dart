@@ -44,11 +44,13 @@ Map<String, Object?> summarize(List<Map<String, dynamic>> attempted) {
 }
 
 Future<void> main(List<String> args) async {
-  if (args.length != 1) {
-    throw ArgumentError('Usage: dart bench/history_summary.dart results.json');
+  if (args.isEmpty || args.length > 2) {
+    throw ArgumentError(
+      'Usage: dart bench/history_summary.dart results.json [experiment]',
+    );
   }
-  final snapshot = jsonDecode(await File(args.single).readAsString()) as Map;
-  final pilot = snapshot['history_pilot'] as Map;
+  final snapshot = jsonDecode(await File(args.first).readAsString()) as Map;
+  final pilot = snapshot[args.length == 2 ? args[1] : 'history_pilot'] as Map;
   final rows = (pilot['cases'] as List).cast<Map<String, dynamic>>();
   final selectors = <num>[
     for (final row in rows)

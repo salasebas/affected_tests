@@ -10,7 +10,8 @@ CI gate for this consumer.
 This is a **Dart adaptation inspired by Crystalball**, not an execution of Ruby
 Crystalball against Dart. It covers the seven test files of `http_parser` only.
 It does not cover the rest of the `dart-lang/http` repository, Flutter, or an
-application. Production selection and execution code remain unchanged.
+application. This pilot adds no learned pruning to production. It measures the
+parser-corrected static selector described in the [history study](history.md).
 
 ## What the inspected Crystalball source does
 
@@ -177,7 +178,7 @@ fresh clone, compiled selector, complete baseline, and newly collected map.
 The raw selected and complete logs are retained under the replay directory:
 
 ```text
-	build/bench/.crystalball-1794524721886513/
+	build/bench/.crystalball-1794528076211372/
 	  results.json
 	  24-date-weekday-format-learned/test.stdout
 	  25-date-weekday-format-static/test.stdout
@@ -188,7 +189,7 @@ Each directory also has `run.json` and `test.stderr`. `results.json` preserves
 the static plan, parent-trained ownership map, complete lockfiles, exact patch,
 commands, exit codes, failed identities, and content hashes. Each training
 command retains its own `coverage.json` and collector streams. The first
-complete run is under `build/bench/.crystalball-1794524661676440/`.
+complete run is under `build/bench/.crystalball-1794528025218755/`.
 Both final runs end with `complete: true` and `consumer_restored: true`. Their
 recorded input hashes match the checked-in launcher and experiment templates. That means
 the experiment completed, including the expected observed misses. It does not
@@ -213,7 +214,7 @@ and direct evidence that the same existing test escapes both actual strategies.
 ## Costs and their limits
 
 Measurements use Dart 3.14.0 on Apple M5 Pro, macOS 26.7.3 ARM64. The selector
-source is merged main `2cb9c897d41a7ebfd6eb8f8b22ac5a5ce43f9aff`, compiled with
+source is parser-corrected `bd5eeac0a6dd668413cffa7e30352249a6115551`, compiled with
 analyzer 14.7.0. The consumer resolves test 1.33.0, test_core 0.6.21,
 test_api 0.7.15, and coverage 1.16.0. The collector package pins coverage 1.16.0.
 The full hosted resolution and archive hashes are in the three checked-in
@@ -223,37 +224,37 @@ The full hosted resolution and archive hashes are in the three checked-in
 | --- | --- |
 | Consumer | `aaf39e97a89b8d8333876936bb0097e410475a23fa5fed7ac8db9e50a85acd8a` |
 | Collector package | `ff9da2469f76010eb1493ce8ba519f6f02881084eb7c8139e9a9842f6a852ebf` |
-| Selector | `941ae1e337bd2baffc510817690f592a8006b4b1233d59d9fb2b11a4a8756931` |
+| Selector | `b8cbd29829ed332fab843601f50b17aafd3302ada32db46eb95e246f4605b741` |
 
 These are single sequential observations from the replay, not stable timing
 estimates. There were no competing test or coverage runs during the granted
-measurement window. The parent agent did compilation and analysis on the same
-machine during these tests, so CPU contention remains possible. Caches are warm
+measurement window. Other agent preparation and source checks shared the machine; CPU isolation
+was not enforced, so contention remains possible. Caches are warm
 and order is fixed. Mutation commands run learned, static, then complete. The
 upstream target runs complete first. The two complete experiment runs are a
 reproduction check, not enough samples for a performance claim.
 
 | Case | Cold static selector process | Raw learned execution | Static execution | Independent complete execution |
 | --- | ---: | ---: | ---: | ---: |
-| Upstream RFC 850 | 346 ms | 552 ms | 1,464 ms | 1,818 ms |
-| Media normalization | 127 ms | 868 ms | 1,043 ms | 1,479 ms |
-| Case-insensitive keys | 143 ms | 1,095 ms | 1,041 ms | 1,483 ms |
-| Date formatting, both candidates miss a failure | 133 ms | 892 ms | 1,043 ms | 1,485 ms |
+| Upstream RFC 850 | 349 ms | 547 ms | 1,523 ms | 1,861 ms |
+| Media normalization | 150 ms | 915 ms | 1,091 ms | 1,521 ms |
+| Case-insensitive keys | 148 ms | 1,126 ms | 1,013 ms | 1,463 ms |
+| Date formatting, both candidates miss a failure | 153 ms | 918 ms | 1,033 ms | 1,466 ms |
 
 Static workflow cost includes selector plus execution. Learned execution excludes
 training and is not a complete reusable-selection workflow measurement. Its
-in-memory overlap lookup takes 0.01–0.06 ms; change discovery is shared with the
+in-memory overlap lookup takes 0.01–0.07 ms; change discovery is shared with the
 static-plan command. Map loading, validation, transfer, refresh scheduling,
 process-tree instrumentation, and a standalone learned selector are unmeasured.
 Do not compare lookup time with a full static process as if they did equal work.
 
 Preparation, including clone, resolution, collector compilation, selector
-compilation, and analysis, takes 7.88 s. The independent initial complete
-baseline takes 3.28 s. Ordinary per-file runs total 4.09 s; per-file coverage
-training totals 5.09 s, an added 1.00 s in these pairs. Training also pays for
-seven separate runner startups. Its 5.09 s is separate from the complete
+compilation, and analysis, takes 8.39 s. The independent initial complete
+baseline takes 3.69 s. Ordinary per-file runs total 4.11 s; per-file coverage
+training totals 5.13 s, an added 1.02 s in these pairs. Training also pays for
+seven separate runner startups. Its 5.13 s is separate from the complete
 baseline and every targeted execution. Collection and teardown after the report
-add 144–161 ms per training invocation. Collector lifetime overlaps execution
+add 148–165 ms per training invocation. Collector lifetime overlaps execution
 and is not additional CPU time. No CI training amortization or stable break-even
 point was measured. The date row's shorter times are not a valid benefit because
 both candidates miss a required failure.
@@ -265,7 +266,7 @@ repository, with Git, network access, and the recorded Dart SDK:
 
 ```sh
 	dart bench/crystalball_pilot.dart
-	dart bench/crystalball_pilot.dart --replay=build/bench/.crystalball-1794524661676440/results.json
+	dart bench/crystalball_pilot.dart --replay=build/bench/.crystalball-1794528025218755/results.json
 ```
 
 The first command uses the checked-in locks. Replay uses complete locks from a
@@ -300,8 +301,11 @@ exploratory runs at `1794523684259758` and `1794523763324990` used different
 launcher or template bytes and are excluded from the table. Review then added
 a clean-selector guard, changed cloning from authenticated `gh` to public Git,
 and recorded the selector source revision separately from the benchmark branch.
-The two final runs named above use identical final input bytes and both pass
-validation. An intermediate Git-clone argument error at `1794524654869884`
+The earlier pair at `1794524661676440` and `1794524721886513` used the
+original selector. After the history study exposed parser compatibility bugs,
+the two final runs named above repeat the pilot with the corrected selector
+and its updated direct-dependency lock. Their final input bytes agree and both
+pass validation. The observed child-process miss remains unchanged. An intermediate Git-clone argument error at `1794524654869884`
 failed during setup, before any tests; its incomplete artifact is retained. A formatter initially warned that the
 collector package lacked the parent's lints dependency; formatting still
 completed. The final launcher analysis reports `No issues found!`, and the
