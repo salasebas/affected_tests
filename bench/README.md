@@ -18,6 +18,26 @@ The [local-package experiment](local-packages.md) adds `package:file` from
 `local_packages` section records repeated paired runs and exact dependency locks.
 The [coverage experiment](coverage.md) records its diagnostic corpus under
 `coverage_experiment`; its no-go recommendation leaves static selection intact.
+The [consecutive-commit evaluation](history.md) uses registered complete history
+windows on AppFlowy Editor and the LocalSend application. The separate
+[Crystalball-inspired pilot](crystalball-pilot.md) records a real child-process
+failure missed by both learned ownership and current static selection.
+The [isolated LocalSend source study](localsend-source.md) compares one shared
+production file with an independent complete regression reference. Its measured
+gain is a controlled example, separate from historical commit frequency.
+
+## Selection strategy and cache cost
+
+The [Dart tool comparison](dart-selector-comparison.md) inspects Melos, Flutter
+Diff Action, and TestMap. The [Jest, Vitest, and Nx comparison](selector-strategy-comparison.md)
+explains their graph boundaries, runtime inputs, and different cache contracts.
+These are source investigations, not execution comparisons between products.
+
+The [selector phase profile](selector-profile.md) separates parsing, reads,
+resolution, and traversal in two existing fixtures. Its complete six-pair
+diagnostic is published under `selector_phase_profile` in `results.json`.
+No parser cache, learned pruning, or test-result reuse is implemented here.
+Caching can reduce selection overhead while preserving broad or full plans.
 
 ## Run it
 

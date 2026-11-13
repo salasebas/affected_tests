@@ -1,0 +1,54 @@
+[
+  {
+    "id": "appflowy_editor",
+    "repository": "https://github.com/AppFlowy-IO/appflowy-editor.git",
+    "end": "37521c205f8590c4e761582710c7f246ff837920",
+    "count": 10,
+    "package": ".",
+    "flutter": "3.38.5",
+    "seed_consumer_case": "widely-shared-source",
+    "restore_after_pub_get": [
+      "analysis_options.yaml",
+      "example/analysis_options.yaml"
+    ],
+    "prepare": [
+      "."
+    ],
+    "suites": [
+      {
+        "package": ".",
+        "tool": "flutter"
+      }
+    ]
+  },
+  {
+    "id": "localsend",
+    "repository": "https://github.com/localsend/localsend.git",
+    "end": "8ee9b1bd13f4864eaf2caeee77a59833a2af6906",
+    "count": 10,
+    "package": "app",
+    "flutter": "3.24.5",
+    "workspace_packages": [
+      "common"
+    ],
+    "restore_after_pub_get": [],
+    "prepare": [
+      "app",
+      "common",
+      "app/rust_builder"
+    ],
+    "suites": [
+      {
+        "package": "app",
+        "tool": "flutter"
+      },
+      {
+        "package": "common",
+        "tool": "dart"
+      }
+    ],
+    "sdk_by_head": {
+      "8ee9b1bd13f4864eaf2caeee77a59833a2af6906": "3.32.4"
+    }
+  }
+]

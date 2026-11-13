@@ -1,0 +1,650 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+
+final active = <Process>{};
+var interrupted = false;
+late Directory output;
+late String root;
+int sequence = 0;
+
+void require(bool condition, String message) {
+  if (!condition) throw StateError(message);
+}
+
+Future<void> writeJson(String path, Object? value) async {
+  final temporary = File('$path.tmp');
+  await temporary.writeAsString(
+    '${const JsonEncoder.withIndent('  ').convert(value)}\n',
+  );
+  await temporary.rename(path);
+}
+
+class Capture {
+  Capture(this.process, this.lines, this.errors, this.finished);
+
+  final Process process;
+  final List<String> lines;
+  final List<String> errors;
+  final Future<int> finished;
+
+  static Future<Capture> start(
+    String executable,
+    List<String> args, {
+    Map<String, String>? environment,
+    void Function(String)? onLine,
+  }) async {
+    require(!interrupted, 'Experiment interrupted.');
+    final process = await Process.start(
+      executable,
+      args,
+      environment: environment,
+      workingDirectory: root,
+    );
+    active.add(process);
+    final lines = <String>[];
+    final errors = <String>[];
+    final out = process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((line) {
+          lines.add(line);
+          onLine?.call(line);
+        })
+        .asFuture<void>();
+    final err = process.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(errors.add)
+        .asFuture<void>();
+    final finished = () async {
+      final code = await process.exitCode;
+      await Future.wait([out, err]);
+      active.remove(process);
+      return code;
+    }();
+    return Capture(process, lines, errors, finished);
+  }
+}
+
+Map<String, dynamic> report(List<String> lines, List<String> files) {
+  final suites = <int, String>{};
+  final tests = <int, Map<String, dynamic>>{};
+  final ended = <int>{};
+  final failures = <int>{};
+  final ran = <String>{};
+  final skipped = <String>{};
+  var starts = 0;
+  var dones = 0;
+  var suiteCount = -1;
+  bool? success;
+  for (final line in lines) {
+    if (!line.startsWith('{')) continue;
+    final event = jsonDecode(line) as Map<String, dynamic>;
+    switch (event['type']) {
+      case 'start':
+        starts++;
+      case 'allSuites':
+        suiteCount = event['count'] as int;
+      case 'suite':
+        final suite = event['suite'] as Map<String, dynamic>;
+        final path = suite['path'] as String;
+        suites[suite['id'] as int] = p
+            .relative(
+              p.isAbsolute(path) ? path : p.join(root, path),
+              from: root,
+            )
+            .replaceAll('\\', '/');
+      case 'testStart':
+        final test = event['test'] as Map<String, dynamic>;
+        tests[test['id'] as int] = test;
+      case 'error':
+        failures.add(event['testID'] as int);
+      case 'testDone':
+        final id = event['testID'] as int;
+        ended.add(id);
+        if (event['result'] != 'success') failures.add(id);
+        final path = suites[tests[id]?['suiteID']];
+        if (event['hidden'] == false && path != null) {
+          (event['skipped'] == true ? skipped : ran).add(path);
+        }
+      case 'done':
+        dones++;
+        success = event['success'] as bool?;
+    }
+  }
+  String identity(int id) {
+    final test = tests[id];
+    return '${suites[test?['suiteID']]}::${test?['name']}';
+  }
+
+  return {
+    'complete':
+        starts == 1 &&
+        dones == 1 &&
+        suiteCount == files.length &&
+        same(suites.values.toList()..sort(), files.toList()..sort()) &&
+        tests.keys.every(ended.contains) &&
+        files.every((file) => ran.contains(file) || skipped.contains(file)),
+    'success': success,
+    'ran_files': ran.toList()..sort(),
+    'skipped_files': skipped.toList()..sort(),
+    'failures': failures.map(identity).toSet().toList()..sort(),
+  };
+}
+
+Future<Map<String, dynamic>> runSuite(
+  String name,
+  List<String> files, {
+  bool coverage = false,
+  bool full = false,
+  int concurrency = 1,
+  int deadline = 60,
+}) async {
+  if (files.isEmpty) {
+    return {
+      'files': files,
+      'exit_code': 0,
+      'wall_ms': 0,
+      'report': {'complete': true, 'success': true, 'failures': <String>[]},
+    };
+  }
+  final directory = Directory(p.join(output.path, '${sequence++}-$name'));
+  await directory.create();
+  final command = [
+    'run',
+    if (coverage) ...[
+      '--pause-isolates-on-exit',
+      '--disable-service-auth-codes',
+      '--enable-vm-service=0',
+    ],
+    'test',
+    '--reporter=json',
+    '--concurrency=$concurrency',
+    if (!full) ...files,
+  ];
+  final watch = Stopwatch()..start();
+  double? reportEnd;
+  Future<Capture>? collecting;
+  Capture? collector;
+  final process = await Capture.start(
+    Platform.resolvedExecutable,
+    command,
+    onLine: (line) {
+      if (line.startsWith('{') &&
+          (jsonDecode(line) as Map<String, dynamic>)['type'] == 'done') {
+        reportEnd = watch.elapsedMicroseconds / 1000;
+      }
+      if (!coverage || collecting != null) return;
+      final uri = RegExp(r'http://127\.0\.0\.1:\d+/').firstMatch(line);
+      if (uri == null) return;
+      collecting =
+          Capture.start(p.join(output.path, 'collector'), [
+            uri.group(0)!,
+            p.join(directory.path, 'coverage.json'),
+            p.join(directory.path, 'collector-time.json'),
+          ]).then((value) {
+            collector = value;
+            return value;
+          });
+    },
+  );
+  var timedOut = false;
+  final code = await process.finished.timeout(
+    Duration(seconds: deadline),
+    onTimeout: () async {
+      timedOut = true;
+      process.process.kill(ProcessSignal.sigkill);
+      collector?.process.kill(ProcessSignal.sigkill);
+      return process.finished;
+    },
+  );
+  int? collectorCode;
+  if (collecting != null) {
+    final collected = await collecting!;
+    collectorCode = await collected.finished.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () async {
+        collected.process.kill(ProcessSignal.sigkill);
+        return collected.finished;
+      },
+    );
+    await File(
+      p.join(directory.path, 'collector.stderr'),
+    ).writeAsString(collected.errors.join('\n'));
+    await File(
+      p.join(directory.path, 'collector.stdout'),
+    ).writeAsString(collected.lines.join('\n'));
+  }
+  watch.stop();
+  await File(
+    p.join(directory.path, 'test.stdout'),
+  ).writeAsString(process.lines.join('\n'));
+  await File(
+    p.join(directory.path, 'test.stderr'),
+  ).writeAsString(process.errors.join('\n'));
+  final parsed = report(process.lines, files);
+  final positive = <String, Set<int>>{};
+  final raw = File(p.join(directory.path, 'coverage.json'));
+  var validCoverage = false;
+  if (await raw.exists()) {
+    final data = jsonDecode(await raw.readAsString()) as Map<String, dynamic>;
+    validCoverage = data['type'] == 'CodeCoverage' && data['coverage'] is List;
+    require(validCoverage, 'Unexpected coverage schema.');
+    for (final item in data['coverage'] as List<dynamic>) {
+      final entry = item as Map<String, dynamic>;
+      final source = entry['source'] as String;
+      if (!source.startsWith('package:http_parser/')) continue;
+      final path = 'lib/${source.substring('package:http_parser/'.length)}';
+      final hits = (entry['hits'] as List<dynamic>).cast<int>();
+      require(hits.length.isEven, 'Malformed hit pairs.');
+      for (var i = 0; i < hits.length; i += 2) {
+        if (hits[i + 1] > 0) (positive[path] ??= {}).add(hits[i]);
+      }
+    }
+  }
+  final lost =
+      collector?.errors.any(
+        (line) =>
+            line.contains('ERROR:') ||
+            line.contains('coverage data to be lost'),
+      ) ??
+      false;
+  final eligible =
+      coverage &&
+      !timedOut &&
+      code == 0 &&
+      collectorCode == 0 &&
+      validCoverage &&
+      !lost &&
+      parsed['complete'] == true &&
+      parsed['success'] == true &&
+      (parsed['skipped_files'] as List<String>).isEmpty;
+  final timing = File(p.join(directory.path, 'collector-time.json'));
+  final result = <String, dynamic>{
+    'files': files,
+    'command': [Platform.resolvedExecutable, ...command],
+    'coverage': coverage,
+    'full_discovery': full,
+    'concurrency': concurrency,
+    'deadline_seconds': deadline,
+    'exit_code': code,
+    'timed_out': timedOut,
+    'wall_ms': watch.elapsedMicroseconds / 1000,
+    'after_report_ms': reportEnd == null
+        ? null
+        : watch.elapsedMicroseconds / 1000 - reportEnd!,
+    'collector_exit_code': collectorCode,
+    'collector_lifetime_ms': await timing.exists()
+        ? (jsonDecode(await timing.readAsString())
+              as Map<String, dynamic>)['lifetime_ms']
+        : null,
+    'collector_reported_loss': lost,
+    'transport_eligible': eligible,
+    'sources': positive.keys.toList()..sort(),
+    'positive_lines': {
+      for (final path in positive.keys.toList()..sort())
+        path: positive[path]!.toList()..sort(),
+    },
+    'report': parsed,
+    'artifacts': p.relative(directory.path, from: output.path),
+  };
+  await writeJson(p.join(directory.path, 'run.json'), result);
+  stderr.writeln('$name: exit=$code ${watch.elapsedMilliseconds}ms');
+  return result;
+}
+
+bool same(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);
+
+List<String> failures(Map<String, dynamic> run) =>
+    ((run['report'] as Map<String, dynamic>)['failures'] as List<dynamic>)
+        .cast<String>();
+
+void passing(Map<String, dynamic> run) {
+  final parsed = run['report'] as Map<String, dynamic>;
+  require(
+    run['exit_code'] == 0 &&
+        parsed['complete'] == true &&
+        parsed['success'] == true &&
+        failures(run).isEmpty,
+    'Expected a complete passing run: ${run['artifacts']}',
+  );
+}
+
+Future<String> command(
+  String executable,
+  List<String> args, {
+  String? cwd,
+}) async {
+  final result = await Process.run(
+    executable,
+    args,
+    workingDirectory: cwd ?? root,
+  );
+  require(
+    result.exitCode == 0,
+    '${jsonEncode([executable, ...args])}: ${result.stderr}',
+  );
+  return result.stdout as String;
+}
+
+Future<String> digest(String path) async =>
+    sha256.convert(await File(path).readAsBytes()).toString();
+
+Future<Map<String, dynamic>> staticPlan(String base) async {
+  final args = ['select', '--base', base, '--root', root];
+  final watch = Stopwatch()..start();
+  final text = await command(p.join(output.path, 'selector'), args);
+  watch.stop();
+  final plan = jsonDecode(text) as Map<String, dynamic>;
+  require(plan['base'] == base, 'Unexpected static merge base.');
+  return {
+    'command': [p.join(output.path, 'selector'), ...args],
+    'wall_ms': watch.elapsedMicroseconds / 1000,
+    'plan': plan,
+  };
+}
+
+Future<void> main(List<String> args) async {
+  output = Directory(args[0]);
+  root = args[2];
+  final repository = args[1];
+  const base = 'c71cb6d164de518f1f6f3724539c24b0e3783440';
+  const upstream = '55c39c9432b79705d865aa8157311bcb0a0d1438';
+  final subscriptions = <StreamSubscription<ProcessSignal>>[];
+  for (final signal in [ProcessSignal.sigint, ProcessSignal.sigterm]) {
+    subscriptions.add(
+      signal.watch().listen((_) {
+        interrupted = true;
+        for (final process in active.toList()) {
+          process.kill(ProcessSignal.sigkill);
+        }
+      }),
+    );
+  }
+  final files =
+      Directory(p.join(root, 'test'))
+          .listSync(recursive: true)
+          .whereType<File>()
+          .map((f) => p.relative(f.path, from: root).replaceAll('\\', '/'))
+          .where((f) => f.endsWith('_test.dart'))
+          .toList()
+        ..sort();
+  final results = <String, dynamic>{
+    'schema': 1,
+    'complete': false,
+    'map_eligible': false,
+    'strategy':
+        'Crystalball-inspired Dart per-test-file positive line-hit map; not Ruby Crystalball',
+    'created_utc': DateTime.now().toUtc().toIso8601String(),
+    'repository_revision': (await command('git', [
+      'log',
+      '-1',
+      '--format=%H',
+      '--',
+      'lib',
+      'bin',
+      'pubspec.yaml',
+    ], cwd: repository)).trim(),
+    'consumer_repository': 'https://github.com/dart-lang/http',
+    'training_revision': base,
+    'upstream_revision': upstream,
+    'package_root': 'pkgs/http_parser',
+    'scope':
+        'Seven test files in http_parser only; other monorepo packages excluded',
+    'inventory': files,
+    'sdk': (await command(Platform.resolvedExecutable, ['--version'])).trim(),
+    'platform':
+        '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+    'machine': (await command('uname', ['-m'])).trim(),
+    'hardware': (await command('sysctl', [
+      '-n',
+      'machdep.cpu.brand_string',
+    ])).trim(),
+    'inherited_environment': {
+      for (final key in ['LANG', 'LC_ALL', 'TZ', 'DART_VM_OPTIONS'])
+        key: Platform.environment[key],
+    },
+    'preparation_ms': double.parse(args[3]),
+    'consumer_lockfile': await File(
+      p.join(root, 'pubspec.lock'),
+    ).readAsString(),
+    'harness_lockfile': await File('pubspec.lock').readAsString(),
+    'selector_lockfile': await File(
+      p.join(repository, 'pubspec.lock'),
+    ).readAsString(),
+    'training': <Object?>[],
+    'comparisons': <Object?>[],
+  };
+  Future<void> checkpoint() =>
+      writeJson(p.join(output.path, 'results.json'), results);
+  Future<Map<String, String>> sourceHashes() async {
+    final paths = (await command('git', [
+      'ls-files',
+      '-z',
+      '.',
+    ])).split('\u0000').where((s) => s.isNotEmpty).toList()..sort();
+    return {for (final path in paths) path: await digest(p.join(root, path))};
+  }
+
+  try {
+    require(
+      files.length == 7,
+      'Expected the pinned seven-file upstream suite.',
+    );
+    require(
+      (await command('git', ['status', '--porcelain', '--', '.'])).isEmpty,
+      'Consumer dirty before baseline.',
+    );
+    results['source_sha256'] = await sourceHashes();
+    results['input_sha256'] = {
+      'bench/crystalball_pilot.dart': await digest(
+        p.join(repository, 'bench/crystalball_pilot.dart'),
+      ),
+      for (final file in Directory(
+        p.join(repository, 'bench/crystalball'),
+      ).listSync().whereType<File>())
+        p.relative(file.path, from: repository): await digest(file.path),
+    };
+    results['lock_sha256'] = {
+      'consumer': await digest(p.join(root, 'pubspec.lock')),
+      'harness': await digest('pubspec.lock'),
+      'selector': await digest(p.join(repository, 'pubspec.lock')),
+    };
+    await checkpoint();
+    final baseline = await runSuite('independent-baseline', files, full: true);
+    passing(baseline);
+    results['baseline'] = baseline;
+    await checkpoint();
+    final map = <String, List<String>>{};
+    final training = results['training'] as List<Object?>;
+    for (final file in files) {
+      final ordinary = await runSuite('ordinary', [file]);
+      passing(ordinary);
+      final covered = await runSuite('training', [file], coverage: true);
+      passing(covered);
+      require(
+        covered['transport_eligible'] == true,
+        'Training transport incomplete for $file.',
+      );
+      map[file] = (covered['sources'] as List<dynamic>).cast<String>();
+      training.add({'test': file, 'ordinary': ordinary, 'coverage': covered});
+      await checkpoint();
+    }
+    results['ownership'] = map;
+    await checkpoint();
+
+    Future<void> compare(
+      String name,
+      String expectedFailure, {
+      bool fullFirst = false,
+    }) async {
+      final static = await staticPlan(base);
+      final plan = static['plan'] as Map<String, dynamic>;
+      final prefix = 'pkgs/http_parser/';
+      final changes = (plan['changed_files'] as List<dynamic>).cast<String>();
+      require(
+        changes.every((f) => f.startsWith(prefix)),
+        'Unexpected changes outside consumer.',
+      );
+      final changed = changes.map((f) => f.substring(prefix.length)).toSet();
+      final lookup = Stopwatch()..start();
+      final predicted = files
+          .where(
+            (file) =>
+                changed.contains(file) || map[file]!.any(changed.contains),
+          )
+          .toList();
+      lookup.stop();
+      Map<String, dynamic>? reference;
+      if (fullFirst)
+        reference = await runSuite('$name-reference', files, full: true);
+      final learned = await runSuite('$name-learned', predicted);
+      final staticFiles = (plan['tests'] as List<dynamic>).cast<String>();
+      final staticRun = await runSuite(
+        '$name-static',
+        staticFiles,
+        full: plan['mode'] == 'full',
+      );
+      reference ??= await runSuite('$name-reference', files, full: true);
+      require(
+        (reference['report'] as Map<String, dynamic>)['complete'] == true,
+        'Incomplete reference.',
+      );
+      final failed = failures(reference);
+      if (expectedFailure.isEmpty) {
+        passing(reference);
+        passing(learned);
+        passing(staticRun);
+      } else {
+        require(
+          reference['exit_code'] == 1 &&
+              failed.any((f) => f.contains(expectedFailure)),
+          'Mutation did not trigger its upstream oracle: $name.',
+        );
+      }
+      for (final run in [learned, staticRun]) {
+        require(
+          (run['report'] as Map<String, dynamic>)['complete'] == true,
+          'Incomplete candidate report.',
+        );
+        require(
+          run['exit_code'] == (failures(run).isEmpty ? 0 : 1),
+          'Candidate exit code and failure report disagree.',
+        );
+      }
+      final record = <String, dynamic>{
+        'case': name,
+        'head': (await command('git', ['rev-parse', 'HEAD'])).trim(),
+        'changed_files': changes,
+        'patch': await command('git', ['diff', base, '--', '.']),
+        'expected_failure_contains': expectedFailure,
+        'static': static,
+        'learned_files': predicted,
+        'lookup_only_ms': lookup.elapsedMicroseconds / 1000,
+        'learned': learned,
+        'static_run': staticRun,
+        'reference': reference,
+        'learned_missed_failures': failed
+            .where((f) => !failures(learned).contains(f))
+            .toList(),
+        'static_missed_failures': failed
+            .where((f) => !failures(staticRun).contains(f))
+            .toList(),
+        'learned_extra_failures': failures(
+          learned,
+        ).where((f) => !failed.contains(f)).toList(),
+        'static_extra_failures': failures(
+          staticRun,
+        ).where((f) => !failed.contains(f)).toList(),
+        'unknown_input_requires_fallback': changed.any(
+          (f) =>
+              !(f.endsWith('.dart') &&
+                  (f.startsWith('lib/') || f.startsWith('test/'))),
+        ),
+      };
+      (results['comparisons'] as List<Object?>).add(record);
+      await checkpoint();
+    }
+
+    await command('git', ['checkout', '--quiet', '--detach', upstream]);
+    require(
+      await digest(p.join(root, 'pubspec.yaml')) ==
+          (results['source_sha256'] as Map<String, String>)['pubspec.yaml'],
+      'Upstream manifest changed.',
+    );
+    await command(Platform.resolvedExecutable, [
+      'pub',
+      'get',
+      '--enforce-lockfile',
+    ]);
+    await compare('upstream-rfc850', '', fullFirst: true);
+    await command('git', ['checkout', '--quiet', '--detach', base]);
+
+    final mutations = [
+      (
+        'media-type-normalization',
+        'lib/src/media_type.dart',
+        'type = type.toLowerCase()',
+        'type = type',
+        'parse lower-cases type and subtype',
+      ),
+      (
+        'case-insensitive-keys',
+        'lib/src/case_insensitive_map.dart',
+        'key.toLowerCase()',
+        'key',
+        'provides case-insensitive access',
+      ),
+      (
+        'date-weekday-format',
+        'lib/src/http_date.dart',
+        "'Tue'",
+        "'Txx'",
+        'validate example',
+      ),
+    ];
+    for (final (name, path, before, after, oracle) in mutations) {
+      final file = File(p.join(root, path));
+      final original = await file.readAsString();
+      require(
+        before.allMatches(original).length == 1,
+        'Ambiguous mutation $name.',
+      );
+      try {
+        await file.writeAsString(original.replaceFirst(before, after));
+        await compare(name, oracle);
+      } finally {
+        await file.writeAsString(original);
+      }
+    }
+    require(
+      same(await sourceHashes(), results['source_sha256']),
+      'Consumer source not restored.',
+    );
+    require(
+      await digest(p.join(root, 'pubspec.lock')) ==
+          (results['lock_sha256'] as Map<String, String>)['consumer'],
+      'Consumer lock changed.',
+    );
+    require(
+      (await command('git', ['status', '--porcelain', '--', '.'])).isEmpty,
+      'Consumer left dirty.',
+    );
+    results['consumer_restored'] = true;
+    results['complete'] = true;
+    await checkpoint();
+  } catch (error, stack) {
+    results['error'] = '$error';
+    results['stack'] = '$stack';
+    await checkpoint();
+    rethrow;
+  } finally {
+    for (final subscription in subscriptions) {
+      await subscription.cancel();
+    }
+  }
+}
