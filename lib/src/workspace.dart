@@ -50,13 +50,7 @@ Future<Map<String, Object>> selectWorkspace(
         await SourceGraph.build(
           package.root,
           changes.repository,
-          localRoots: {
-            for (final entry in packages)
-              entry.name: (
-                path: entry.root,
-                languageVersion: entry.config[entry.name]!.languageVersion,
-              ),
-          },
+          localRoots: {for (final entry in packages) entry.name: entry.root},
           resolution: package.config,
         );
     inventory ??= graph;

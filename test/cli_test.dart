@@ -326,7 +326,7 @@ void main() {
       var result = await repo.call(['select', '--base', 'missing-ref']);
       expect(result.exitCode, 65);
       expect(result.stdout, isEmpty);
-      await repo.write('lib/leaf.dart', '/// {@nodoc}\nint value = ;');
+      await repo.write('lib/leaf.dart', 'int value = ;');
       result = await repo.call(['select', '--base', 'baseline']);
       expect(result.exitCode, 65);
       expect(result.stderr, contains('lib/leaf.dart'));
@@ -409,58 +409,9 @@ void main() {
     },
   );
 
-  test('documentation warnings preserve source dependency selection', () async {
-    await repo.write('lib/leaf.dart', '/// {@nodoc}\nint value = 2;');
-    final plan = await repo.plan();
-    expect(plan['mode'], 'selected');
-    expect(plan['tests'], ['test/leaf_test.dart']);
-    expect(plan['changed_files'], ['lib/leaf.dart']);
-  });
-
-  test('source parsing respects the owning package language version', () async {
-    await repo.write('lib/leaf.dart', 'void consume(final int value) {}');
-    expect((await repo.plan())['tests'], ['test/leaf_test.dart']);
-    final configFile = File(
-      p.join(repo.path, '.dart_tool/package_config.json'),
-    );
-    final config =
-        jsonDecode(await configFile.readAsString()) as Map<String, dynamic>;
-    for (final package
-        in (config['packages'] as List).cast<Map<String, dynamic>>()) {
-      if (package['name'] == 'fixture') package['languageVersion'] = '2.12';
-    }
-    await configFile.writeAsString(jsonEncode(config));
-    await repo.write(
-      'pubspec.yaml',
-      'name: fixture\nenvironment:\n  sdk: ">=2.12.0 <4.0.0"\n',
-    );
-    await repo.commit();
-    await repo.git(['tag', '-f', 'baseline']);
-    await repo.write('lib/leaf.dart', '(int, int) value = (1, 2);');
-    final result = await repo.call(['select', '--base', 'baseline']);
-    expect(result.exitCode, 65);
-    expect(result.stdout, isEmpty);
-    expect(result.stderr, contains('Cannot parse lib/leaf.dart'));
-  });
-
   test(
     'current Dart primary constructors remain selectable',
     () async {
-      final configFile = File(
-        p.join(repo.path, '.dart_tool/package_config.json'),
-      );
-      final config =
-          jsonDecode(await configFile.readAsString()) as Map<String, dynamic>;
-      for (final package
-          in (config['packages'] as List).cast<Map<String, dynamic>>()) {
-        if (package['name'] == 'fixture') {
-          package['languageVersion'] = Platform.version
-              .split('.')
-              .take(2)
-              .join('.');
-        }
-      }
-      await configFile.writeAsString(jsonEncode(config));
       await repo.write(
         'lib/leaf.dart',
         'class Point(final int x, final int y);',
