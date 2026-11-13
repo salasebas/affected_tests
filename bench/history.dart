@@ -339,8 +339,10 @@ Future<void> main(List<String> arguments) async {
     windows[id] = commits;
     for (var index = 0; index < commits.length; index++) {
       final head = commits[index];
-      if (options.option('commit') != null && options.option('commit') != head)
+      if (options.option('commit') != null &&
+          options.option('commit') != head) {
         continue;
+      }
       if (rows.any(
         (dynamic row) =>
             row['project'] == id &&
