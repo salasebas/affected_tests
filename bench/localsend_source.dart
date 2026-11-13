@@ -247,6 +247,7 @@ Future<void> main(List<String> arguments) async {
       'registered_at_utc': DateTime.now().toUtc().toIso8601String(),
       'selector_revision': revision,
       'selector_dart': Platform.version,
+      'sdk_root': sdk,
       'selector_lockfile': await File('pubspec.lock').readAsString(),
       'input_contents': inputState,
       'lockfiles': locks,
@@ -359,12 +360,37 @@ Future<void> main(List<String> arguments) async {
               as Map<String, dynamic>)['localsend_source']
           as Map<String, dynamic>;
   if (data['phase'] != 'prepared' ||
+      data['sdk_root'] != sdk ||
       data['selector_revision'] != revision ||
       data['selector_dart'] != Platform.version ||
       jsonEncode(data['input_contents']) != jsonEncode(inputState) ||
       jsonEncode(data['lockfiles']) != jsonEncode(locks) ||
       data['selector_binary_sha256'] != await sha256(selector)) {
     throw StateError('Prepared harness, selector, SDK, or locks differ');
+  }
+  final currentSdk =
+      jsonDecode(
+            (await command(flutter, [
+              '--version',
+              '--machine',
+            ], project)).stdout.toString(),
+          )
+          as Map<String, dynamic>;
+  for (final field in [
+    'frameworkVersion',
+    'frameworkRevision',
+    'engineRevision',
+    'dartSdkVersion',
+  ]) {
+    if (currentSdk[field] != data['sdk_versions'][field]) {
+      throw StateError('Consumer SDK identity changed: $field');
+    }
+  }
+  final currentDart = (await command(dart, [
+    '--version',
+  ], project)).stdout.toString().trim();
+  if (currentDart != data['consumer_dart']) {
+    throw StateError('Consumer Dart SDK identity changed');
   }
   await requireClean(checkout);
   if ((await command('git', [

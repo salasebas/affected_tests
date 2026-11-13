@@ -171,8 +171,16 @@ exit status, and process timing. `raw-sha256.txt` hashes those artifacts.
 post-run checks. The consumer checkout is clean after both cases and all
 three lockfiles retain their original bytes.
 
-The result contains complete lockfiles and source text as well as these SHA-256
-identities:
+The operator added `machine`, `consumer_environment`,
+`package_config_validation`, `preparation_failures`, `post_run_validation`, and
+`raw-sha256.txt` after the harness finished. The script does not generate these
+audit additions. `no_concurrent_experiment` is the operator's statement about
+the granted measurement window, not an automated concurrency detector. A replay
+produces the measured section without those optional audit additions.
+
+The initial result contains complete lockfiles and measured source text as well
+as these SHA-256 identities. A later review added consumer SDK phase guards to
+the script; the initial measured script is retained in `input_contents`.
 
 | Input | SHA-256 |
 | --- | --- |
@@ -218,6 +226,6 @@ dart bench/localsend_source.dart --phase measure \
 The output is a standalone `localsend_source` section for central publication.
 Raw reports, plans, stderr, per-process metadata, and exact inputs remain in the
 hidden ignored output directory. The harness rejects changed selector source,
-locks, selector SDK identity, executable, or harness inputs between preparation
-and measurement.
+locks, selector SDK identity, consumer SDK root and identity, executable, or
+harness inputs between preparation and measurement.
 It does not modify the supplied snapshot or any original consumer checkout.

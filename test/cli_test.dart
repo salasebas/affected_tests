@@ -440,6 +440,7 @@ void main() {
     final result = await repo.call(['select', '--base', 'baseline']);
     expect(result.exitCode, 65);
     expect(result.stdout, isEmpty);
+    expect(result.stderr, contains('Cannot parse lib/leaf.dart'));
   });
 
   test(
