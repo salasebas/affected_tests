@@ -247,6 +247,8 @@ Relative and this package's `package:` URIs are resolved with `package_config`.
 SDK libraries are graph boundaries. In single-package mode, external hosted
 dependencies are also boundaries. Generated Dart files
 are parsed like other sources. Test helpers and cycles are included.
+Parsing uses the owning package's language version when its metadata supplies
+one; documentation warnings do not invalidate otherwise valid Dart source.
 Tests also depend on their nearest `flutter_test_config.dart`, including a
 configuration at the package root. Its imported helpers retain those tests.
 

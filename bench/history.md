@@ -117,7 +117,24 @@ defines `docDirectiveUnknown` as `DiagnosticType.STATIC_WARNING` in
 `DiagnosticCode.severity` API distinguishes errors from warnings. The fix uses
 that API, also present in analyzer 8.1.1, and retains failure on malformed Dart.
 The compiled-CLI regression reproduces exit 65 before the fix and selects the
-expected dependent test after it. All 35 compiled-CLI cases pass.
+expected dependent test after it.
+
+The real input then exposes old `final` parameter syntax in `vector_math 2.1.4`
+and generated LocalSend source. Analyzer accepts it with the declared package
+language versions but rejects it with its latest language. Its public
+`FeatureSet.latestLanguageVersion` contract explicitly recommends
+`FeatureSet.fromEnableFlags2` when the source language version matters. The
+correction uses `package_config` ownership and language metadata, canonicalizes
+ownership paths, and preserves the prepared language of unrelated scoped files
+absent from a consumer's resolution. URI resolution remains per consumer.
+`pub_semver`, already an analyzer dependency, becomes a direct dependency for
+the factory's `Version` input.
+
+Three regressions fail before their corrections: documentation warnings,
+package-language syntax, and separate package configurations missing unrelated
+inventory. All 36 compiled-CLI cases and both history-report tests pass. Actual
+LocalSend selection now succeeds on the original endpoint, with a full plan
+because the upstream SDK upgrade changes `.fvmrc`.
 
 The registered follow-up repeats the entire sample with the corrected selector;
 it does not pool those timings with the initial study. A known child-process

@@ -107,10 +107,19 @@ selector errors. Its full baselines pass, but `dart_mappable 4.3.0` contains
 `{@nodoc}`. Analyzer 14.7.0 reports that documentation directive as a static
 warning; the selector incorrectly rejects every parser diagnostic.
 
-Revision `1521578` filters parser diagnostics by error severity. The CLI
-regression fails before the fix and passes after it. The malformed-source case
-also contains that warning and still exits without a plan. No graph pruning,
-symbol analysis, caching, or scheduling optimization is added.
+Revision `1521578` filters parser diagnostics by error severity. Repeating the
+real input then exposes legacy `final` parameters in `vector_math` and generated
+application code. Analyzer's latest language rejects that syntax, while the
+packages' declared versions accept it. Revisions `7fbdb53` and `bd5eeac` pass
+the source owner's language version to the public `FeatureSet.fromEnableFlags2`
+API, including canonical paths and scoped inventory absent from a consumer's
+resolution. The corrected selector source revision is `bd5eeac`.
+
+CLI regressions fail before each correction and pass after it. Malformed Dart
+and features unavailable in a package's declared language still exit without a
+plan. The primary-constructor fixture now declares the current language version
+instead of incorrectly claiming Dart 3.8. No graph pruning, symbol analysis,
+caching, or scheduling optimization is added.
 
 Before timing the corrected selector, register a second complete twenty-commit
 study with the same endpoints, SDK assignments, order, three pairs, and benefit
