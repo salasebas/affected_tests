@@ -92,6 +92,15 @@ The Rust plugin is prepared for resolution but has no Dart test suite. This is
 Native and Rust execution are outside the measurement. Their changed inputs
 still require conservative full plans. Report all such outcomes.
 
+The history runner times selection before each test pair. It alternates the
+test-runner order, then adds selection and selected execution to obtain the
+reported workflow cost. In complete-first pairs, the reference run sits between
+those two components. This is a sum of measured component times, not one
+uninterrupted stopwatch interval. Selection may warm shared filesystem caches
+for either test command. The isolated LocalSend experiment instead includes
+selection inside its alternating selected side. Both experiments warm the
+compiler with a complete baseline; neither measures a fresh CI installation.
+
 Each successful report must include one start, one successful done event,
 terminal events for every started test, and exactly the requested test-file
 inventory. Errors invalidate a passing report even when emitted late. Changed
@@ -147,3 +156,18 @@ The registered follow-up repeats the entire sample with the corrected selector;
 it does not pool those timings with the initial study. A known child-process
 failure remains outside both static and learned graphs. Parser compatibility
 does not establish whole-suite failure recall.
+
+## An isolated source edit is a different question
+
+The [controlled LocalSend study](localsend-source.md) changes one shared route
+source without changing manifests, SDK selection, or native inputs. It selects
+five of thirteen files, executes 34 of 58 tests, and catches all five failures
+from its independent complete regression reference. All six pairs save time,
+with median paired savings of 10.6% for a newline and 11.1% for the regression.
+The first newline pair saves only 0.4%. Selection itself takes 1.79–2.40 seconds.
+
+This is one deliberately isolated source file. It demonstrates a case where
+modularity permits a smaller execution and net savings, while the complete
+history measures how often whole commits benefit. Do not pool its two edits
+with historical commit counts or treat three timings as three independent
+changes. Medians of paired percentages are not ratios of median times.

@@ -228,9 +228,9 @@ The full hosted resolution and archive hashes are in the three checked-in
 
 These are single sequential observations from the replay, not stable timing
 estimates. There were no competing test or coverage runs during the granted
-measurement window. Other agent preparation and source checks shared the machine; CPU isolation
-was not enforced, so contention remains possible. Caches are warm
-and order is fixed. Mutation commands run learned, static, then complete. The
+measurement window. Other agent preparation and source checks shared the
+machine. CPU isolation was not enforced, so contention remains possible.
+Caches are warm and order is fixed. Mutation commands run learned, static, then complete. The
 upstream target runs complete first. The two complete experiment runs are a
 reproduction check, not enough samples for a performance claim.
 
@@ -305,8 +305,9 @@ The earlier pair at `1794524661676440` and `1794524721886513` used the
 original selector. After the history study exposed parser compatibility bugs,
 the two final runs named above repeat the pilot with the corrected selector
 and its updated direct-dependency lock. Their final input bytes agree and both
-pass validation. The observed child-process miss remains unchanged. An intermediate Git-clone argument error at `1794524654869884`
-failed during setup, before any tests; its incomplete artifact is retained. A formatter initially warned that the
+pass validation. The observed child-process miss remains unchanged. An
+intermediate Git-clone argument error at `1794524654869884` failed during setup,
+before any tests; its incomplete artifact is retained. A formatter initially warned that the
 collector package lacked the parent's lints dependency; formatting still
 completed. The final launcher analysis reports `No issues found!`, and the
 launcher's format check passes. The replay's collector-package analysis also
