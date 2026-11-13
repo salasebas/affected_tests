@@ -194,6 +194,26 @@ the script; the initial measured script is retained in `input_contents`.
 
 ## Reproduction
 
+The reviewed SDK-guard version was independently repeated after the historical
+study. It again passes the 58-test baseline, selects the same 5/13 files and
+34/58 tests, and catches every independent-complete regression failure.
+Its `localsend_source_replication` section preserves the new inputs and every
+paired observation without replacing the original study.
+
+| Case | Initial median paired saving | SDK-guard replication median, range |
+| --- | ---: | ---: |
+| Newline | 10.6% | 7.7%, 3.4–10.5% |
+| Regression | 11.1% | 8.9%, 3.9–14.6% |
+
+All twelve pairs across the two collections improve, but they still concern
+one source file. This variation does not support a stable 11% guarantee.
+The initial measured source is preserved in its `input_contents`; the
+replication's input hashes match the reviewed harness. Preparation with SDK
+3.32.4 followed by a measure request with 3.24.5 is rejected before any test
+starts, with the prepared checkpoint byte-for-byte unchanged. The correct SDK
+then completes the matrix. The operator retained that negative-check stderr
+under `build/bench/localsend-wrong-sdk.log`.
+
 Use Dart 3.14.0 for the selector and Flutter 3.32.4 with its Dart 3.8.1 for both
 consumer workflows. Upstream endpoint CI specifies Flutter 3.32.8; this
 experiment uses the same recorded 3.32.4 installation for both sides.
@@ -205,7 +225,7 @@ resolution or override is used. An unpublished run's ignored `results.json` can
 also supply these same inputs; the original machine path is not required.
 
 ```sh
-jq -r '.localsend_source.selector_lockfile' bench/results.json > pubspec.lock
+dart bench/restore_selector_lock.dart localsend_source
 dart pub get --enforce-lockfile
 dart bench/localsend_source.dart --phase prepare \
   --output build/bench/.localsend-source-replay \
