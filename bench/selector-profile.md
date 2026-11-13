@@ -13,7 +13,7 @@ The measured source tree is commit `36f4416bb2a9ef2d193228498aaf72a850cab90d`. T
 
 Two disposable source copies were compiled ahead of time with the same dependency lock: an unchanged baseline and an instrumented copy. Both start a fresh process for every selection. Three pairs per fixture alternate baseline/profiled order, with the starting order reversed for LocalSend. Every pair produced structurally identical JSON plans. No test suite ran during this profile.
 
-The probes use wall-clock `Stopwatch` intervals around metadata, discovery, language ownership, source reads, parsing/feature creation, URI resolution, graph construction, and traversal. Read intervals include asynchronous waits; these are not CPU samples. Graph totals contain the individual graph phases and must not be added to them. Component medians need not add to the median total. AppFlowy's Git/startup work was not separately instrumented.
+The probes use wall-clock `Stopwatch` intervals around metadata, discovery, language ownership, source reads, parsing/feature creation, URI resolution, graph construction, and traversal. Read intervals include asynchronous waits. URI resolution includes synchronous existence and symlink checks. These are not CPU samples. Graph totals contain the individual graph phases and must not be added to them. Component medians need not add to the median total. AppFlowy's Git/startup work was not separately instrumented.
 
 The first exploratory attempt overlapped this repository's analysis/CLI validation. It is retained under `build/bench/.selector-phase-profile/contended-attempt/` and excluded. The published six pairs ran after those checks finished, with no competing test suite or compilation launched by this session. Filesystem caches can be warm; this was not a controlled cold-disk experiment.
 
@@ -38,7 +38,10 @@ All values below are medians over three processes, in milliseconds. Probe overhe
 
 Each AppFlowy process builds one graph and parses 587 files. Each LocalSend process builds two distinct consumer-resolution graphs and makes 4,943 parse calls for 4,454 unique absolute-file/language keys. The 489 repeated keys are about 9.9% of parse calls. That is a diagnostic count, not a cache hit rate: it does not hash contents or validate reuse. Sharing directives would still require separate URI resolution for distinct consumer configurations.
 
+These fixtures exercise different boundaries. Single-package mode stops at external hosted packages. Workspace mode follows hosted sources that can lead back into local packages, using each consumer's resolution. This profile is not a comparison under identical graph workloads. See [source graph construction](../lib/src/source_graph.dart) and [workspace construction](../lib/src/workspace.dart).
+
 AppFlowy emits a selected plan. LocalSend emits a full plan because this whole commit changes `.fvmrc` and other global/native inputs. The profile deliberately retains that behavior. It does not change scope to manufacture a narrower result.
+The selector builds and validates the graph before emitting that full plan. This preserves the requirement that invalid source fails without a plan, so full plans still pay graph-construction cost.
 
 ## What a cache could change
 
@@ -52,8 +55,10 @@ The smallest useful candidate is a cache of unresolved directives, keyed by sour
 
 ## Evidence and reproduction limits
 
-The published `selector_phase_profile` section of [results.json](results.json) retains all six pairs' times/probes, execution order, fixture arguments, plan hashes, and the exact two diagnostic Ruby scripts. Full plans, binaries, source copies, and stdout/stderr remain under ignored `build/bench/.selector-phase-profile/`. The published section is a compact derivative of that raw output; it is not a fresh execution or a replacement for the history measurements.
+The published `selector_phase_profile` section of [results.json](results.json) retains all six pairs' times/probes, execution order, fixture arguments, plan hashes, the full plan once per fixture, and the exact two diagnostic Ruby scripts. Per-sample plans, binaries, source copies, and stdout/stderr remain under ignored `build/bench/.selector-phase-profile/`. Each per-sample plan matches its published fixture plan by hash. The published section is a compact derivative of that raw output; it is not a fresh execution or a replacement for the history measurements.
 
 For a diagnostic replay, prepare the corrected-history fixtures with their recorded SDKs/locks first, use the recorded source revision and selector lock, and create separate clean and instrumented source copies in the recorded directory layout. Run the recorded instrumenter against only the instrumented copy, resolve the selector copies with the same enforced lockfile, compile each `bin/dart_affected.dart`, then run the recorded pair script. Its fixture paths identify an existing local prepared run, so a new machine must update that prefix to its own equivalent prepared fixtures. Do not run analysis, compilation, or test suites concurrently with the pairs. Equality of all six plans is required before interpreting the phase output.
+
+The archived instrumenter uses text substitutions without match assertions. Its single-package Git substitution did not match the recorded source, which is why AppFlowy's Git phase is not isolated. Inspect the emitted probe keys as well as plan equality. A new instrumenter must reject unexpected missing substitutions; changing it requires a new measurement with new input hashes.
 
 This is a bounded two-fixture diagnosis. It does not establish cache correctness, cache speedup, usage frequency, or a general adoption recommendation.

@@ -18,7 +18,8 @@ Our [consecutive-commit study](history.md) has 18 comparable changes in two fixe
 windows, including 11 production-code changes. None reaches 10% median savings. AppFlowy's
 production-change median saving is 2.3%, with broad exports retaining about 93% of test files.
 LocalSend's comparable whole changes produce full plans, with roughly 1.89 s of selection before
-suites taking about 4–6 s. The [isolated LocalSend edit](localsend-source.md) selects 5/13 files and
+suites whose per-commit medians range from 3.79 to 5.71 s. Selector-plus-test medians range from
+5.68 to 7.60 s. The [isolated LocalSend edit](localsend-source.md) selects 5/13 files and
 saves median 7.7–11.1% across two collections on one source file. These results describe these
 inputs and warmed runs, not general Dart performance.
 
@@ -53,8 +54,9 @@ graph does not use per-consumer `package_config` resolution or inspect hosted-li
 bridges back into local code. This is inferred from the implementation, not a consumer-context test.
 
 The [Git implementation][melos-git] checks whether `git diff --name-status <range> -- .` has any
-output inside each package. A single ref becomes `<ref>...HEAD`. Untracked files are absent from
-that command. Native or asset changes inside a selected package still select that package. There is
+output inside each package. A single ref becomes `<ref>...HEAD`. Uncommitted changes, including
+staged, unstaged, and untracked files, are absent from that command. Native or asset changes inside
+a selected package still select that package. There is
 no automatic repository-wide fallback for an unowned root file. The root package joins selection
 only with [`useRootAsPackage`][melos-workspace]. Invalid supplied refs raise an error in
 [`applyDiff`][melos-diff]. Caller policy must cover shared inputs and the intended package
@@ -177,10 +179,10 @@ same 93% barrel selection and full-run decisions. It cannot identify hidden runt
 make native inputs safe to ignore. Even zero selection cost leaves a full plan with the complete
 suite's execution cost.
 
-For PR #17, separate the parser-warning and owner-language fixes, with their regression evidence,
-from the large benchmark publication. Keep the history's negative results, isolated-edit benefit,
-and runtime miss visible. Keep new caching, symbol selection, and fallback changes outside those
-fixes. Cross-tool speed rankings and PR merge readiness remain unverified here.
+The parser-warning and owner-language fixes shipped in [PR #17](https://github.com/salasebas/dart_affected/pull/17)
+separately from this benchmark publication. The history's negative results, isolated-edit benefit,
+and runtime miss remain visible. New caching, symbol selection, and fallback changes are outside
+those fixes. Cross-tool speed rankings remain unverified here.
 
 [melos-pin]: https://github.com/invertase/melos/commit/d4e59fea4caf8035ecf7e84c0eaf61b727ca2b0e
 [diff-pin]: https://github.com/ProjectAJ14/flutter_diff_action/commit/aab07d0692793f2f0e94cd3b5755ba3a667dc110
