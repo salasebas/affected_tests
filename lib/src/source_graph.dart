@@ -1,9 +1,12 @@
 import 'dart:io';
 
+import 'package:analyzer/dart/analysis/features.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/error/error.dart' show DiagnosticSeverity;
 import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
+import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
 class SourceGraph {
@@ -57,7 +60,7 @@ class SourceGraph {
   static Future<SourceGraph> build(
     String root,
     String repository, {
-    Map<String, String>? localRoots,
+    Map<String, ({String path, LanguageVersion? languageVersion})>? localRoots,
     PackageConfig? resolution,
   }) async {
     final graph = SourceGraph();
@@ -74,6 +77,23 @@ class SourceGraph {
         'Missing package configuration. Run pub get.',
       );
     }
+    final sourceConfig = PackageConfig(
+      config.packages.map((package) {
+        if (package.root.scheme != 'file') return package;
+        final directory = Directory.fromUri(package.root);
+        if (!directory.existsSync()) return package;
+        return Package(
+          package.name,
+          Directory(directory.resolveSymbolicLinksSync()).uri,
+          packageUriRoot: Uri.parse(
+            package.packageUriRoot.toString().substring(
+              package.root.toString().length,
+            ),
+          ),
+          languageVersion: package.languageVersion,
+        );
+      }),
+    );
     final own = config[name];
     if (own == null ||
         own.root.scheme != 'file' ||
@@ -127,7 +147,8 @@ class SourceGraph {
       }
     }
     final files = <String, File>{};
-    final roots = localRoots?.values.toList() ?? [root];
+    final roots =
+        localRoots?.values.map((entry) => entry.path).toList() ?? [root];
     String key(String path) => localRoots == null
         ? p.relative(path, from: root).split(p.separator).join('/')
         : path;
@@ -258,15 +279,42 @@ class SourceGraph {
     while (pending.isNotEmpty) {
       final path = pending.removeLast();
       if (!parsedPaths.add(path)) continue;
+      final sourcePackage = sourceConfig.packageOf(files[path]!.absolute.uri);
+      var language = sourcePackage?.languageVersion;
+      if (localRoots != null) {
+        final owners =
+            localRoots.values
+                .where(
+                  (entry) => p.isWithin(entry.path, files[path]!.absolute.path),
+                )
+                .toList()
+              ..sort((a, b) => b.path.length.compareTo(a.path.length));
+        if (owners.isNotEmpty &&
+            (sourcePackage == null ||
+                p.isWithin(
+                  sourcePackage.root.toFilePath(),
+                  owners.first.path,
+                ))) {
+          language = owners.first.languageVersion;
+        }
+      }
       final parsed = parseString(
         content: await files[path]!.readAsString(),
         path: path,
+        featureSet: language == null
+            ? null
+            : FeatureSet.fromEnableFlags2(
+                sdkLanguageVersion: Version(language.major, language.minor, 0),
+                flags: [],
+              ),
         throwIfDiagnostics: false,
       );
-      if (parsed.errors.isNotEmpty) {
-        throw FormatException(
-          'Cannot parse $path: ${parsed.errors.first.message}',
-        );
+      final errors = parsed.errors.where(
+        (diagnostic) =>
+            diagnostic.diagnosticCode.severity == DiagnosticSeverity.ERROR,
+      );
+      if (errors.isNotEmpty) {
+        throw FormatException('Cannot parse $path: ${errors.first.message}');
       }
       for (final directive in parsed.unit.directives) {
         if (directive is UriBasedDirective) {

@@ -18,6 +18,13 @@ The [local-package experiment](local-packages.md) adds `package:file` from
 `local_packages` section records repeated paired runs and exact dependency locks.
 The [coverage experiment](coverage.md) records its diagnostic corpus under
 `coverage_experiment`; its no-go recommendation leaves static selection intact.
+The [consecutive-commit evaluation](history.md) uses registered complete history
+windows on AppFlowy Editor and the LocalSend application. The separate
+[Crystalball-inspired pilot](crystalball-pilot.md) records a real child-process
+failure missed by both learned ownership and current static selection.
+The [isolated LocalSend source study](localsend-source.md) compares one shared
+production file with an independent complete regression reference. Its measured
+gain is a controlled example, separate from historical commit frequency.
 
 ## Run it
 
