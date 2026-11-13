@@ -400,7 +400,7 @@ Future<void> main(List<String> arguments) async {
           sdkRoot,
           sdk,
           'bin',
-          Platform.isWindows ? 'dart.exe' : 'dart',
+          Platform.isWindows ? 'dart.bat' : 'dart',
         );
         final sdks = pilot['sdk_versions'] as Map;
         final currentSdk = jsonDecode(

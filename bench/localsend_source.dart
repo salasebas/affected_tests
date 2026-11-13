@@ -171,7 +171,7 @@ Future<void> main(List<String> arguments) async {
     'bin',
     Platform.isWindows ? 'flutter.bat' : 'flutter',
   );
-  final dart = p.join(sdk, 'bin', Platform.isWindows ? 'dart.exe' : 'dart');
+  final dart = p.join(sdk, 'bin', Platform.isWindows ? 'dart.bat' : 'dart');
   final selector = p.join(output.path, 'selector');
   final locksPath = p.absolute(options.option('locks')!);
   final locks = locksFrom(

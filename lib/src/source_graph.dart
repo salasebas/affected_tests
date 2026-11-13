@@ -281,7 +281,7 @@ class SourceGraph {
       if (!parsedPaths.add(path)) continue;
       final sourcePackage = sourceConfig.packageOf(files[path]!.absolute.uri);
       var language = sourcePackage?.languageVersion;
-      if (sourcePackage == null && localRoots != null) {
+      if (localRoots != null) {
         final owners =
             localRoots.values
                 .where(
@@ -289,7 +289,14 @@ class SourceGraph {
                 )
                 .toList()
               ..sort((a, b) => b.path.length.compareTo(a.path.length));
-        if (owners.isNotEmpty) language = owners.first.languageVersion;
+        if (owners.isNotEmpty &&
+            (sourcePackage == null ||
+                p.isWithin(
+                  sourcePackage.root.toFilePath(),
+                  owners.first.path,
+                ))) {
+          language = owners.first.languageVersion;
+        }
       }
       final parsed = parseString(
         content: await files[path]!.readAsString(),
