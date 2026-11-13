@@ -60,7 +60,7 @@ class SourceGraph {
   static Future<SourceGraph> build(
     String root,
     String repository, {
-    Map<String, String>? localRoots,
+    Map<String, ({String path, LanguageVersion? languageVersion})>? localRoots,
     PackageConfig? resolution,
   }) async {
     final graph = SourceGraph();
@@ -77,6 +77,23 @@ class SourceGraph {
         'Missing package configuration. Run pub get.',
       );
     }
+    final sourceConfig = PackageConfig(
+      config.packages.map((package) {
+        if (package.root.scheme != 'file') return package;
+        final directory = Directory.fromUri(package.root);
+        if (!directory.existsSync()) return package;
+        return Package(
+          package.name,
+          Directory(directory.resolveSymbolicLinksSync()).uri,
+          packageUriRoot: Uri.parse(
+            package.packageUriRoot.toString().substring(
+              package.root.toString().length,
+            ),
+          ),
+          languageVersion: package.languageVersion,
+        );
+      }),
+    );
     final own = config[name];
     if (own == null ||
         own.root.scheme != 'file' ||
@@ -130,7 +147,8 @@ class SourceGraph {
       }
     }
     final files = <String, File>{};
-    final roots = localRoots?.values.toList() ?? [root];
+    final roots =
+        localRoots?.values.map((entry) => entry.path).toList() ?? [root];
     String key(String path) => localRoots == null
         ? p.relative(path, from: root).split(p.separator).join('/')
         : path;
@@ -261,7 +279,18 @@ class SourceGraph {
     while (pending.isNotEmpty) {
       final path = pending.removeLast();
       if (!parsedPaths.add(path)) continue;
-      final language = config.packageOf(files[path]!.uri)?.languageVersion;
+      final sourcePackage = sourceConfig.packageOf(files[path]!.absolute.uri);
+      var language = sourcePackage?.languageVersion;
+      if (sourcePackage == null && localRoots != null) {
+        final owners =
+            localRoots.values
+                .where(
+                  (entry) => p.isWithin(entry.path, files[path]!.absolute.path),
+                )
+                .toList()
+              ..sort((a, b) => b.path.length.compareTo(a.path.length));
+        if (owners.isNotEmpty) language = owners.first.languageVersion;
+      }
       final parsed = parseString(
         content: await files[path]!.readAsString(),
         path: path,

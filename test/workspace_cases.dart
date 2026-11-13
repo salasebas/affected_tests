@@ -227,6 +227,10 @@ resolution: workspace
     () async {
       await workspace();
       await repo.write(
+        'lib/leaf.dart',
+        "export 'package:b/value.dart'; void consume(final int value) {}",
+      );
+      await repo.write(
         'pubspec.yaml',
         'name: fixture\nenvironment:\n  sdk: ^3.8.0\ndependencies:\n  b:\n    path: packages/b package\n',
       );
