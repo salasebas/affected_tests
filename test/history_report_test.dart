@@ -6,6 +6,53 @@ import 'package:test/test.dart';
 import '../bench/history.dart';
 
 void main() {
+  test('history changed paths include both sides of a Git rename', () async {
+    final root = await Directory.systemTemp.createTemp('history_rename_');
+    try {
+      Future<ProcessResult> git(List<String> args) async {
+        final result = await Process.run(
+          'git',
+          args,
+          workingDirectory: root.path,
+        );
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        return result;
+      }
+
+      await git(['init', '-q']);
+      await File('${root.path}/old name.dart').writeAsString('int value = 1;');
+      await git(['add', '.']);
+      await git([
+        '-c',
+        'user.name=Fixture',
+        '-c',
+        'user.email=fixture@example.invalid',
+        'commit',
+        '-qm',
+        'base',
+      ]);
+      final base = (await git(['rev-parse', 'HEAD'])).stdout.toString().trim();
+      await File(
+        '${root.path}/old name.dart',
+      ).rename('${root.path}/new name.dart');
+      await git(['add', '-A']);
+      await git([
+        '-c',
+        'user.name=Fixture',
+        '-c',
+        'user.email=fixture@example.invalid',
+        'commit',
+        '-qm',
+        'rename',
+      ]);
+      expect(await changedPaths(root.path, base, 'HEAD'), [
+        'new name.dart',
+        'old name.dart',
+      ]);
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
   final events = <Map<String, Object?>>[
     {'type': 'start'},
     {'type': 'allSuites', 'count': 1},

@@ -9,6 +9,16 @@ import 'src/execution.dart';
 
 const encoder = JsonEncoder.withIndent('  ');
 
+Future<List<String>> changedPaths(
+  String root,
+  String base,
+  String head,
+) async => (await command(
+  'git',
+  ['diff', '--no-renames', '--name-only', '-z', base, head],
+  root,
+)).stdout.toString().split('\u0000').where((path) => path.isNotEmpty).toList();
+
 Set<String> inventory(String root) {
   final test = Directory(p.join(root, 'test'));
   if (!test.existsSync()) return {};
@@ -144,11 +154,13 @@ Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
     ..addOption('sdk-root', mandatory: true)
     ..addOption('project')
+    ..addOption('commit')
     ..addOption('resume')
     ..addOption('replay')
     ..addFlag('refresh-dependencies', negatable: false);
   final options = parser.parse(arguments);
   if (options.rest.isNotEmpty ||
+      (options.option('commit') != null && options.option('project') == null) ||
       (options.option('replay') != null &&
           options.flag('refresh-dependencies'))) {
     throw ArgumentError(parser.usage);
@@ -316,6 +328,10 @@ Future<void> main(List<String> arguments) async {
       fixture['end'] as String,
     ])).stdout.toString().trim().split('\n').reversed.toList();
     if (commits.length != fixture['count']) throw StateError('Short window');
+    if (options.option('commit') != null &&
+        !commits.contains(options.option('commit'))) {
+      throw ArgumentError('Commit must belong to the fixed project window');
+    }
     final windows = pilot['windows'] as Map;
     if (windows[id] != null && jsonEncode(windows[id]) != jsonEncode(commits)) {
       throw StateError('Window changed');
@@ -323,6 +339,8 @@ Future<void> main(List<String> arguments) async {
     windows[id] = commits;
     for (var index = 0; index < commits.length; index++) {
       final head = commits[index];
+      if (options.option('commit') != null && options.option('commit') != head)
+        continue;
       if (rows.any(
         (dynamic row) =>
             row['project'] == id &&
@@ -362,12 +380,7 @@ Future<void> main(List<String> arguments) async {
           '--format=%s',
           head,
         ])).stdout.toString().trim();
-        final paths = (await git(['diff', '--name-only', '-z', base, head]))
-            .stdout
-            .toString()
-            .split('\u0000')
-            .where((s) => s.isNotEmpty)
-            .toList();
+        final paths = await changedPaths(checkout.path, base, head);
         row['changed_files'] = paths;
         row['production_code'] = paths.any(
           (path) => RegExp(r'(^|/)lib/.*\.dart$').hasMatch(path),
