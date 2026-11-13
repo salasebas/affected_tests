@@ -209,6 +209,13 @@ selector source `bd5eeac0a6dd668413cffa7e30352249a6115551`. It ran on
 consumer lockfiles are byte-identical to the initial study. The selector uses
 Dart 3.14.0 and analyzer 14.7.0; consumer SDK assignments remain unchanged.
 
+Final review subsequently corrected a nested independent-package ownership
+edge case and the Windows SDK launcher path. The new ownership regression was
+observed failing before the fix; all 37 compiled-CLI cases and three history
+checks then passed. Final compiled selection at both pinned endpoints matches
+the recorded plans exactly. The timing tables still describe measured source
+`bd5eeac`; they are not a new timing measurement of the later review patch.
+
 **No comparable production-code commit reaches the registered 10% median
 saving threshold: 0 of 11.** There are twelve production-code attempts; one
 AppFlowy full baseline fails before comparison. Five of the eleven improve in

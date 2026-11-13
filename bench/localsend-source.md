@@ -1,6 +1,6 @@
 # Controlled LocalSend source change
 
-The current static selector saved time in all six pairs for the one frozen
+The measured static selector saved time in all six pairs for the one frozen
 production source file. Median paired savings were **10.5843%** for the newline
 edit and **11.1261%** for the regression, including selection. Every selected
 regression run caught all five failures from the independent complete reference.
