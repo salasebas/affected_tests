@@ -2,7 +2,7 @@ name: affected_tests
 description: >-
   Select and run affected Dart and Flutter test files for one package using
   a source dependency graph and conservative full-suite decisions.
-version: 0.0.1
+version: 0.1.0
 repository: https://github.com/salasebas/affected_tests
 issue_tracker: https://github.com/salasebas/affected_tests/issues
 topics:
