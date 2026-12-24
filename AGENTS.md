@@ -44,6 +44,9 @@
   nearby unsupported cases that must still produce a full plan or an error.
 - When changing the plan or CLI contract, update its consumers in `bin/`,
   `test/`, and `bench/`, and the README examples together.
+- While you iterate, run only the tests that cover the change, for example
+  `dart test --name '^workspace '`. Run the complete suite once, on the final
+  diff before you push. After a rebase without conflicts, leave it to CI.
 - Keep the default benchmark under a minute and its routine output under ignored
   `build/bench/`. Publish only the latest reviewed `--suites` run, with matching
   results in `bench/README.md`.
