@@ -125,7 +125,7 @@ CLI's dependencies for your Dart SDK, as it does with `dart pub global activate`
 | --- | --- |
 | `base` | Ref or commit to compare with. Required. |
 | `root` | Package directory, relative to the workspace. Defaults to the workspace. |
-| `options` | Options that both `select` and `run` accept, such as `--workspace` or `--ignore=**.md`. |
+| `options` | Options that both `select` and `run` accept, such as `--workspace` or `--ignore=**.md`. Except `--base` and `--root`, which have their own inputs. |
 | `command` | Test command. Without it, the Action only selects. |
 | `allow-full` | Set to `true` to run the whole suite on a full plan. Otherwise, a full plan fails the step when you set `command`. |
 
