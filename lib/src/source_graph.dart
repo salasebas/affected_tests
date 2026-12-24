@@ -19,6 +19,7 @@ class SourceGraph {
   final tests = <String>{};
   final testRoots = <String, String>{};
   final dependencyRoots = <String>{};
+  final dependencyManifests = <String>{};
   final missingAlternatives = <String>{};
   final problems = <String>[];
   final parts = <String>{};
@@ -209,8 +210,15 @@ class SourceGraph {
             );
           }
         }
+        graph.dependencyManifests.add(p.join(packageRoot, 'pubspec.yaml'));
+        final dependency = await readManifest(packageRoot);
+        if (dependency['name'] != package.name) {
+          throw FormatException(
+            'Package configuration does not match $packageRoot. Run pub get.',
+          );
+        }
         final dependencies = manifestDependencies(
-          (await readManifest(packageRoot))['dependencies'],
+          dependency['dependencies'],
           'dependencies',
           packageRoot,
         );

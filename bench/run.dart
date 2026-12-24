@@ -33,16 +33,16 @@ class Project {
   String get root => p.normalize(p.join(checkout, package));
 }
 
-const platform = Project(
-  name: 'platform',
-  repository: 'https://github.com/dart-lang/core.git',
-  revision: 'fa0c6b77d67b6837eb2891e251c40cdfbeab1f4d',
-  package: 'pkgs/platform',
+const streams = Project(
+  name: 'stream_transform',
+  repository: 'https://github.com/dart-lang/tools.git',
+  revision: '23cb6c3dc0c6ab6199b12f989ed804cd4341e96d',
+  package: 'pkgs/stream_transform',
   runner: 'dart',
-  source: 'lib/src/testing/test_platforms.dart',
-  before: 'bool get isNative => nativePlatform != null;',
-  after: 'bool get isNative => nativePlatform == null;',
-  test: 'test/test_platform_test.dart',
+  source: 'lib/src/where.dart',
+  before: 'if (await test(element))',
+  after: 'if (!await test(element))',
+  test: 'test/async_where_test.dart',
 );
 
 const editor = Project(
@@ -340,20 +340,20 @@ Future<void> main(List<String> arguments) async {
       '-o',
       selector,
     ], Directory.current.path),
-    fetch(platform),
+    fetch(streams),
     fetch(editor),
   ]);
 
   final plans = await history(editor);
-  await checkout(platform, platform.revision);
+  await checkout(streams, streams.revision);
   final tests = [
-    for (final project in [platform, if (suites) editor]) ...[
+    for (final project in [streams, if (suites) editor]) ...[
       await compare(
         project,
         'test edit',
         project.test,
         (source) => '$source\n',
-        pairs: project == platform ? repetitions : 1,
+        pairs: project == streams ? repetitions : 1,
         passes: true,
       ),
       await compare(
@@ -361,7 +361,7 @@ Future<void> main(List<String> arguments) async {
         'regression',
         project.source,
         (source) => source.replaceFirst(project.before, project.after),
-        pairs: project == platform ? repetitions : 1,
+        pairs: project == streams ? repetitions : 1,
         passes: false,
       ),
     ],

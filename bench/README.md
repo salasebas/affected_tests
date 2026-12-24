@@ -18,7 +18,7 @@ start over.
 1. **Plans.** The last ten changes of AppFlowy Editor up to a pinned commit,
    each against its parent. No tests run. This shows how much of a suite real
    changes select, and what selection costs.
-2. **Tests.** One test edit and one injected bug in Dart's `platform` package,
+2. **Tests.** One test edit and one injected bug in Dart's `stream_transform` package,
    selected and complete, three times each in alternating order. `--suites`
    does the same once in AppFlowy Editor.
 

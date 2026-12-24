@@ -107,7 +107,7 @@ void dependencyCases(Repo Function() currentRepo) {
     expect(plan['tests'], ['test/leaf_test.dart']);
   });
 
-  test('an unreadable dependency manifest exits 65 without a plan', () async {
+  test('an invalid dependency manifest exits 65 without a plan', () async {
     await resolve({'direct': importsBack});
     final manifest = File(p.join(cache, 'direct/pubspec.yaml'));
     Future<void> expectFailure() async {
@@ -117,9 +117,36 @@ void dependencyCases(Repo Function() currentRepo) {
       expect(result.stderr, contains('direct'));
     }
 
-    await manifest.writeAsString('name: direct\ndependencies: fixture\n');
-    await expectFailure();
+    for (final content in [
+      'name: direct\ndependencies: fixture\n',
+      'name: unrelated\n',
+    ]) {
+      await manifest.writeAsString(content);
+      await expectFailure();
+    }
     await manifest.delete();
     await expectFailure();
   });
+
+  test('a tracked file behind a dependency manifest is protected', () async {
+    await resolve({'direct': (manifest: '', library: 'int direct = 1;\n')});
+    await repo.git(['checkout', '-q', '.']);
+    await repo.write('metadata/direct.yaml', 'name: direct\n');
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    final manifest = p.join(cache, 'direct/pubspec.yaml');
+    await File(manifest).delete();
+    await Link(manifest).create(p.join(repo.path, 'metadata/direct.yaml'));
+    await repo.write('metadata/direct.yaml', 'name: direct\nversion: 1.0.0\n');
+    final result = await repo.call([
+      'select',
+      '--base',
+      'baseline',
+      '--ignore',
+      'metadata/**',
+    ]);
+    expect(result.exitCode, 65);
+    expect(result.stdout, isEmpty);
+    expect(result.stderr, contains('protected input'));
+  }, skip: Platform.isWindows ? 'Links need extra privileges.' : false);
 }

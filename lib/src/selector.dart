@@ -30,6 +30,7 @@ Future<Map<String, Object>> selectPlan(
     sources: [
       ...graph.dependents.keys.map((path) => p.join(directory, path)),
       ...graph.missingAlternatives,
+      ...graph.dependencyManifests,
     ],
   );
   final changed = changes.paths;
