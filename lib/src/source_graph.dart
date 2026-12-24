@@ -267,15 +267,22 @@ class SourceGraph {
             : !await folder.exists()) {
           continue;
         }
+        // The test runner loads every test below its directory, including those
+        // of nested packages.
+        final scannedElsewhere = [
+          for (final nested in roots)
+            if (p.isWithin(sourceRoot, nested))
+              directory == testDirectory.name
+                  ? p.join(nested, directory)
+                  : nested,
+        ];
         await for (final entity in folder.list(
           recursive: true,
           followLinks: false,
         )) {
-          if (roots.any(
-            (other) =>
-                p.isWithin(sourceRoot, other) &&
-                (p.equals(other, entity.path) ||
-                    p.isWithin(other, entity.path)),
+          if (scannedElsewhere.any(
+            (path) =>
+                p.equals(path, entity.path) || p.isWithin(path, entity.path),
           )) {
             continue;
           }
