@@ -284,8 +284,8 @@ AppFlowy Editor changes and checks that selected and complete runs of a small
 suite catch the same injected bug. Add `--suites` to run AppFlowy Editor's
 196 test files too.
 
-Source changes there select about 92% of the test files, while editing one test
-selects only that file. Fewer files do not guarantee a faster run, so check the
+Four of those changes need the complete suite and the other six select about 92%
+of the test files, while editing one test selects only that file. Fewer files do not guarantee a faster run, so check the
 plans of your own changes first. The [findings](bench/findings.md) summarize
 longer studies of speed, coverage and other tools.
 

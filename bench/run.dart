@@ -59,8 +59,20 @@ const editor = Project(
 
 final selector = p.absolute('build', 'bench', 'selector');
 
+Future<ProcessResult> start(String executable, List<String> args, String cwd) =>
+    Process.run(
+      executable,
+      args,
+      workingDirectory: cwd,
+      environment: {
+        for (final MapEntry(:key, :value) in Platform.environment.entries)
+          if (!key.startsWith('GIT_')) key: value,
+      },
+      includeParentEnvironment: false,
+    );
+
 Future<String> run(String executable, List<String> args, String cwd) async {
-  final result = await Process.run(executable, args, workingDirectory: cwd);
+  final result = await start(executable, args, cwd);
   if (result.exitCode != 0) {
     throw StateError(
       '$executable ${args.join(' ')}\n${result.stdout}\n${result.stderr}',
@@ -83,12 +95,12 @@ Future<void> fetch(Project project) async {
       await git(project, ['sparse-checkout', 'set', project.package]);
     }
   }
-  final known = await Process.run('git', [
+  final known = await start('git', [
     '--git-dir=${p.join(project.checkout, '.git')}',
     'cat-file',
     '-e',
     '${project.revision}^{commit}',
-  ]);
+  ], project.checkout);
   if (known.exitCode != 0) {
     await git(project, [
       'fetch',
@@ -147,26 +159,27 @@ Future<({double ms, Set<String> failures})> runTests(
   required bool passes,
 }) async {
   final watch = Stopwatch()..start();
-  final result = await Process.run(project.runner, [
+  final result = await start(project.runner, [
     'test',
     if (project.runner == 'flutter') '--no-pub',
     '--reporter=json',
     ...paths,
-  ], workingDirectory: project.root);
+  ], project.root);
   final ms = watch.elapsedMicroseconds / 1000;
   final suites = <int, String>{};
   final tests = <int, String>{};
   final failures = <String>{};
-  var done = false;
+  final finished = <int>{};
+  bool? success;
   for (final line in const LineSplitter().convert(result.stdout as String)) {
     if (!line.startsWith('{')) continue;
     final event = jsonDecode(line) as Map<String, dynamic>;
     switch (event['type']) {
       case 'suite':
         final suite = event['suite'] as Map<String, dynamic>;
-        suites[suite['id'] as int] = p.relative(
-          p.join(project.root, suite['path'] as String),
-          from: project.root,
+        final path = p.join(project.root, suite['path'] as String);
+        suites[suite['id'] as int] = p.posix.joinAll(
+          p.split(p.relative(path, from: project.root)),
         );
       case 'testStart':
         final test = event['test'] as Map<String, dynamic>;
@@ -174,12 +187,15 @@ Future<({double ms, Set<String> failures})> runTests(
             '${suites[test['suiteID']]}: ${test['name']}';
       case 'error':
         failures.add(tests[event['testID']]!);
+      case 'testDone':
+        finished.add(event['testID'] as int);
       case 'done':
-        done = true;
+        success = event['success'] as bool?;
     }
   }
   final ran = suites.values.toSet();
-  if (!done ||
+  if (success != passes ||
+      finished.length != tests.length ||
       ran.length != files ||
       !ran.containsAll(paths) ||
       passes != (result.exitCode == 0) ||

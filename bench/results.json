@@ -10,7 +10,7 @@
       "reason": "Global input or path outside supported lib/ and test/ Dart sources: example/lib/home_page.dart.",
       "selected": 193,
       "total": 193,
-      "selector_ms": 245
+      "selector_ms": 244
     },
     {
       "project": "appflowy_editor",
@@ -19,7 +19,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 178,
       "total": 193,
-      "selector_ms": 254
+      "selector_ms": 240
     },
     {
       "project": "appflowy_editor",
@@ -28,7 +28,7 @@
       "reason": "Global input or path outside supported lib/ and test/ Dart sources: example/ios/Flutter/AppFrameworkInfo.plist.",
       "selected": 193,
       "total": 193,
-      "selector_ms": 234
+      "selector_ms": 261
     },
     {
       "project": "appflowy_editor",
@@ -37,7 +37,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 179,
       "total": 193,
-      "selector_ms": 232
+      "selector_ms": 267
     },
     {
       "project": "appflowy_editor",
@@ -46,7 +46,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 178,
       "total": 193,
-      "selector_ms": 252
+      "selector_ms": 269
     },
     {
       "project": "appflowy_editor",
@@ -55,7 +55,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 180,
       "total": 194,
-      "selector_ms": 251
+      "selector_ms": 280
     },
     {
       "project": "appflowy_editor",
@@ -64,7 +64,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 179,
       "total": 194,
-      "selector_ms": 262
+      "selector_ms": 279
     },
     {
       "project": "appflowy_editor",
@@ -73,7 +73,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 180,
       "total": 195,
-      "selector_ms": 278
+      "selector_ms": 279
     },
     {
       "project": "appflowy_editor",
@@ -82,7 +82,7 @@
       "reason": "File deletion requires the full suite.",
       "selected": 196,
       "total": 196,
-      "selector_ms": 258
+      "selector_ms": 246
     },
     {
       "project": "appflowy_editor",
@@ -91,7 +91,7 @@
       "reason": "Global input or path outside supported lib/ and test/ Dart sources: example/integration_test/remote_scroll_repro_test.dart.",
       "selected": 196,
       "total": 196,
-      "selector_ms": 283
+      "selector_ms": 247
     }
   ],
   "tests": [
@@ -101,9 +101,9 @@
       "selected": 1,
       "total": 10,
       "pairs": 3,
-      "selector_ms": 120,
-      "selected_tests_ms": 625,
-      "complete_tests_ms": 1553,
+      "selector_ms": 105,
+      "selected_tests_ms": 645,
+      "complete_tests_ms": 1562,
       "failures": []
     },
     {
@@ -113,8 +113,8 @@
       "total": 10,
       "pairs": 3,
       "selector_ms": 120,
-      "selected_tests_ms": 1578,
-      "complete_tests_ms": 1564,
+      "selected_tests_ms": 1505,
+      "complete_tests_ms": 1594,
       "failures": [
         "test/trailing_options_test.dart: allowTrailingOptions defaults to true"
       ]
@@ -125,9 +125,9 @@
       "selected": 1,
       "total": 196,
       "pairs": 1,
-      "selector_ms": 287,
-      "selected_tests_ms": 2156,
-      "complete_tests_ms": 29178,
+      "selector_ms": 272,
+      "selected_tests_ms": 7750,
+      "complete_tests_ms": 29508,
       "failures": []
     },
     {
@@ -136,9 +136,9 @@
       "selected": 181,
       "total": 196,
       "pairs": 1,
-      "selector_ms": 288,
-      "selected_tests_ms": 28164,
-      "complete_tests_ms": 29358,
+      "selector_ms": 285,
+      "selected_tests_ms": 28485,
+      "complete_tests_ms": 29533,
       "failures": [
         "test/core/document/diff_test.dart: diff.dart continuous delete ",
         "test/core/document/diff_test.dart: diff.dart continuous insert ",
