@@ -42,13 +42,9 @@ Future<int> _run(Map<String, String> environment) async {
       "allow-full must be true or false, not '$value'.",
     ),
   };
-  final cli = Platform.script.resolve('../bin/affected_tests.dart');
+  final cli = environment['AFFECTED_CLI']!;
 
-  final selection = await Process.start(Platform.resolvedExecutable, [
-    cli.toFilePath(),
-    'select',
-    ...options,
-  ]);
+  final selection = await Process.start(cli, ['select', ...options]);
   final (json, _) = await (
     selection.stdout.transform(utf8.decoder).join(),
     stderr.addStream(selection.stderr),
@@ -63,8 +59,7 @@ Future<int> _run(Map<String, String> environment) async {
     return 0;
   }
 
-  final run = await Process.start(Platform.resolvedExecutable, [
-    cli.toFilePath(),
+  final run = await Process.start(cli, [
     'run',
     ...options,
     if (allowFull) '--allow-full',

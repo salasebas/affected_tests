@@ -46,10 +46,13 @@ runs:
   using: composite
   steps:
     - shell: bash
-      run: dart pub get --directory "$GITHUB_ACTION_PATH" --no-example
+      run: |
+        dart pub get --directory "$GITHUB_ACTION_PATH" --no-example
+        dart compile exe "$GITHUB_ACTION_PATH/bin/affected_tests.dart" -o "$RUNNER_TEMP/affected_tests.exe"
     - id: affected
       shell: bash
       env:
+        AFFECTED_CLI: ${{ runner.temp }}/affected_tests.exe
         AFFECTED_BASE: ${{ inputs.base }}
         AFFECTED_ROOT: ${{ inputs.root }}
         AFFECTED_OPTIONS: ${{ inputs.options }}
