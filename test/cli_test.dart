@@ -5,6 +5,7 @@ import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+part 'full_on_cases.dart';
 part 'workspace_cases.dart';
 
 final project = Directory.current.path;
@@ -35,8 +36,8 @@ class Repo {
   Future<ProcessResult> call(List<String> args) =>
       Process.run(cli, args, workingDirectory: path);
 
-  Future<Map<String, dynamic>> plan() async {
-    final result = await call(['select', '--base', 'baseline']);
+  Future<Map<String, dynamic>> plan([List<String> extra = const []]) async {
+    final result = await call(['select', '--base', 'baseline', ...extra]);
     expect(result.exitCode, 0, reason: '${result.stderr}');
     return jsonDecode(result.stdout as String) as Map<String, dynamic>;
   }
@@ -44,6 +45,7 @@ class Repo {
 
 void main() {
   late Repo repo;
+  group('full-on', () => fullOnCases(() => repo));
   group('workspace', () => workspaceCases(() => repo));
   setUpAll(() async {
     final build = await Directory.systemTemp.createTemp('dart_affected_cli');

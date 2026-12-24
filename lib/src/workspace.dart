@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 
+import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
@@ -11,6 +12,7 @@ Future<Map<String, Object>> selectWorkspace(
   String root,
   String base,
   List<String> packageRoots,
+  List<Glob> fullOn,
 ) async {
   root = await Directory(root).resolveSymbolicLinks();
   final changes = await GitChanges.read(root, base);
@@ -75,10 +77,10 @@ Future<Map<String, Object>> selectWorkspace(
             .affected(sources)
             .intersection(packageTests[package.name]!),
   };
-  final changed = changes.paths.toList()..sort();
+  final changed = changes.paths;
   final sources = <String>[];
   var reason =
-      changes.fullReason ??
+      changes.fullReason(fullOn) ??
       (scope.problems.isNotEmpty ? scope.problems.first : null) ??
       (packages
           .where((package) => consumerGraphs.containsKey(package.name))

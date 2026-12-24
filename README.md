@@ -65,7 +65,8 @@ separators. Lists are sorted. The checkout is never modified.
 
 A `selected` plan with no changed files has an empty `tests` list and explains
 why nothing runs. A `full` plan lists every `test/**/*_test.dart` file and gives
-the first reason that prevents safe selection.
+the first reason that prevents safe selection. A matching
+[`--full-on`](#runtime-dependencies) pattern takes precedence over other reasons.
 
 Fetch the base ref yourself. Missing or shallow history exits with an error;
 the CLI does not fetch or guess a base. There is no `--head` option.
@@ -253,6 +254,7 @@ configuration at the package root. Its imported helpers retain those tests.
 
 These inputs require a full plan:
 
+- Paths matching a [`--full-on`](#runtime-dependencies) pattern.
 - Deletions, renames, file type changes, and unmerged paths.
 - Dart sources with no mapped dependent test, unresolved directives, and symlinks.
 - Local path dependencies and Dart workspaces in single-package mode. Use `--workspace` to follow prepared packages in the same repository.
@@ -265,13 +267,42 @@ changes also require a full plan in v1. There is no ignore configuration yet.
 
 Unreadable files, malformed Dart, invalid package metadata, and invalid or
 ambiguous Git history exit 65 without producing a plan or executing tests.
+
+### Runtime dependencies
+
 This is a file dependency graph. It does not resolve symbols or infer runtime
 file access. Changes to runtime inputs must remain visible to Git.
 Runtime dependencies on changed Dart source can also be hidden. The
 [public consumer experiment](https://github.com/salasebas/dart_affected/blob/36f4416bb2a9ef2d193228498aaf72a850cab90d/bench/crystalball-pilot.md#failure-comparison)
 found a failing test that starts a Dart child process without importing its
-code. The selector does not detect that gap. Keep complete CI execution for
-suites with these runtime dependencies.
+code. The selector does not detect that gap. Name the inputs that such tests
+reach at runtime with `--full-on`, a repeatable option of `select` and `run`:
+
+```sh
+dart_affected run --base origin/main --allow-full \
+  --full-on 'lib/src/http_date.dart' --full-on 'example/**' -- dart test
+```
+
+When a changed path matches, the plan is `full` and the reason names both:
+
+```json
+{
+  "mode": "full",
+  "reason": "lib/src/http_date.dart matches --full-on 'lib/src/http_date.dart'."
+}
+```
+
+Patterns use [`glob` syntax](https://pub.dev/packages/glob#syntax) and match the
+whole repository-relative path, as listed in `changed_files`, even with `--root`
+or `--workspace`. They are case-sensitive and use `/` on every platform. Omit a
+leading `/` or `./`. Quote patterns so your shell does not expand them.
+Both paths of a rename and deleted paths can match.
+
+The option never removes tests, and `run` still requires `--allow-full` for the
+full plan. A pattern that matches no changed path has no effect. An invalid
+pattern exits 64.
+
+Keep complete CI execution for suites whose runtime dependencies you cannot list.
 
 ## Benchmarks
 

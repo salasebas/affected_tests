@@ -88,6 +88,27 @@ resolution: workspace
     },
   );
 
+  test('--full-on matches repository paths in another package', () async {
+    await workspace();
+    await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+    final arguments = ['--root', 'packages/b package', '--full-on'];
+    final unmatched = await call([...arguments, 'lib/value.dart']);
+    packages(unmatched);
+    expect((jsonDecode(unmatched.stdout as String) as Map)['mode'], 'selected');
+    final matched = await call([...arguments, 'packages/c/**']);
+    expect(packages(matched).map((p) => p['tests']), [
+      ['test/leaf_test.dart', 'test/other_test.dart'],
+      ['test/value_test.dart'],
+      ['test/value_test.dart'],
+    ]);
+    final plan = jsonDecode(matched.stdout as String) as Map;
+    expect(plan['mode'], 'full');
+    expect(
+      plan['reason'],
+      "packages/c/lib/value.dart matches --full-on 'packages/c/**'.",
+    );
+  });
+
   test(
     'workspace execution visits each owning directory and preserves failure',
     () async {

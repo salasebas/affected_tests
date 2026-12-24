@@ -5,6 +5,8 @@ import 'package:args/args.dart';
 import 'package:dart_affected/src/execution.dart';
 import 'package:dart_affected/src/selector.dart';
 import 'package:dart_affected/src/workspace.dart';
+import 'package:glob/glob.dart';
+import 'package:path/path.dart' as p;
 
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser(allowTrailingOptions: false)
@@ -23,6 +25,13 @@ Future<void> main(List<String> arguments) async {
       splitCommas: false,
       help:
           'Limit --workspace to --root, these roots, and their resolved local packages; disables repository discovery.',
+    )
+    ..addMultiOption(
+      'full-on',
+      splitCommas: false,
+      valueHelp: 'glob',
+      help:
+          'Require a full plan when a changed repository-relative path matches; repeatable.',
     )
     ..addOption(
       'timings',
@@ -52,7 +61,7 @@ Future<void> main(List<String> arguments) async {
     final command = arguments.first;
     if (command == '--help' || command == '-h') {
       stdout.writeln(
-        'dart_affected <select|run> --base <ref> [--root <package>] [--allow-full] [-- <test command>]\n${parser.usage}',
+        'dart_affected <select|run> --base <ref> [--root <package>] [--full-on <glob>] [--allow-full] [-- <test command>]\n${parser.usage}',
       );
       return;
     }
@@ -108,12 +117,18 @@ Future<void> main(List<String> arguments) async {
       );
     }
     if (scheduling) validateTimedCommand(testCommand, shards!);
+    final fullOn = options.multiOption('full-on').map(_parseFullOn).toList();
     Map<String, Object> plan;
     final root = options.option('root')!;
     try {
       plan = workspace
-          ? await selectWorkspace(root, base, options.multiOption('package'))
-          : await selectPlan(root, base);
+          ? await selectWorkspace(
+              root,
+              base,
+              options.multiOption('package'),
+              fullOn,
+            )
+          : await selectPlan(root, base, fullOn);
     } on Exception catch (error) {
       stderr.writeln('dart_affected: $error');
       exitCode = 65;
@@ -163,5 +178,17 @@ Future<void> main(List<String> arguments) async {
   } on ProcessException catch (error) {
     stderr.writeln('dart_affected: $error');
     exitCode = 65;
+  }
+}
+
+Glob _parseFullOn(String pattern) {
+  try {
+    return Glob(pattern, context: p.posix)..matches('');
+  } on FormatException catch (error) {
+    throw FormatException("Invalid --full-on '$pattern': ${error.message}");
+  } on StateError {
+    throw FormatException(
+      "Invalid --full-on '$pattern': leading braces cannot contain an empty alternative.",
+    );
   }
 }
