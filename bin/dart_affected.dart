@@ -209,7 +209,11 @@ bool _hasUnmatchableAlternative(String pattern) {
   final literals = RegExp(r'(?:\\.|\[(?:\\.|[^\]])*\]|[^/{},.])+');
   final braces = RegExp(r'\{([^{}]*)\}');
   final names = RegExp(r'[x.]*x[x.]*|\.{3,}');
-  var shapes = {pattern.replaceAll(literals, 'x')};
+  final unescaped = pattern.replaceAllMapped(
+    RegExp(r'\\(.)'),
+    (match) => const ['/', '.'].contains(match[1]) ? match[1]! : match[0]!,
+  );
+  var shapes = {unescaped.replaceAll(literals, 'x')};
   while (shapes.any(braces.hasMatch)) {
     shapes = {
       for (final shape in shapes)

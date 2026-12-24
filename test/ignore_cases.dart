@@ -201,6 +201,17 @@ void ignoreCases(Repo Function() currentRepo) {
     await repo.git(['tag', '-f', 'baseline']);
     await File(p.join(repo.path, 'shared/flutter_test_config.dart')).delete();
     await expectProtected('shared/flutter_test_config.dart');
+
+    await repo.git(['reset', '-q', '--hard', 'baseline']);
+    await repo.write('.gitignore', '.dart_tool/\napp/*\n');
+    await repo.write('setup/config.dart', 'void setup() {}');
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    await Link(
+      p.join(repo.path, 'app/flutter_test_config.dart'),
+    ).create('../setup/config.dart');
+    await File(p.join(repo.path, 'setup/config.dart')).delete();
+    await expectProtected('setup/**');
   }, testOn: '!windows');
 
   test('an ancestor package configuration stays protected', () async {
@@ -263,4 +274,50 @@ void ignoreCases(Repo Function() currentRepo) {
     expect(result.exitCode, 65, reason: '${result.stdout}');
     expect(result.stderr, contains('protected input: tests.yaml'));
   }, testOn: '!windows');
+
+  test('a configuration found above the checkout stays protected', () async {
+    final outer = await Directory.systemTemp.createTemp('dart affected outer ');
+    addTearDown(() => outer.delete(recursive: true));
+    final checkout = p.join(outer.path, 'checkout');
+    final configFile = File(
+      p.join(repo.path, '.dart_tool/package_config.json'),
+    );
+    final config = jsonDecode(await configFile.readAsString()) as Map;
+    ((config['packages'] as List).last as Map)['rootUri'] = Directory(
+      checkout,
+    ).uri.toString();
+    await repo.write('config/resolution.json', jsonEncode(config));
+    await repo.commit();
+    await repo.git(['clone', '-q', '.', checkout]);
+    await Directory(p.join(outer.path, '.dart_tool')).create();
+    await Link(
+      p.join(outer.path, '.dart_tool/package_config.json'),
+    ).create('../checkout/config/resolution.json');
+    final result = await Repo(
+      Directory(checkout),
+    ).call(['select', '--base', 'HEAD', '--ignore', 'config/**']);
+    expect(result.exitCode, 65, reason: '${result.stdout}');
+    expect(result.stderr, contains('protected input'));
+  }, testOn: '!windows');
+
+  test('an unmerged document still requires a full plan', () async {
+    await repo.write('README.md', 'base');
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    final branch = await repo.git(['branch', '--show-current']);
+    await repo.git(['checkout', '-qb', 'other']);
+    await repo.write('README.md', 'theirs');
+    await repo.commit();
+    await repo.git(['checkout', '-q', branch]);
+    await repo.write('README.md', 'ours');
+    await repo.commit();
+    final merge = await Process.run('git', [
+      'merge',
+      'other',
+    ], workingDirectory: repo.path);
+    expect(merge.exitCode, 1);
+    final conflicted = await plan(['**.md']);
+    expect(conflicted['mode'], 'full');
+    expect(conflicted['reason'], contains('unmerged path'));
+  });
 }

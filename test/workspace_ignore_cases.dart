@@ -122,6 +122,25 @@ void ignoredWorkspaceCases(
       expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
     });
 
+    test('protect the missing manifest of an unselected member', () async {
+      await workspace();
+      await repo.write('pubspec.yaml', '''
+name: fixture
+environment:
+  sdk: ^3.8.0
+workspace:
+  - packages/*
+''');
+      await repo.write('packages/b package/lib/value.dart', 'int value = 1;');
+      await repo.git(['mv', 'packages/c/pubspec.yaml', 'member.yaml']);
+      await Link(
+        p.join(repo.path, 'packages/c/pubspec.yaml'),
+      ).create('../../member.yaml');
+      await commitBaseline();
+      await File(p.join(repo.path, 'member.yaml')).delete();
+      await expectProtected('member.yaml');
+    }, testOn: '!windows');
+
     test('never ignore a retargeted package root', () async {
       await workspace();
       await repo.write(

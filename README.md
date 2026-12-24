@@ -138,7 +138,8 @@ changed path also matches `--full-on`, the plan is full.
 
 Ignored paths stay in `changed_files` and are also listed in `ignored_files`.
 An ignored deletion does not require a full plan. A rename does unless both of
-its paths are ignored. Other reasons for a full plan still apply.
+its paths are ignored. Other reasons for a full plan still apply, including file
+type changes and unmerged paths.
 
 A changed symbolic link is never ignored, so it still requires a full plan.
 A pattern exits 65 without a plan if it matches one of these files, even when

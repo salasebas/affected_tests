@@ -107,7 +107,11 @@ class PackageScope {
         throw FormatException('Conflicting local package name: $name.');
       }
       scope.packages[name] = LocalPackage(name, directory, resolution.config);
-      scope.resolutionRoots.addAll(resolution.manifests.keys);
+      scope.resolutionRoots.addAll(
+        resolution.roots.values.where(
+          (root) => p.equals(repository, root) || p.isWithin(repository, root),
+        ),
+      );
       scope.problems.addAll(resolution.problems);
       if (!p.equals(repository, owner) && !p.isWithin(repository, owner)) {
         scope.problems.add(

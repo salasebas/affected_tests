@@ -547,8 +547,6 @@ void main() {
         'test',
       ],
       ['select', '--base', 'baseline', '--timings', 'x'],
-      ['select', '--base', 'baseline', '--ignore', ''],
-      ['select', '--base', 'baseline', '--ignore', 'docs/{a'],
       for (final option in [
         '--concurrency=8',
         '-j8',

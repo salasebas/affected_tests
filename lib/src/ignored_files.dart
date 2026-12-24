@@ -83,18 +83,15 @@ class _ProtectedInputs {
       if (p.isWithin(repository, source)) await inputs._addFile(source);
     }
     for (final root in {...packageRoots, ...resolutionRoots}) {
-      for (final name in _packageMetadata) {
+      for (final name in [..._packageMetadata, 'flutter_test_config.dart']) {
         await inputs._addFile(p.join(root, name));
       }
-      for (
-        var directory = root;
-        p.equals(repository, directory) || p.isWithin(repository, directory);
-        directory = p.dirname(directory)
-      ) {
+      for (var directory = root; ; directory = p.dirname(directory)) {
         await inputs._addFile(
           p.join(directory, '.dart_tool', 'package_config.json'),
         );
         await inputs._addFile(p.join(directory, '.packages'));
+        if (p.equals(directory, p.dirname(directory))) break;
       }
     }
     final pending = links.map((path) => _absolute(repository, path)).toSet();

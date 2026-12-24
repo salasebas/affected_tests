@@ -25,7 +25,8 @@ class GitChanges {
       }
     }
     for (final change in _fullChanges) {
-      if (!ignored.containsAll(change.paths)) {
+      final canIgnore = const ['deletion', 'rename'].contains(change.kind);
+      if (!canIgnore || !ignored.containsAll(change.paths)) {
         return 'File ${change.kind} requires the full suite.';
       }
     }
