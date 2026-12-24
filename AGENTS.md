@@ -37,9 +37,11 @@
 
 ## Verify changes
 
-- Extend the compiled-CLI harness in [test/cli_test.dart](test/cli_test.dart)
+- Extend the compiled-CLI harness in [test/harness.dart](test/harness.dart)
   for selection and runner behavior. Use its real temporary Git repositories
-  to exercise plans, exit codes, and process execution together.
+  to exercise plans, exit codes, and process execution together. Put a test in the
+  `test/*_test.dart` file for its feature; files run in parallel, so do not combine
+  them with `part`.
 - When expanding selectable inputs, cover the newly supported case and the
   nearby unsupported cases that must still produce a full plan or an error.
 - When changing the plan or CLI contract, update its consumers in `bin/`,

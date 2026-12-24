@@ -16,14 +16,6 @@ void main() {
       ['b', 'd'],
       ['unknown', 'c'],
     ]);
-    expect(groups.expand((group) => group).toSet(), {
-      'a',
-      'b',
-      'c',
-      'd',
-      'unknown',
-    });
-    expect(groups.expand((group) => group), hasLength(5));
     expect(balanceTests(['b', 'a'], {}, 8), [
       ['a'],
       ['b'],
