@@ -4,18 +4,26 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
+import 'ignored_files.dart';
 import 'package_scope.dart' show slash;
 import 'source_graph.dart';
 
 Future<Map<String, Object>> selectPlan(
   String root,
   String base,
-  List<Glob> fullOn, {
+  List<Glob> fullOn,
+  List<Glob> ignorePatterns, {
   required bool explain,
 }) async {
   final directory = await Directory(root).resolveSymbolicLinks();
   final changes = await GitChanges.read(directory, base);
   final graph = await SourceGraph.build(directory, changes.repository);
+  final ignored = await ignoredFiles(
+    patterns: ignorePatterns,
+    changes: changes,
+    packageRoots: {directory},
+    sources: graph.dependents.keys.map((path) => p.join(directory, path)),
+  );
   final changed = changes.paths;
   final allTests = graph.tests.toList()..sort();
   Map<String, Object> plan(String mode, String reason, List<String> tests) => {
@@ -24,16 +32,17 @@ Future<Map<String, Object>> selectPlan(
     'base': changes.base,
     'head': changes.head,
     'changed_files': changed,
+    'ignored_files': ignored.toList()..sort(),
     'tests': tests,
     'total_tests': allTests.length,
   };
-  final fullReason = changes.fullReason(fullOn);
+  final fullReason = changes.fullReason(fullOn, ignored);
   if (fullReason != null) return plan('full', fullReason, allTests);
   if (graph.problems.isNotEmpty) {
     return plan('full', graph.problems.first, allTests);
   }
   final sources = <String>[];
-  for (final path in changed) {
+  for (final path in changed.where((path) => !ignored.contains(path))) {
     final absolute = p.joinAll([changes.repository, ...p.posix.split(path)]);
     final local = p
         .relative(absolute, from: directory)
@@ -68,13 +77,7 @@ Future<Map<String, Object>> selectPlan(
   }
   final selected = graph.affected(sources).toList()..sort();
   return {
-    ...plan(
-      'selected',
-      selected.isEmpty
-          ? 'No changed files; no tests to run.'
-          : 'Tests transitively depend on the changed Dart sources.',
-      selected,
-    ),
+    ...plan('selected', selectedReason(changed, ignored), selected),
     if (explain)
       'explanations': graph.shortestChains(
         sources,

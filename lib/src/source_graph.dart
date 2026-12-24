@@ -16,6 +16,7 @@ class SourceGraph {
   final sourceProblems = <String, List<String>>{};
   final tests = <String>{};
   final testRoots = <String, String>{};
+  final dependencyRoots = <String>{};
   final problems = <String>[];
   final parts = <String>{};
   final partOwners = <String, Set<String>>{};
@@ -237,6 +238,17 @@ class SourceGraph {
       }
     }
     final pending = files.keys.toList();
+    final packageRoots = <String, String>{};
+    String? recordPackageRoot(Uri target) {
+      final package = config.packageOf(target);
+      if (package == null || package.root.scheme != 'file') return null;
+      final root = packageRoots[package.name] ??= Directory.fromUri(
+        package.root,
+      ).resolveSymbolicLinksSync();
+      graph.dependencyRoots.add(root);
+      return root;
+    }
+
     String? resolve(String from, String? value) {
       if (value == null) {
         graph.sourceProblems
@@ -275,6 +287,7 @@ class SourceGraph {
       } else if (!uri.hasScheme && !uri.path.startsWith('/')) {
         target = files[from]!.uri.resolveUri(uri);
       }
+      final targetRoot = target == null ? null : recordPackageRoot(target);
       if (target == null ||
           target.scheme != 'file' ||
           !File.fromUri(target).existsSync()) {
@@ -286,14 +299,9 @@ class SourceGraph {
       final resolvedPath = File.fromUri(target).resolveSymbolicLinksSync();
       final path = key(resolvedPath);
       if (files.containsKey(path)) return path;
-      final targetPackage = config.packageOf(target);
-      final targetRoot = targetPackage?.root.scheme == 'file'
-          ? Directory.fromUri(targetPackage!.root).resolveSymbolicLinksSync()
-          : null;
       if (localRoots != null &&
-          targetPackage != null &&
-          targetPackage.root.scheme == 'file' &&
-          !roots.any((root) => p.equals(root, targetRoot!)) &&
+          targetRoot != null &&
+          !roots.any((root) => p.equals(root, targetRoot)) &&
           resolvedPath.endsWith('.dart')) {
         files[path] = File(resolvedPath);
         graph.dependents[path] = {};

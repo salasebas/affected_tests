@@ -8,37 +8,46 @@ class GitChanges {
     this.base,
     this.head,
     this.paths,
-    this._statusReason,
+    this.links,
+    this._fullChanges,
   );
   final String repository;
   final String base;
   final String head;
   final List<String> paths;
-  final String? _statusReason;
+  final Set<String> links;
+  final List<({String kind, List<String> paths})> _fullChanges;
 
-  String? fullReason(List<Glob> fullOn) {
+  String? fullReason(List<Glob> fullOn, Set<String> ignored) {
     for (final path in paths) {
       for (final glob in fullOn) {
         if (glob.matches(path)) return "$path matches --full-on '$glob'.";
       }
     }
-    return _statusReason;
+    for (final change in _fullChanges) {
+      final canIgnore = const ['deletion', 'rename'].contains(change.kind);
+      if (!canIgnore || !ignored.containsAll(change.paths)) {
+        return 'File ${change.kind} requires the full suite.';
+      }
+    }
+    return null;
+  }
+
+  Future<({Set<String> paths, Set<String> links})> trackedFiles() async {
+    final paths = <String>{};
+    final links = <String>{};
+    final entries = await _git(repository, ['ls-files', '--stage', '-z']);
+    for (final entry in entries.split('\x00').where((e) => e.isNotEmpty)) {
+      final path = entry.substring(entry.indexOf('\t') + 1);
+      paths.add(path);
+      if (entry.startsWith('120000 ')) links.add(path);
+    }
+    return (paths: paths, links: links);
   }
 
   static Future<GitChanges> read(String root, String requestedBase) async {
-    Future<String> git(List<String> args, {String? cwd}) async {
-      final result = await Process.run(
-        'git',
-        args,
-        workingDirectory: cwd ?? root,
-      );
-      if (result.exitCode != 0) {
-        throw FormatException(
-          'Git ${args.first}: ${result.stderr.toString().trim()}',
-        );
-      }
-      return result.stdout as String;
-    }
+    Future<String> git(List<String> args, {String? cwd}) =>
+        _git(cwd ?? root, args);
 
     final repository = (await git(['rev-parse', '--show-toplevel'])).trim();
     final head = (await git(['rev-parse', '--verify', 'HEAD^{commit}'])).trim();
@@ -59,18 +68,24 @@ class GitChanges {
     }
     final base = bases.single;
     final paths = <String>{};
-    String? fullReason;
+    final links = <String>{};
+    final fullChanges = <({String kind, List<String> paths})>[];
     for (final args in [
-      ['diff', '--name-status', '-z', '--find-renames', base, head, '--'],
-      ['diff', '--cached', '--name-status', '-z', '--find-renames', '--'],
-      ['diff', '--name-status', '-z', '--find-renames', '--'],
+      ['diff', '--raw', '-z', '--find-renames', base, head, '--'],
+      ['diff', '--cached', '--raw', '-z', '--find-renames', '--'],
+      ['diff', '--raw', '-z', '--find-renames', '--'],
     ]) {
       final fields = (await git(args, cwd: repository)).split('\x00');
       for (var i = 0; i < fields.length - 1;) {
-        final status = fields[i++];
-        paths.add(fields[i++]);
-        if (status.startsWith('R') || status.startsWith('C')) {
-          paths.add(fields[i++]);
+        final metadata = fields[i++].split(' ');
+        final status = metadata.last;
+        final changed = [
+          fields[i++],
+          if (status.startsWith('R') || status.startsWith('C')) fields[i++],
+        ];
+        paths.addAll(changed);
+        if (metadata[0] == ':120000' || metadata[1] == '120000') {
+          links.addAll(changed);
         }
         final kind = switch (status[0]) {
           'D' => 'deletion',
@@ -80,7 +95,7 @@ class GitChanges {
           _ => null,
         };
         if (kind != null) {
-          fullReason ??= 'File $kind requires the full suite.';
+          fullChanges.add((kind: kind, paths: changed));
         }
       }
     }
@@ -92,12 +107,30 @@ class GitChanges {
         '-z',
       ], cwd: repository)).split('\x00').where((path) => path.isNotEmpty),
     );
+    for (final path in paths) {
+      if (await FileSystemEntity.isLink('$repository/$path')) links.add(path);
+    }
     return GitChanges(
       repository,
       base,
       head,
       paths.toList()..sort(),
-      fullReason,
+      links,
+      fullChanges,
     );
   }
+}
+
+Future<String> _git(String workingDirectory, List<String> args) async {
+  final result = await Process.run(
+    'git',
+    args,
+    workingDirectory: workingDirectory,
+  );
+  if (result.exitCode != 0) {
+    throw FormatException(
+      'Git ${args.first}: ${result.stderr.toString().trim()}',
+    );
+  }
+  return result.stdout as String;
 }

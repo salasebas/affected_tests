@@ -96,6 +96,9 @@ void fullOnCases(Repo Function() currentRepo) {
       'lib/{leaf}.dart',
       '{lib,}/*.dart',
       '/lib/**',
+      r'\/lib/**',
+      r'lib\/',
+      r'\./lib/**',
       './lib/**',
       '../lib/**',
       'lib//leaf.dart',
@@ -104,16 +107,18 @@ void fullOnCases(Repo Function() currentRepo) {
       '{test,{/lib,example}}/**',
       '{lib/[}],./test}/**',
     ]) {
-      final result = await repo.call([
-        'select',
-        '--base',
-        'baseline',
-        '--full-on',
-        pattern,
-      ]);
-      expect(result.exitCode, 64, reason: pattern);
-      expect(result.stdout, isEmpty);
-      expect(result.stderr, contains("Invalid --full-on '$pattern'"));
+      for (final option in ['--full-on', '--ignore']) {
+        final result = await repo.call([
+          'select',
+          '--base',
+          'baseline',
+          option,
+          pattern,
+        ]);
+        expect(result.exitCode, 64, reason: '$option $pattern');
+        expect(result.stdout, isEmpty);
+        expect(result.stderr, contains("Invalid $option '$pattern'"));
+      }
     }
   });
 }

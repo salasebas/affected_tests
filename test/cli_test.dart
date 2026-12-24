@@ -7,7 +7,9 @@ import 'package:test/test.dart';
 
 part 'explain_cases.dart';
 part 'full_on_cases.dart';
+part 'ignore_cases.dart';
 part 'workspace_cases.dart';
+part 'workspace_ignore_cases.dart';
 
 final project = Directory.current.path;
 late String cli;
@@ -47,6 +49,7 @@ class Repo {
 void main() {
   late Repo repo;
   group('full-on', () => fullOnCases(() => repo));
+  group('ignore', () => ignoreCases(() => repo));
   group('workspace', () => workspaceCases(() => repo));
   group('explain', () => explainCases(() => repo));
   setUpAll(() async {

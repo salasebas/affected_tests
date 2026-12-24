@@ -52,6 +52,7 @@ dart_affected select --base origin/main --root path/to/package
   "base": "<merge-base commit SHA>",
   "head": "<HEAD commit SHA>",
   "changed_files": ["lib/cart.dart"],
+  "ignored_files": [],
   "tests": ["test/cart_test.dart"],
   "total_tests": 12
 }
@@ -63,8 +64,9 @@ Deleted paths and both sides of a rename are retained. `changed_files` uses
 Git repository-relative paths. `tests` uses package-relative paths with `/`
 separators. Lists are sorted. The checkout is never modified.
 
-A `selected` plan with no changed files has an empty `tests` list and explains
-why nothing runs. A `full` plan lists every `test/**/*_test.dart` file and gives
+A `selected` plan has an empty `tests` list when no files changed or every
+changed file is [ignored](#ignore-paths-that-cannot-affect-the-tests), and its
+`reason` says which. A `full` plan lists every `test/**/*_test.dart` file and gives
 the first reason that prevents safe selection. A matching
 [`--full-on`](#runtime-dependencies) pattern takes precedence over other reasons.
 
@@ -86,6 +88,7 @@ dart_affected select --base origin/main --explain
   "base": "<merge-base commit SHA>",
   "head": "<HEAD commit SHA>",
   "changed_files": ["lib/cart_item.dart"],
+  "ignored_files": [],
   "tests": ["test/cart_test.dart", "test/login_test.dart"],
   "explanations": {
     "test/cart_test.dart": ["test/cart_test.dart", "lib/cart.dart", "lib/cart_item.dart"],
@@ -111,6 +114,49 @@ subdirectory of the repository.
 The flag never changes which tests are selected. An empty selected plan has
 empty `explanations`. A full plan has none, because its `reason` names what
 required it. `run` rejects `--explain`; use `select` to inspect a plan.
+
+### Ignore paths that cannot affect the tests
+
+A changed path outside `lib/` and `test/` requires a full plan. Use `--ignore`
+to exclude paths that you know cannot affect the tests:
+
+```sh
+dart_affected run --base origin/main --root apps/pos \
+  --ignore '**.md' --ignore 'apps/api/**' -- flutter test --no-pub
+```
+
+**Risk:** the CLI cannot check your claim. If a test reads an ignored file, such
+as a contract in another app, a change to that file no longer runs the test.
+Do not ignore translations, native files, assets, build configuration, or files
+that `dart_test.yaml` includes.
+
+Nothing is ignored by default. Patterns follow the same rules as
+[`--full-on`](#runtime-dependencies): they match the whole repository-relative
+path, even with `--root`. `**` crosses directories, so `**.md` matches Markdown
+files at any depth, and `*.md` matches only those at the repository root. If a
+changed path also matches `--full-on`, the plan is full.
+
+Ignored paths stay in `changed_files` and are also listed in `ignored_files`.
+An ignored deletion does not require a full plan. A rename does unless both of
+its paths are ignored. Other reasons for a full plan still apply, including file
+type changes and unmerged paths.
+
+A changed symbolic link is never ignored, so it still requires a full plan.
+A pattern exits 65 without a plan if it matches one of these files, even when
+that file did not change:
+
+- A Dart source, `pubspec.yaml`, `pubspec.lock`, `pubspec_overrides.yaml`, or
+  `dart_test.yaml` anywhere under the package root. This includes
+  `flutter_test_config.dart`. With `--workspace`, it covers every package in the
+  scope and any other local package that they import.
+- The manifest, lockfile, overrides, or `dart_test.yaml` at the root of a Pub
+  workspace that resolves a package in the scope.
+- Any other file that the CLI read to build the plan, such as the manifest of
+  another workspace member or a tracked package configuration.
+- The target of a symbolic link that stands for one of these files. If `lib`,
+  `test`, or a directory link that Git tracks in a package leads elsewhere in the
+  repository, the Dart sources and metadata there are protected too. Any other
+  link that Git ignores counts only if the CLI reads a file through it.
 
 ## Run the plan
 
@@ -308,7 +354,8 @@ These inputs require a full plan:
 
 `flutter_test_config.dart` and files in directories named `fixtures`, `goldens`,
 or `assets` require a full plan even when they are Dart files. Documentation
-changes also require a full plan in v1. There is no ignore configuration yet.
+changes also require a full plan unless you
+[ignore them](#ignore-paths-that-cannot-affect-the-tests).
 
 Unreadable files, malformed Dart, invalid package metadata, and invalid or
 ambiguous Git history exit 65 without producing a plan or executing tests.

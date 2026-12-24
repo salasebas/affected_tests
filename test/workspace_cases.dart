@@ -871,4 +871,31 @@ resolution: workspace
       ]);
     },
   );
+
+  test(
+    'workspace subsets protect imported siblings and shared resolution',
+    () async {
+      await workspace();
+      Future<ProcessResult> scoped(String pattern) => call([
+        '--root',
+        'packages/b package',
+        '--package',
+        'packages/b package',
+        '--ignore',
+        pattern,
+      ]);
+      for (final pattern in ['packages/c/**', 'pubspec.yaml']) {
+        final result = await scoped(pattern);
+        expect(result.exitCode, 65, reason: pattern);
+        expect(result.stdout, isEmpty);
+        expect(result.stderr, contains('protected input'));
+      }
+      await repo.write('test/other_test.dart', 'void main() { print(1); }');
+      expect(
+        (jsonDecode((await scoped('test/**')).stdout as String) as Map)['mode'],
+        'selected',
+      );
+    },
+  );
+  ignoredWorkspaceCases(() => repo, workspace, call, packages);
 }

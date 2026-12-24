@@ -39,6 +39,13 @@ Future<void> main(List<String> arguments) async {
       help:
           'Add the shortest import chain from each selected test to a changed file (select only).',
     )
+    ..addMultiOption(
+      'ignore',
+      splitCommas: false,
+      valueHelp: 'glob',
+      help:
+          'Exclude matching repository-relative paths from selection. Use only for files that cannot affect the tests. Repeatable.',
+    )
     ..addOption(
       'timings',
       help:
@@ -67,7 +74,7 @@ Future<void> main(List<String> arguments) async {
     final command = arguments.first;
     if (command == '--help' || command == '-h') {
       stdout.writeln(
-        'dart_affected <select|run> --base <ref> [--root <package>] [--full-on <glob>] [--allow-full] [-- <test command>]\n${parser.usage}',
+        'dart_affected <select|run> --base <ref> [--root <package>] [--full-on <glob>] [--ignore <glob>] [--allow-full] [-- <test command>]\n${parser.usage}',
       );
       return;
     }
@@ -127,7 +134,12 @@ Future<void> main(List<String> arguments) async {
       );
     }
     if (scheduling) validateTimedCommand(testCommand, shards!);
-    final fullOn = options.multiOption('full-on').map(_parseFullOn).toList();
+    List<Glob> globs(String option) => [
+      for (final pattern in options.multiOption(option))
+        _parsePattern(option, pattern),
+    ];
+    final fullOn = globs('full-on');
+    final ignore = globs('ignore');
     Map<String, Object> plan;
     final root = options.option('root')!;
     try {
@@ -137,9 +149,10 @@ Future<void> main(List<String> arguments) async {
               base,
               options.multiOption('package'),
               fullOn,
+              ignore,
               explain: explain,
             )
-          : await selectPlan(root, base, fullOn, explain: explain);
+          : await selectPlan(root, base, fullOn, ignore, explain: explain);
     } on Exception catch (error) {
       stderr.writeln('dart_affected: $error');
       exitCode = 65;
@@ -196,7 +209,11 @@ bool _hasUnmatchableAlternative(String pattern) {
   final literals = RegExp(r'(?:\\.|\[(?:\\.|[^\]])*\]|[^/{},.])+');
   final braces = RegExp(r'\{([^{}]*)\}');
   final names = RegExp(r'[x.]*x[x.]*|\.{3,}');
-  var shapes = {pattern.replaceAll(literals, 'x')};
+  final unescaped = pattern.replaceAllMapped(
+    RegExp(r'\\(.)'),
+    (match) => const ['/', '.'].contains(match[1]) ? match[1]! : match[0]!,
+  );
+  var shapes = {unescaped.replaceAll(literals, 'x')};
   while (shapes.any(braces.hasMatch)) {
     shapes = {
       for (final shape in shapes)
@@ -209,9 +226,12 @@ bool _hasUnmatchableAlternative(String pattern) {
   );
 }
 
-Glob _parseFullOn(String pattern) {
+Glob _parsePattern(String option, String pattern) {
   try {
-    final glob = Glob(pattern, context: p.posix);
+    final glob = Glob(
+      pattern,
+      context: p.Context(style: p.Style.posix, current: '/'),
+    );
     if (_hasUnmatchableAlternative(pattern)) {
       throw const FormatException(
         "use repository-relative paths without empty, '.' or '..' segments.",
@@ -219,10 +239,10 @@ Glob _parseFullOn(String pattern) {
     }
     return glob..matches('');
   } on FormatException catch (error) {
-    throw FormatException("Invalid --full-on '$pattern': ${error.message}");
+    throw FormatException("Invalid --$option '$pattern': ${error.message}");
   } on StateError {
     throw FormatException(
-      "Invalid --full-on '$pattern': leading braces cannot contain an empty alternative.",
+      "Invalid --$option '$pattern': leading braces cannot contain an empty alternative.",
     );
   }
 }
