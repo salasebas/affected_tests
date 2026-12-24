@@ -24,7 +24,7 @@ dart pub global activate affected_tests
 
 Add the [pub cache's executable directory](https://dart.dev/tools/pub/cmd/pub-global#running-a-script-from-your-path)
 to your `PATH`. Run `dart pub get` or `flutter pub get` in the target package, and
-fetch the base ref, before you use the CLI. It never changes your checkout.
+fetch the base ref, before you use the CLI. Selection never changes your checkout.
 
 ## Select tests
 
@@ -47,8 +47,11 @@ Changes are the commits since the merge base of `--base` and `HEAD`, plus staged
 unstaged, and untracked files that Git does not ignore. `changed_files` is relative
 to the repository and `tests` to the package.
 
-A `full` plan lists every test, and `reason` says what required it. A `selected`
+A `full` plan lists every test file, and `reason` says what required it. A `selected`
 plan can be empty. Its `reason` then says why no test needs to run.
+
+**Risk:** plans list only `*_test.dart` files. If `dart_test.yaml` sets another
+`filename`, selection misses those files, so run the whole suite instead.
 
 | Option | Use |
 | --- | --- |
@@ -57,7 +60,7 @@ plan can be empty. Its `reason` then says why no test needs to run.
 | `--workspace` | Select across [local packages](#select-across-local-packages). |
 | `--ignore <glob>` | [Skip paths](#ignore-or-force-paths) that cannot affect the tests. Repeatable. |
 | `--full-on <glob>` | [Require a full plan](#ignore-or-force-paths) when a path changes. Repeatable. |
-| `--explain` | Add the shortest import chain from each test to a change. `select` only. |
+| `--explain` | Add the shortest import chain from each selected test to a change. `select` only. |
 
 ## Run the plan
 
@@ -66,7 +69,7 @@ affected_tests run --base origin/main --allow-full -- flutter test --no-pub
 ```
 
 `run` appends the selected files to the command after `--` and runs it from
-`--root`. The plan goes to stderr. An empty plan runs nothing.
+`--root`. The plan goes to stderr. An empty `selected` plan runs nothing.
 
 A full plan runs your command without file paths, so use a command that runs the
 whole suite. Without `--allow-full`, a full plan runs nothing and exits 65.
@@ -88,7 +91,8 @@ affected_tests run --base origin/main --test-dir integration_test -- flutter tes
 ```
 
 - Use the exact name of one directory at the package root, not a path or a link.
-- A full run appends the directory to your command. Do not add it yourself.
+- A full run appends any directory other than `test` to your command. Do not add it
+  yourself.
 - A change that only tests in an unselected `test/` or `integration_test/` reach
   selects nothing. Run the command once for each directory you need.
 - Tests that start the whole app reach most of `lib/`, so expect them to run for
@@ -116,10 +120,11 @@ process or reads a Dart source without importing it. Name those inputs with
 
 A dependency can import the package you are testing. For example, `package:test`
 uses `package:path`, so a test in `path` can reach `lib/path.dart` through
-`package:test` alone. The CLI requires a full plan when a dependency declares your
-package in its `pubspec.yaml`. If a dependency imports it without declaring it,
+`package:test` alone. The CLI requires a full plan when a dependency lists your
+package under `dependencies` in its `pubspec.yaml`. If a dependency imports it without declaring it,
 tests can be missed. `--workspace` follows these imports and can still select tests.
-Add `--package .` to limit it to your package and its local dependencies.
+From your package's directory, add `--package .` to limit it to that package and its
+local dependencies.
 
 ## Ignore or force paths
 
@@ -134,6 +139,7 @@ reads it, a change to that file no longer runs the test.
 
 - Patterns use [`glob` syntax](https://pub.dev/packages/glob#syntax) and match the
   whole path relative to the repository, even with `--root`. Quote them.
+- Patterns are case-sensitive and use `/` on every platform.
 - `*.md` matches only the repository root. `**.md` matches any depth.
 - `--full-on` wins when both match.
 - `--ignore` exits 65 if a pattern matches a file that selection depends on, such as
@@ -149,9 +155,9 @@ affected_tests run --base origin/main --workspace -- dart test
 `--workspace` covers every package in the repository and follows imports between
 them. Resolve all of them first. Package names must be unique.
 
-To cover fewer packages, repeat `--package`. The scope is then `--root`, those
-packages, and their local dependencies. Include every package whose tests you want
-to protect.
+To cover fewer packages, repeat `--package <path>`, relative to the current directory.
+The scope is then `--root`, those packages, and their local dependencies. Include
+every package whose tests you want to protect.
 
 The plan replaces `tests` with `packages`, sorted by `root`:
 
@@ -167,8 +173,8 @@ The plan replaces `tests` with `packages`, sorted by `root`:
 
 `run` uses the same command in each package, one at a time, and returns the first
 failing status. A full plan runs it in every package, so the command must work in
-packages without tests. With `--test-dir`, packages without that directory are
-skipped.
+packages without tests. With a `--test-dir` other than `test`, packages without
+that directory are skipped, and a package nested inside it requires a full plan.
 
 ## Run in parallel
 

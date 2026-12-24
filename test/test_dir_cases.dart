@@ -513,4 +513,22 @@ void testDirCases(Repo Function() currentRepo) {
       expect(result.stderr, contains('with this exact name'));
     },
   );
+
+  test('a package nested in a named directory requires a full plan', () async {
+    await nestedPackage('tests/child');
+    await repo.write('tests/shared.dart', 'int shared = 1;');
+    await repo.write(
+      'tests/a_test.dart',
+      "import 'shared.dart'; void main() {}",
+    );
+    await repo.write(
+      'tests/child/b_test.dart',
+      "import '../shared.dart'; void main() {}",
+    );
+    await baseline();
+    await repo.write('tests/shared.dart', 'int shared = 2;');
+    final plan = await repo.plan(['--workspace', '--test-dir', 'tests']);
+    expect(plan['mode'], 'full');
+    expect(plan['reason'], contains('contains another package'));
+  });
 }

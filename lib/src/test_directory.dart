@@ -53,21 +53,23 @@ class TestDirectory {
     );
   }
 
-  /// Stops following [unselected] when a runner given the selected directory of one
-  /// of [packages] could load their tests too, through a link or a nested
+  bool containsPackage(Iterable<String> packages) => packages.any((package) {
+    final directory = p.join(package, name);
+    return packages.any(
+      (other) => p.equals(directory, other) || p.isWithin(directory, other),
+    );
+  });
+
+  /// Stops following [unselected] when a runner given the selected directory of
+  /// one of [packages] could load their tests too, through a link or a nested
   /// package. Changes there then require a full plan.
   Future<TestDirectory> forPackages(Iterable<String> packages) async {
+    var overlaps = containsPackage(packages);
     for (final package in packages) {
-      final directory = p.join(package, name);
-      if (await FileSystemEntity.isLink(directory) ||
-          packages.any(
-            (other) =>
-                p.equals(directory, other) || p.isWithin(directory, other),
-          )) {
-        return TestDirectory._(name, const {});
-      }
+      overlaps =
+          overlaps || await FileSystemEntity.isLink(p.join(package, name));
     }
-    return this;
+    return overlaps ? TestDirectory._(name, const {}) : this;
   }
 }
 
