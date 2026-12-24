@@ -450,10 +450,7 @@ void main() {
       "import '../test/child/lib/child.dart'; void main() {}",
     );
     await baseline();
-    await expectChildChangeSelects([
-      outerTests,
-      ['test/consumer_test.dart'],
-    ]);
+    await expectFull('test/child/lib/child.dart');
   });
 
   test('a test/ link to another package does not hide its changes', () async {
@@ -531,6 +528,17 @@ void main() {
 
   test('a package nested in a named directory keeps its tests', () async {
     await nestedPackage('tests/child');
+    await repo.write(
+      'pubspec.yaml',
+      'name: fixture\nenvironment:\n  sdk: ^3.8.0\nworkspace: [tests/child]\n',
+    );
+    await repo.write(
+      'tests/child/pubspec.yaml',
+      'name: child\nenvironment:\n  sdk: ^3.8.0\nresolution: workspace\n',
+    );
+    await File(
+      p.join(repo.path, 'tests/child/.dart_tool/package_config.json'),
+    ).rename(p.join(repo.path, '.dart_tool/package_config.json'));
     await repo.write('tests/shared.dart', 'int shared = 1;');
     await repo.write('tests/unrelated_test.dart', 'void main() {}');
     for (final test in [
@@ -565,4 +573,50 @@ void main() {
     await repo.write('tests/child/test/c_test.dart', 'void main() {}');
     expect((await plan())['mode'], 'full');
   });
+
+  for (final directory in ['test', 'tests']) {
+    test('tests in $directory/ with a separate resolution require a full '
+        'plan', () async {
+      final child = '$directory/child';
+      await nestedPackage(child);
+      for (final copy in ['packages/c', '.dart_tool/hosted/c']) {
+        await repo.write(
+          '$copy/pubspec.yaml',
+          'name: c\nenvironment:\n  sdk: ^3.8.0\n',
+        );
+        await repo.write('$copy/lib/value.dart', 'int value = 1;');
+      }
+      for (final MapEntry(key: root, value: copy) in {
+        '.': 'packages/c',
+        child: '.dart_tool/hosted/c',
+      }.entries) {
+        final file = File(
+          p.join(repo.path, root, '.dart_tool/package_config.json'),
+        );
+        final config =
+            jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        (config['packages'] as List).add({
+          'name': 'c',
+          'rootUri': Directory(p.join(repo.path, copy)).uri.toString(),
+          'packageUri': 'lib/',
+          'languageVersion': '3.8',
+        });
+        await file.writeAsString(jsonEncode(config));
+      }
+      await repo.write(
+        'packages/c/.dart_tool/package_config.json',
+        await File(
+          p.join(repo.path, '.dart_tool/package_config.json'),
+        ).readAsString(),
+      );
+      const consumer = "import 'package:c/value.dart'; void main() {}";
+      await repo.write('$directory/a_test.dart', consumer);
+      await repo.write('$child/$directory/b_test.dart', consumer);
+      await baseline();
+      await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+      final plan = await repo.plan(['--workspace', '--test-dir', directory]);
+      expect(plan['mode'], 'full');
+      expect(plan['reason'], contains('resolves its dependencies separately'));
+    });
+  }
 }

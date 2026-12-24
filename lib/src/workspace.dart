@@ -126,11 +126,27 @@ Future<Map<String, Object>> selectWorkspace(
     ),
     resolutionRoots: scope.resolutionRoots,
   );
+  String? separateResolution() {
+    for (final outer in packages) {
+      final directory = p.join(outer.root, testDirectory.name);
+      for (final nested in packages) {
+        if (packageTests[nested.name]!.isNotEmpty &&
+            !identical(outer.config, nested.config) &&
+            (p.equals(directory, nested.root) ||
+                p.isWithin(directory, nested.root))) {
+          return '${nested.name} has tests inside ${testDirectory.name}/ of ${outer.name} but resolves its dependencies separately.';
+        }
+      }
+    }
+    return null;
+  }
+
   final changed = changes.paths;
   final sources = <String>[];
   var reason =
       changes.fullReason(fullOn, ignored) ??
       (scope.problems.isNotEmpty ? scope.problems.first : null) ??
+      separateResolution() ??
       (packages
           .where((package) => consumerGraphs.containsKey(package.name))
           .expand(
