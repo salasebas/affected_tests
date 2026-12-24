@@ -12,8 +12,9 @@ Future<Map<String, Object>> selectWorkspace(
   String root,
   String base,
   List<String> packageRoots,
-  List<Glob> fullOn,
-) async {
+  List<Glob> fullOn, {
+  required bool explain,
+}) async {
   root = await Directory(root).resolveSymbolicLinks();
   final changes = await GitChanges.read(root, base);
   final scope = await PackageScope.read(root, changes.repository, packageRoots);
@@ -121,6 +122,32 @@ Future<Map<String, Object>> selectWorkspace(
     sources.add(absolute);
   }
   final selected = reason == null ? affected(sources) : allTests;
+  Map<String, Object> packagePlan(LocalPackage package) {
+    final tests = selected.intersection(packageTests[package.name]!);
+    String local(String test) => slash(p.relative(test, from: package.root));
+    return {
+      'name': package.name,
+      'root': slash(p.relative(package.root, from: changes.repository)),
+      'working_directory': package.root,
+      'tests': tests.map(local).toList()..sort(),
+      if (explain && reason == null)
+        'explanations': {
+          if (tests.isNotEmpty)
+            for (final MapEntry(key: test, value: chain)
+                in consumerGraphs[package.name]!
+                    .shortestChains(
+                      sources,
+                      tests.toList()..sort(),
+                      (path) =>
+                          slash(p.relative(path, from: changes.repository)),
+                    )
+                    .entries)
+              local(test): chain,
+        },
+      'total_tests': packageTests[package.name]!.length,
+    };
+  }
+
   return {
     'mode': reason == null ? 'selected' : 'full',
     'reason':
@@ -132,21 +159,7 @@ Future<Map<String, Object>> selectWorkspace(
     'head': changes.head,
     'changed_files': changed,
     'total_tests': allTests.length,
-    'packages': [
-      for (final package in packages)
-        {
-          'name': package.name,
-          'root': slash(p.relative(package.root, from: changes.repository)),
-          'working_directory': package.root,
-          'tests':
-              selected
-                  .intersection(packageTests[package.name]!)
-                  .map((test) => slash(p.relative(test, from: package.root)))
-                  .toList()
-                ..sort(),
-          'total_tests': packageTests[package.name]!.length,
-        },
-    ],
+    'packages': [for (final package in packages) packagePlan(package)],
   };
 }
 

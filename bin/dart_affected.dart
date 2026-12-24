@@ -33,6 +33,12 @@ Future<void> main(List<String> arguments) async {
       help:
           'Require a full plan when a changed repository-relative path matches; repeatable.',
     )
+    ..addFlag(
+      'explain',
+      negatable: false,
+      help:
+          'Add the shortest import chain from each selected test to a changed file (select only).',
+    )
     ..addOption(
       'timings',
       help:
@@ -109,6 +115,10 @@ Future<void> main(List<String> arguments) async {
         'Use select --base <ref>, or run --base <ref> [--allow-full] -- <test command>.',
       );
     }
+    final explain = options.flag('explain');
+    if (explain && command != 'select') {
+      throw const FormatException('--explain requires select.');
+    }
     final workspace = options.flag('workspace');
     if ((!workspace && options.multiOption('package').isNotEmpty) ||
         (workspace && scheduling)) {
@@ -127,8 +137,9 @@ Future<void> main(List<String> arguments) async {
               base,
               options.multiOption('package'),
               fullOn,
+              explain: explain,
             )
-          : await selectPlan(root, base, fullOn);
+          : await selectPlan(root, base, fullOn, explain: explain);
     } on Exception catch (error) {
       stderr.writeln('dart_affected: $error');
       exitCode = 65;

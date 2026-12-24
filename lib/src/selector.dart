@@ -4,13 +4,15 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
+import 'package_scope.dart' show slash;
 import 'source_graph.dart';
 
 Future<Map<String, Object>> selectPlan(
   String root,
   String base,
-  List<Glob> fullOn,
-) async {
+  List<Glob> fullOn, {
+  required bool explain,
+}) async {
   final directory = await Directory(root).resolveSymbolicLinks();
   final changes = await GitChanges.read(directory, base);
   final graph = await SourceGraph.build(directory, changes.repository);
@@ -65,11 +67,21 @@ Future<Map<String, Object>> selectPlan(
     sources.add(local);
   }
   final selected = graph.affected(sources).toList()..sort();
-  return plan(
-    'selected',
-    selected.isEmpty
-        ? 'No changed files; no tests to run.'
-        : 'Tests transitively depend on the changed Dart sources.',
-    selected,
-  );
+  return {
+    ...plan(
+      'selected',
+      selected.isEmpty
+          ? 'No changed files; no tests to run.'
+          : 'Tests transitively depend on the changed Dart sources.',
+      selected,
+    ),
+    if (explain)
+      'explanations': graph.shortestChains(
+        sources,
+        selected,
+        (source) => slash(
+          p.relative(p.join(directory, source), from: changes.repository),
+        ),
+      ),
+  };
 }

@@ -5,6 +5,7 @@ import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+part 'explain_cases.dart';
 part 'full_on_cases.dart';
 part 'workspace_cases.dart';
 
@@ -47,6 +48,7 @@ void main() {
   late Repo repo;
   group('full-on', () => fullOnCases(() => repo));
   group('workspace', () => workspaceCases(() => repo));
+  group('explain', () => explainCases(() => repo));
   setUpAll(() async {
     final build = await Directory.systemTemp.createTemp('dart_affected_cli');
     addTearDown(() => build.delete(recursive: true));
@@ -527,6 +529,7 @@ void main() {
       ['select', '--base', 'baseline', '--head', 'HEAD'],
       ['run', '--base', 'baseline'],
       ['select', '--base', 'baseline', '--', 'dart'],
+      ['run', '--base', 'baseline', '--explain', '--', 'dart'],
       ['run', '--base', 'baseline', '--shards', '2', '--', 'dart', 'test'],
       [
         'run',
@@ -908,6 +911,14 @@ Future<void> main(List<String> args) async {
     expect(plan['mode'], 'selected');
     expect(plan['tests'], ['test/leaf_test.dart']);
     expect(plan['changed_files'], ['packages/fixture/lib/leaf.dart']);
+    expect((await repo.plan(['--root', root, '--explain']))['explanations'], {
+      'test/leaf_test.dart': [
+        'packages/fixture/test/leaf_test.dart',
+        'packages/fixture/test/helper.dart',
+        'packages/fixture/lib/barrel.dart',
+        'packages/fixture/lib/leaf.dart',
+      ],
+    });
     final recorder = File(p.join(root, '.dart_tool', 'cwd.dart'));
     await recorder.writeAsString(
       "import 'dart:io'; void main() { print(Directory.current.path); }",
