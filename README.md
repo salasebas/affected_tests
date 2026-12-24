@@ -132,6 +132,9 @@ CLI's dependencies for your Dart SDK, as it does with `dart pub global activate`
 The Action splits `options` and `command` on whitespace, without a shell, and rejects
 quotes. Do not put pull request text, such as a title or a branch name, in either one.
 
+**Windows:** the Action cannot run Flutter tests, because Flutter is a batch file there
+and Windows runs batch files in a shell. Run Flutter tests on Linux or macOS.
+
 | Output | Value |
 | --- | --- |
 | `mode`, `reason` | From the plan. |

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:path/path.dart' as p;
+
 Future<void> main() async {
   try {
     exitCode = await _run(Platform.environment);
@@ -18,6 +20,15 @@ Future<int> _run(Map<String, String> environment) async {
     ..._words('options', environment['AFFECTED_OPTIONS']!),
   ];
   final command = _words('command', environment['AFFECTED_COMMAND']!);
+  if (command.isNotEmpty &&
+      const {
+        '.bat',
+        '.cmd',
+      }.contains(p.extension(command.first).toLowerCase())) {
+    throw const FormatException(
+      'command cannot be a batch file, because Windows runs it in a shell.',
+    );
+  }
   final allowFull = switch (environment['AFFECTED_ALLOW_FULL']!) {
     'true' => true,
     'false' => false,

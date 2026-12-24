@@ -2,13 +2,11 @@ part of 'cli_test.dart';
 
 void actionCases(Repo Function() currentRepo) {
   late Repo repo;
-  late Directory outside;
-  late String runner;
+  const runner = 'dart .dart_tool/runner.dart';
+  File scratch(String name) => File(p.join(repo.path, '.dart_tool', name));
   setUp(() async {
     repo = currentRepo();
-    outside = await Directory.systemTemp.createTemp('affected_tests_action');
-    final script = File(p.join(outside.path, 'runner.dart'));
-    await script.writeAsString('''
+    await scratch('runner.dart').writeAsString('''
 import 'dart:convert';
 import 'dart:io';
 void main(List<String> arguments) {
@@ -17,9 +15,7 @@ void main(List<String> arguments) {
   exitCode = 7;
 }
 ''');
-    runner = '${Platform.resolvedExecutable} ${script.path}';
   });
-  tearDown(() => outside.delete(recursive: true));
 
   Future<
     ({ProcessResult result, Map<String, String> outputs, Object? launched})
@@ -30,12 +26,12 @@ void main(List<String> arguments) {
     String? command,
     String allowFull = 'false',
   }) async {
-    final output = File(p.join(outside.path, 'output'));
+    final output = scratch('output');
     await output.writeAsString('');
     final result = await Process.run(
       Platform.resolvedExecutable,
       [p.join(project, 'tool/github_action.dart')],
-      workingDirectory: outside.path,
+      workingDirectory: Directory.systemTemp.path,
       environment: {
         'GITHUB_OUTPUT': output.path,
         'AFFECTED_BASE': base,
@@ -53,7 +49,7 @@ void main(List<String> arguments) {
       outputs[name] = lines.sublist(i + 1, end).join('\n');
       i = end;
     }
-    final launched = File(p.join(outside.path, 'launched.json'));
+    final launched = scratch('launched.json');
     return (
       result: result,
       outputs: outputs,
@@ -130,6 +126,7 @@ void main(List<String> arguments) {
   for (final (name, invalid) in [
     ('quoted options', () => action(options: "--full-on='lib/**'")),
     ('quoted commands', () => action(command: '$runner "a b"')),
+    ('batch files', () => action(command: 'flutter.bat test')),
     ('unknown allow-full values', () => action(allowFull: 'yes')),
   ]) {
     test('rejects $name', () async {
