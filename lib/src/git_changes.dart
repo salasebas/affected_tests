@@ -1,18 +1,29 @@
 import 'dart:io';
 
+import 'package:glob/glob.dart';
+
 class GitChanges {
   GitChanges(
     this.repository,
     this.base,
     this.head,
     this.paths,
-    this.fullReason,
+    this._statusReason,
   );
   final String repository;
   final String base;
   final String head;
-  final Set<String> paths;
-  final String? fullReason;
+  final List<String> paths;
+  final String? _statusReason;
+
+  String? fullReason(List<Glob> fullOn) {
+    for (final path in paths) {
+      for (final glob in fullOn) {
+        if (glob.matches(path)) return "$path matches --full-on '$glob'.";
+      }
+    }
+    return _statusReason;
+  }
 
   static Future<GitChanges> read(String root, String requestedBase) async {
     Future<String> git(List<String> args, {String? cwd}) async {
@@ -81,6 +92,12 @@ class GitChanges {
         '-z',
       ], cwd: repository)).split('\x00').where((path) => path.isNotEmpty),
     );
-    return GitChanges(repository, base, head, paths, fullReason);
+    return GitChanges(
+      repository,
+      base,
+      head,
+      paths.toList()..sort(),
+      fullReason,
+    );
   }
 }

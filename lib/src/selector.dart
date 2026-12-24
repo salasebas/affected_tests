@@ -1,15 +1,20 @@
 import 'dart:io';
 
+import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
 import 'source_graph.dart';
 
-Future<Map<String, Object>> selectPlan(String root, String base) async {
+Future<Map<String, Object>> selectPlan(
+  String root,
+  String base,
+  List<Glob> fullOn,
+) async {
   final directory = await Directory(root).resolveSymbolicLinks();
   final changes = await GitChanges.read(directory, base);
   final graph = await SourceGraph.build(directory, changes.repository);
-  final changed = changes.paths.toList()..sort();
+  final changed = changes.paths;
   final allTests = graph.tests.toList()..sort();
   Map<String, Object> plan(String mode, String reason, List<String> tests) => {
     'mode': mode,
@@ -20,9 +25,8 @@ Future<Map<String, Object>> selectPlan(String root, String base) async {
     'tests': tests,
     'total_tests': allTests.length,
   };
-  if (changes.fullReason != null) {
-    return plan('full', changes.fullReason!, allTests);
-  }
+  final fullReason = changes.fullReason(fullOn);
+  if (fullReason != null) return plan('full', fullReason, allTests);
   if (graph.problems.isNotEmpty) {
     return plan('full', graph.problems.first, allTests);
   }
