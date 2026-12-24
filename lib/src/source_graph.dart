@@ -222,6 +222,9 @@ class SourceGraph {
           'dependencies',
           packageRoot,
         );
+        if (dependencies.containsKey(package.name)) {
+          throw FormatException('Package depends on itself: $packageRoot.');
+        }
         if (dependencies.containsKey(name)) {
           graph.problems.add(
             'Dependency ${package.name} depends on $name. '
