@@ -147,8 +147,9 @@ that file did not change:
 
 - A Dart source, `pubspec.yaml`, `pubspec.lock`, `pubspec_overrides.yaml`, or
   `dart_test.yaml` anywhere under the package root. This includes
-  `flutter_test_config.dart`. With `--workspace`, it covers every package in the
-  scope and any other local package that they import.
+  `flutter_test_config.dart`. It also covers hosted and Git dependencies in a Pub
+  cache inside the repository. With `--workspace`, it covers every package in the
+  scope and any other package in the repository that they import.
 - The manifest, lockfile, overrides, or `dart_test.yaml` at the root of a Pub
   workspace that resolves a package in the scope.
 - Any other file that the CLI read to build the plan, such as the manifest of
@@ -344,8 +345,11 @@ dependency. The directive is unresolved when no file is found, when the URI
 contains an empty path segment (`//`), or when its path is not the file's real
 path, as with a symbolic link or different letter case.
 SDK libraries are graph boundaries. In single-package mode, external hosted
-dependencies are also boundaries. Generated Dart files
-are parsed like other sources. Test helpers and cycles are included.
+dependencies are also boundaries. So are hosted and Git dependencies in a Pub
+cache inside the repository, if `pubspec.lock` lists them as `hosted` or `git`.
+A change that Git reports in that cache still requires a full plan.
+Generated Dart files are parsed like other sources. Test helpers and cycles are
+included.
 Parsing uses the owning package's prepared language version. Documentation
 warnings do not invalidate otherwise valid Dart source.
 Tests also depend on their nearest `flutter_test_config.dart`, including a
@@ -357,6 +361,7 @@ These inputs require a full plan:
 - Deletions, renames, file type changes, and unmerged paths.
 - Dart sources with no mapped dependent test, unresolved directives, and symlinks.
 - Local path dependencies and Dart workspaces in single-package mode. Use `--workspace` to follow prepared packages in the same repository.
+- In single-package mode, a resolved package inside the repository that `pubspec.lock` does not list as `hosted` or `git`, any package that contains the target package or is under its `lib/` or `test/`, or a hosted or Git package with a symbolic link in its `lib/`.
 - Manifests, lockfiles, overrides, SDK selection, test configuration, and code-generation configuration.
 - Assets, fixtures, goldens, native files, localization inputs, and other paths outside the supported Dart source roots.
 
