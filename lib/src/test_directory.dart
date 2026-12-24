@@ -4,12 +4,11 @@ import 'package:path/path.dart' as p;
 
 const _standard = 'test';
 
-/// The top-level package directory whose tests a plan selects.
 class TestDirectory {
-  TestDirectory._(this.name, this.others);
+  TestDirectory._(this.name, this.unselected);
 
   TestDirectory(this.name)
-    : others = {_standard, 'integration_test'}..remove(name) {
+    : unselected = {_standard, 'integration_test'}..remove(name) {
     if (name.isEmpty ||
         name.startsWith('-') ||
         name.contains(RegExp(r'[/\\?#%:]')) ||
@@ -24,11 +23,9 @@ class TestDirectory {
 
   bool get isStandard => name == _standard;
 
-  /// Directories whose tests are followed but never selected, so that a change
-  /// only they reach is known to be covered elsewhere.
-  final Set<String> others;
+  final Set<String> unselected;
 
-  Set<String> get sources => {'lib', name, ...others};
+  Set<String> get sources => {'lib', name, ...unselected};
 
   /// What a full run appends to the command, which runs [_standard] by itself.
   List<String> get fullRunArguments => isStandard ? const [] : [name];
@@ -37,7 +34,7 @@ class TestDirectory {
       sources.any((directory) => packagePath.startsWith('$directory/'));
 
   bool isOther(String packagePath) =>
-      others.any((directory) => packagePath.startsWith('$directory/'));
+      unselected.any((directory) => packagePath.startsWith('$directory/'));
 
   /// Whether [package] contains the selected directory. A link or a name that
   /// differs in case would not match the paths that Git reports.
@@ -56,7 +53,7 @@ class TestDirectory {
     );
   }
 
-  /// Stops following [others] when a runner given the selected directory of one
+  /// Stops following [unselected] when a runner given the selected directory of one
   /// of [packages] could load their tests too, through a link or a nested
   /// package. Changes there then require a full plan.
   Future<TestDirectory> forPackages(Iterable<String> packages) async {

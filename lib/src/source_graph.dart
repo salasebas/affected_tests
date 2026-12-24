@@ -260,7 +260,7 @@ class SourceGraph {
         }
       }
       for (final directory in testDirectory.sources) {
-        final other = testDirectory.others.contains(directory);
+        final other = testDirectory.unselected.contains(directory);
         final folder = Directory(p.join(sourceRoot, directory));
         if (other
             ? !await hasRealDirectory(sourceRoot, directory)
