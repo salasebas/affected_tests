@@ -1,5 +1,5 @@
 {
-  "selector": "40e38afbcbe46a8ac35ee919de167330c8cb9ea8",
+  "selector": "52ce0552041930ea9210ea5cbe2cbab3ec43ca69",
   "dart": "3.14.0 (stable) (Wed Nov 4 16:28:39 2026 -0800) on \"macos_arm64\"",
   "flutter": "Flutter 3.50.0 • channel stable • https://github.com/flutter/flutter.git",
   "plans": [
@@ -10,7 +10,7 @@
       "reason": "Global input or path outside supported lib/ and test/ Dart sources: example/lib/home_page.dart.",
       "selected": 193,
       "total": 193,
-      "selector_ms": 294
+      "selector_ms": 277
     },
     {
       "project": "appflowy_editor",
@@ -19,7 +19,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 178,
       "total": 193,
-      "selector_ms": 263
+      "selector_ms": 258
     },
     {
       "project": "appflowy_editor",
@@ -28,7 +28,7 @@
       "reason": "Global input or path outside supported lib/ and test/ Dart sources: example/ios/Flutter/AppFrameworkInfo.plist.",
       "selected": 193,
       "total": 193,
-      "selector_ms": 263
+      "selector_ms": 260
     },
     {
       "project": "appflowy_editor",
@@ -37,7 +37,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 179,
       "total": 193,
-      "selector_ms": 271
+      "selector_ms": 263
     },
     {
       "project": "appflowy_editor",
@@ -46,7 +46,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 178,
       "total": 193,
-      "selector_ms": 260
+      "selector_ms": 278
     },
     {
       "project": "appflowy_editor",
@@ -55,7 +55,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 180,
       "total": 194,
-      "selector_ms": 271
+      "selector_ms": 278
     },
     {
       "project": "appflowy_editor",
@@ -64,7 +64,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 179,
       "total": 194,
-      "selector_ms": 325
+      "selector_ms": 273
     },
     {
       "project": "appflowy_editor",
@@ -73,7 +73,7 @@
       "reason": "Tests transitively depend on the changed Dart sources.",
       "selected": 180,
       "total": 195,
-      "selector_ms": 317
+      "selector_ms": 277
     },
     {
       "project": "appflowy_editor",
@@ -82,7 +82,7 @@
       "reason": "File deletion requires the full suite.",
       "selected": 196,
       "total": 196,
-      "selector_ms": 333
+      "selector_ms": 292
     },
     {
       "project": "appflowy_editor",
@@ -91,7 +91,7 @@
       "reason": "Global input or path outside supported lib/ and test/ Dart sources: example/integration_test/remote_scroll_repro_test.dart.",
       "selected": 196,
       "total": 196,
-      "selector_ms": 304
+      "selector_ms": 290
     }
   ],
   "tests": [
@@ -101,9 +101,9 @@
       "selected": 1,
       "total": 22,
       "pairs": 3,
-      "selector_ms": 157,
-      "selected_tests_ms": 624,
-      "complete_tests_ms": 1094,
+      "selector_ms": 141,
+      "selected_tests_ms": 788,
+      "complete_tests_ms": 1380,
       "failures": []
     },
     {
@@ -112,9 +112,9 @@
       "selected": 21,
       "total": 22,
       "pairs": 3,
-      "selector_ms": 132,
-      "selected_tests_ms": 1091,
-      "complete_tests_ms": 1152,
+      "selector_ms": 161,
+      "selected_tests_ms": 1107,
+      "complete_tests_ms": 1273,
       "failures": [
         "test/async_where_test.dart: allows predicates that go through event loop",
         "test/async_where_test.dart: allows synchronous predicate",
@@ -130,9 +130,9 @@
       "selected": 1,
       "total": 196,
       "pairs": 1,
-      "selector_ms": 275,
-      "selected_tests_ms": 10520,
-      "complete_tests_ms": 32680,
+      "selector_ms": 276,
+      "selected_tests_ms": 2703,
+      "complete_tests_ms": 30721,
       "failures": []
     },
     {
@@ -141,9 +141,9 @@
       "selected": 181,
       "total": 196,
       "pairs": 1,
-      "selector_ms": 299,
-      "selected_tests_ms": 31265,
-      "complete_tests_ms": 30508,
+      "selector_ms": 281,
+      "selected_tests_ms": 31513,
+      "complete_tests_ms": 33460,
       "failures": [
         "test/core/document/diff_test.dart: diff.dart continuous delete ",
         "test/core/document/diff_test.dart: diff.dart continuous insert ",

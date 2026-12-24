@@ -396,6 +396,8 @@ A dependency can import the package you are testing. For example, `package:test`
 uses `package:path`, so in a checkout of `path` a test can reach `lib/path.dart`
 through `package:test` alone. This affects packages that their own dependencies
 use, directly or through other packages. Applications are rarely affected.
+The CLI relies on what each dependency declares in its `pubspec.yaml`. If a
+dependency imports the target without declaring it, this mode can miss tests.
 
 Single-package mode returns a `full` plan for every change to such a package:
 
