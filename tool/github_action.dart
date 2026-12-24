@@ -14,10 +14,16 @@ Future<void> main() async {
 }
 
 Future<int> _run(Map<String, String> environment) async {
+  final extra = _words('options', environment['AFFECTED_OPTIONS']!);
+  for (final input in const ['base', 'root']) {
+    if (extra.any((word) => word.split('=').first == '--$input')) {
+      throw FormatException('Set $input with its own input, not in options.');
+    }
+  }
   final options = [
     '--base=${environment['AFFECTED_BASE']!}',
     '--root=${environment['AFFECTED_ROOT']!}',
-    ..._words('options', environment['AFFECTED_OPTIONS']!),
+    ...extra,
   ];
   final command = _words('command', environment['AFFECTED_COMMAND']!);
   if (command.isNotEmpty &&

@@ -126,6 +126,8 @@ void main(List<String> arguments) {
   for (final (name, invalid) in [
     ('quoted options', () => action(options: "--full-on='lib/**'")),
     ('quoted commands', () => action(command: '$runner "a b"')),
+    ('a base in options', () => action(options: '--base=HEAD')),
+    ('a root in options', () => action(options: '--root .')),
     ('batch files', () => action(command: 'flutter.bat test')),
     ('unknown allow-full values', () => action(allowFull: 'yes')),
   ]) {
