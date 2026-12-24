@@ -11,12 +11,14 @@ import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
 import 'package_scope.dart' show manifestDependencies, readManifest;
+import 'test_directory.dart';
 
 class SourceGraph {
   final dependents = <String, Set<String>>{};
   final dependencies = <String, Set<String>>{};
   final sourceProblems = <String, List<String>>{};
   final tests = <String>{};
+  final otherTests = <String>{};
   final testRoots = <String, String>{};
   final dependencyRoots = <String>{};
   final dependencyManifests = <String>{};
@@ -47,6 +49,9 @@ class SourceGraph {
   Set<String> affected(Iterable<String> changed) =>
       _distancesFrom(changed).keys.toSet().intersection(tests);
 
+  Set<String> affectedOtherTests(Iterable<String> changed) =>
+      _distancesFrom(changed).keys.toSet().intersection(otherTests);
+
   /// Maps each of [affectedTests] to its shortest dependency chain, from the
   /// test to a [changed] source, as [display] paths. Between equal lengths, the
   /// first path wins at the first entry that differs.
@@ -71,16 +76,20 @@ class SourceGraph {
     return {for (final test in affectedTests) test: chain(test)};
   }
 
-  Iterable<String> problemsForTests(Iterable<String> tests) sync* {
-    yield* problems;
+  Iterable<String> problemsForTests(Iterable<String> tests) => [
+    ...problems,
+    for (final source in _reachableFrom(tests)) ...?sourceProblems[source],
+  ];
+
+  Set<String> _reachableFrom(Iterable<String> tests) {
     final visited = <String>{};
     final pending = tests.toList();
     while (pending.isNotEmpty) {
       final source = pending.removeLast();
       if (!visited.add(source)) continue;
-      yield* sourceProblems[source] ?? <String>[];
       pending.addAll(dependencies[source] ?? <String>{});
     }
+    return visited;
   }
 
   void validateParts() {
@@ -95,7 +104,8 @@ class SourceGraph {
 
   static Future<SourceGraph> build(
     String root,
-    String repository, {
+    String repository,
+    TestDirectory testDirectory, {
     Map<String, ({String path, LanguageVersion? languageVersion})>? localRoots,
     PackageConfig? resolution,
   }) async {
@@ -189,8 +199,9 @@ class SourceGraph {
             contains(repository, packageRoot)) {
           if (!cached.contains(package.name) ||
               contains(packageRoot, root) ||
-              contains(p.join(root, 'lib'), packageRoot) ||
-              contains(p.join(root, 'test'), packageRoot)) {
+              testDirectory.sources.any(
+                (directory) => contains(p.join(root, directory), packageRoot),
+              )) {
             graph.problems.add(
               'Unsupported local dependency: ${package.name}.',
             );
@@ -248,9 +259,14 @@ class SourceGraph {
           graph.problems.add('Unsupported symbolic link: ${rootConfig.path}.');
         }
       }
-      for (final directory in ['lib', 'test']) {
+      for (final directory in testDirectory.sources) {
+        final other = testDirectory.others.contains(directory);
         final folder = Directory(p.join(sourceRoot, directory));
-        if (!await folder.exists()) continue;
+        if (other
+            ? !await hasRealDirectory(sourceRoot, directory)
+            : !await folder.exists()) {
+          continue;
+        }
         await for (final entity in folder.list(
           recursive: true,
           followLinks: false,
@@ -265,19 +281,20 @@ class SourceGraph {
           }
           final path = key(entity.path);
           if (entity is Link) {
+            if (other) continue;
             graph.problems.add('Unsupported symbolic link: $path.');
           } else if (entity is File && path.endsWith('.dart')) {
             files[path] = entity;
             graph.dependents[path] = {};
-            if (directory == 'test' && path.endsWith('_test.dart')) {
-              graph.tests.add(path);
+            if (directory != 'lib' && path.endsWith('_test.dart')) {
+              (other ? graph.otherTests : graph.tests).add(path);
               graph.testRoots[path] = sourceRoot;
             }
           }
         }
       }
     }
-    for (final test in graph.tests) {
+    for (final test in graph.testRoots.keys) {
       var directory = p.dirname(files[test]!.path);
       while (true) {
         final candidate = key(p.join(directory, 'flutter_test_config.dart'));
@@ -482,9 +499,14 @@ class SourceGraph {
     }
     graph.validateParts();
     if (localRoots == null) {
-      graph.problems.addAll(
-        graph.sourceProblems.values.expand((problems) => problems),
-      );
+      final reachable = graph._reachableFrom(graph.tests);
+      for (final MapEntry(key: source, value: problems)
+          in graph.sourceProblems.entries) {
+        if (testDirectory.isOther(source) && !reachable.contains(source)) {
+          continue;
+        }
+        graph.problems.addAll(problems);
+      }
     }
     return graph;
   }

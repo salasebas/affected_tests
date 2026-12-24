@@ -15,7 +15,8 @@
 - Prefer running extra tests over missing an affected test. Unsupported or
   unmapped inputs require a `full` plan. Invalid history, source, or metadata
   must fail without a plan. An empty `selected` plan means no
-  changed files, or only files that the caller's `--ignore` patterns match.
+  changed files, only files that the caller's `--ignore` patterns match, or only
+  sources that tests outside `--test-dir` reach.
   Those patterns must never match a file that `lib/src/ignored_files.dart`
   protects.
 - Keep selection read-only in the target checkout. Fetching history and
@@ -33,7 +34,7 @@
   Emit sorted lists with `/` path separators on every platform.
 - Keep runner arguments as a process argument list. An empty selected plan
   launches nothing. A full plan requires `--allow-full` and runs the supplied
-  command without appending paths.
+  command, appending only a `--test-dir` other than `test`.
 
 ## Verify changes
 

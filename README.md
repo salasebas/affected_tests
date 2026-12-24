@@ -10,7 +10,7 @@ affected_tests select --base origin/main
 affected_tests run --base origin/main -- flutter test --no-pub
 ```
 
-The CLI builds a dependency graph from your current `lib/` and `test/` sources.
+The CLI builds a dependency graph from your current `lib/` and test sources.
 It follows imports, exports, parts, and every conditional branch, then selects
 the tests that reach a changed file. It does not need an earlier test run.
 
@@ -64,14 +64,55 @@ Deleted paths and both sides of a rename are retained. `changed_files` uses
 Git repository-relative paths. `tests` uses package-relative paths with `/`
 separators. Lists are sorted. The checkout is never modified.
 
-A `selected` plan has an empty `tests` list when no files changed or every
-changed file is [ignored](#ignore-paths-that-cannot-affect-the-tests), and its
-`reason` says which. A `full` plan lists every `test/**/*_test.dart` file and gives
-the first reason that prevents safe selection. A matching
+A `selected` plan has an empty `tests` list when no files changed, every
+changed file is [ignored](#ignore-paths-that-cannot-affect-the-tests), or only
+tests in [another directory](#select-tests-in-another-directory) depend on the
+changes. Its `reason` says which. A `full` plan lists every `*_test.dart` file
+under the test directory and gives the first reason that prevents safe selection. A matching
 [`--full-on`](#runtime-dependencies) pattern takes precedence over other reasons.
 
 Fetch the base ref yourself. Missing or shallow history exits with an error;
 the CLI does not fetch or guess a base. There is no `--head` option.
+
+### Select tests in another directory
+
+The CLI selects tests under `test/`. If your tests are in another directory, name
+it with `--test-dir`:
+
+```sh
+affected_tests run --base origin/main --test-dir tests -- dart test
+affected_tests run --base origin/main --test-dir integration_test -- flutter test -d <device>
+```
+
+Each plan covers one directory. `flutter test` rejects unit and integration tests
+in the same invocation, so run the command once for each directory.
+
+The value is the name of one directory at the package root. A path, `lib`, an
+empty name, or a name with `?`, `#`, `%` or `:` exits 64. For any name other than
+`test`, a file, a symbolic link, or a name that differs in case exits 65 without a
+plan. So does a missing directory. With `--workspace`, only one package in the scope
+needs the directory. `--timings` requires `test`.
+
+The graph also reads `test/` and `integration_test/` when they are not selected,
+because tests can share helpers across directories. Malformed Dart in any of them
+exits 65. A change that only tests in
+those directories reach selects nothing. A change that no test reaches requires a
+full plan. The CLI does not know about any other test directory, so a change there
+also requires a full plan.
+
+If a selected directory is a symbolic link or contains another package in the
+scope, the graph does not read the directories that are not selected. A change in
+them then requires a full plan.
+
+A [full run](#run-the-plan) appends the directory to your command, because the
+test runner uses `test/` when it receives no paths. Do not put the directory in
+the command yourself.
+
+Selection may save little for integration tests that start the whole app, because
+they reach most of `lib/`. In five public projects, 96 of 170 changes would run
+every integration test file and 68 would run all but one. See the
+[measurements](bench/findings.md#selection-under-integration_test). Tests that
+import one feature benefit most.
 
 ### Explain a selection
 
@@ -117,7 +158,7 @@ required it. `run` rejects `--explain`; use `select` to inspect a plan.
 
 ### Ignore paths that cannot affect the tests
 
-A changed path outside `lib/` and `test/` requires a full plan. Use `--ignore`
+A changed path outside `lib/` and the test directories requires a full plan. Use `--ignore`
 to exclude paths that you know cannot affect the tests:
 
 ```sh
@@ -183,7 +224,8 @@ affected_tests run --base origin/main --allow-full -- flutter test --no-pub
 ```
 
 For a full plan, the command runs exactly as supplied, with no appended paths.
-Use a command that runs your complete suite.
+Use a command that runs your complete suite. With `--test-dir`, any directory
+other than `test` is appended.
 
 | Result | Exit status |
 | --- | ---: |
@@ -259,7 +301,9 @@ or runners. No runner is inferred. Empty groups launch nothing.
 All non-empty groups run even if one fails, and the first nonzero exit status is returned. A full plan still requires
 `--allow-full` and runs the command without appended paths in every scoped
 package, including packages with no discovered test files. The supplied complete
-command must handle those packages. Timed execution is currently single-package
+command must handle those packages. With `--test-dir`, any directory other than
+`test` is appended, and packages without that directory launch nothing. At least one
+scoped package must have the directory. Timed execution is currently single-package
 only.
 
 Manifests, lockfiles, overrides, shared configuration, unknown paths, deletions,
@@ -363,7 +407,7 @@ These inputs require a full plan:
 - Deletions, renames, file type changes, and unmerged paths.
 - Dart sources with no mapped dependent test, unresolved directives, and symlinks.
 - Local path dependencies and Dart workspaces in single-package mode. Use `--workspace` to follow prepared packages in the same repository.
-- In single-package mode, a resolved package inside the repository that `pubspec.lock` does not list as `hosted` or `git`, any package that contains the target package or is under its `lib/` or `test/`, or a hosted or Git package with a symbolic link in its `lib/`.
+- In single-package mode, a resolved package inside the repository that `pubspec.lock` does not list as `hosted` or `git`, any package that contains the target package or is under its `lib/` or a test directory, or a hosted or Git package with a symbolic link in its `lib/`.
 - In single-package mode, a resolved package whose `pubspec.yaml` lists the target package under `dependencies`.
 - Manifests, lockfiles, overrides, SDK selection, test configuration, and code-generation configuration.
 - Assets, fixtures, goldens, native files, localization inputs, and other paths outside the supported Dart source roots.
@@ -376,19 +420,11 @@ changes also require a full plan unless you
 Unreadable files, malformed Dart, invalid package metadata, and invalid or
 ambiguous Git history exit 65 without producing a plan or executing tests.
 
-### Test types and `integration_test/`
+### Test types
 
 Selection depends on where a test file is, not on what kind of test it is. Unit,
-widget, golden, and integration tests are all selectable as
-`test/**/*_test.dart` files.
-
-Tests under `integration_test/` are never listed in a plan:
-
-- A change in `lib/` can affect them, and the plan does not say so.
-- A change under `integration_test/` requires a full plan, but that plan still
-  lists only the files in `test/`.
-
-Run `integration_test/` as a separate CI step.
+widget, golden, and integration tests are all selectable as `*_test.dart` files
+under the [selected test directory](#select-tests-in-another-directory).
 
 ### Dependencies on the target package
 
