@@ -5,6 +5,7 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
+import 'ignored_files.dart';
 import 'package_scope.dart';
 import 'source_graph.dart';
 
@@ -12,7 +13,8 @@ Future<Map<String, Object>> selectWorkspace(
   String root,
   String base,
   List<String> packageRoots,
-  List<Glob> fullOn, {
+  List<Glob> fullOn,
+  List<Glob> ignorePatterns, {
   required bool explain,
 }) async {
   root = await Directory(root).resolveSymbolicLinks();
@@ -78,10 +80,25 @@ Future<Map<String, Object>> selectWorkspace(
             .affected(sources)
             .intersection(packageTests[package.name]!),
   };
+  final ignored = await ignoredFiles(
+    patterns: ignorePatterns,
+    changes: changes,
+    packageRoots: {
+      for (final package in packages) package.root,
+      for (final graph in graphs.values)
+        ...graph.dependencyRoots.where(
+          (root) =>
+              p.equals(changes.repository, root) ||
+              p.isWithin(changes.repository, root),
+        ),
+    },
+    sources: graphs.values.expand((graph) => graph.dependents.keys),
+    resolutionRoots: scope.resolutionRoots,
+  );
   final changed = changes.paths;
   final sources = <String>[];
   var reason =
-      changes.fullReason(fullOn) ??
+      changes.fullReason(fullOn, ignored) ??
       (scope.problems.isNotEmpty ? scope.problems.first : null) ??
       (packages
           .where((package) => consumerGraphs.containsKey(package.name))
@@ -91,7 +108,7 @@ Future<Map<String, Object>> selectWorkspace(
             ),
           )
           .firstOrNull);
-  for (final path in changed) {
+  for (final path in changed.where((path) => !ignored.contains(path))) {
     final absolute = p.normalize(
       p.joinAll([changes.repository, ...p.posix.split(path)]),
     );
@@ -150,14 +167,11 @@ Future<Map<String, Object>> selectWorkspace(
 
   return {
     'mode': reason == null ? 'selected' : 'full',
-    'reason':
-        reason ??
-        (changed.isEmpty
-            ? 'No changed files; no tests to run.'
-            : 'Tests transitively depend on the changed Dart sources.'),
+    'reason': reason ?? selectedReason(changed, ignored),
     'base': changes.base,
     'head': changes.head,
     'changed_files': changed,
+    'ignored_files': ignored.toList()..sort(),
     'total_tests': allTests.length,
     'packages': [for (final package in packages) packagePlan(package)],
   };

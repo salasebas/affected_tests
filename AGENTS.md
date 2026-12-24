@@ -14,7 +14,10 @@
 
 - Prefer running extra tests over missing an affected test. Unsupported or
   unmapped inputs require a `full` plan. Invalid history, source, or metadata
-  must fail without a plan. An empty `selected` plan means no changed files.
+  must fail without a plan. An empty `selected` plan means no
+  changed files, or only files that the caller's `--ignore` patterns match.
+  Those patterns must never match a file that `lib/src/ignored_files.dart`
+  protects.
 - Keep selection read-only in the target checkout. Fetching history and
   resolving dependencies belong to the caller.
 - Build dependencies with `analyzer`'s directive AST and resolve package URIs
