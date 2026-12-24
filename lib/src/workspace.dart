@@ -8,13 +8,15 @@ import 'git_changes.dart';
 import 'ignored_files.dart';
 import 'package_scope.dart';
 import 'source_graph.dart';
+import 'test_directory.dart';
 
 Future<Map<String, Object>> selectWorkspace(
   String root,
   String base,
   List<String> packageRoots,
   List<Glob> fullOn,
-  List<Glob> ignorePatterns, {
+  List<Glob> ignorePatterns,
+  TestDirectory testDirectory, {
   required bool explain,
 }) async {
   root = await Directory(root).resolveSymbolicLinks();
@@ -26,9 +28,25 @@ Future<Map<String, Object>> selectWorkspace(
         p.relative(a.root, from: changes.repository),
       ).compareTo(slash(p.relative(b.root, from: changes.repository))),
     );
+  if (!testDirectory.isStandard) {
+    final roots = [
+      for (final package in packages)
+        if (await testDirectory.existsIn(package.root)) package.root,
+    ];
+    if (roots.isEmpty) {
+      throw FormatException(
+        'No package in the scope has the test directory ${testDirectory.name}/.',
+      );
+    }
+  }
+  final scopedRoots = [for (final package in packages) package.root];
+  final hidesNestedTests =
+      !testDirectory.isStandard && testDirectory.containsPackage(scopedRoots);
+  testDirectory = await testDirectory.forPackages(scopedRoots);
   final graphs = <String, SourceGraph>{};
   final consumerGraphs = <String, SourceGraph>{};
   final packageTests = <String, Set<String>>{};
+  final packageOtherTests = <String, Set<String>>{};
   final allTests = <String>{};
   SourceGraph? inventory;
   for (final package in packages) {
@@ -37,6 +55,7 @@ Future<Map<String, Object>> selectWorkspace(
           (root) => p.equals(root, package.root),
         )) {
       packageTests[package.name] = {};
+      packageOtherTests[package.name] = {};
       continue;
     }
     final entries = package.config.packages.toList()
@@ -55,6 +74,7 @@ Future<Map<String, Object>> selectWorkspace(
         await SourceGraph.build(
           package.root,
           changes.repository,
+          testDirectory,
           localRoots: {
             for (final entry in packages)
               entry.name: (
@@ -71,6 +91,10 @@ Future<Map<String, Object>> selectWorkspace(
       for (final test in graph.tests)
         if (p.equals(graph.testRoots[test]!, package.root)) test,
     };
+    packageOtherTests[package.name] = {
+      for (final test in graph.otherTests)
+        if (p.equals(graph.testRoots[test]!, package.root)) test,
+    };
     allTests.addAll(packageTests[package.name]!);
   }
   Set<String> affected(Iterable<String> sources) => {
@@ -80,6 +104,13 @@ Future<Map<String, Object>> selectWorkspace(
             .affected(sources)
             .intersection(packageTests[package.name]!),
   };
+  bool reachesOtherTests(String source) => packages.any(
+    (package) =>
+        packageOtherTests[package.name]!.isNotEmpty &&
+        consumerGraphs[package.name]!
+            .affectedOtherTests([source])
+            .any(packageOtherTests[package.name]!.contains),
+  );
   final ignored = await ignoredFiles(
     patterns: ignorePatterns,
     changes: changes,
@@ -102,6 +133,9 @@ Future<Map<String, Object>> selectWorkspace(
   var reason =
       changes.fullReason(fullOn, ignored) ??
       (scope.problems.isNotEmpty ? scope.problems.first : null) ??
+      (hidesNestedTests
+          ? 'Test directory ${testDirectory.name}/ contains another package.'
+          : null) ??
       (packages
           .where((package) => consumerGraphs.containsKey(package.name))
           .expand(
@@ -125,7 +159,7 @@ Future<Map<String, Object>> selectWorkspace(
         ? ''
         : slash(p.relative(absolute, from: owner.root));
     if (owner == null ||
-        !(local.startsWith('lib/') || local.startsWith('test/')) ||
+        !testDirectory.isSource(local) ||
         !local.endsWith('.dart') ||
         p.posix.basename(local) == 'flutter_test_config.dart' ||
         local
@@ -135,7 +169,7 @@ Future<Map<String, Object>> selectWorkspace(
             )) {
       reason ??=
           'Global input or path outside supported package sources: $path.';
-    } else if (affected([absolute]).isEmpty) {
+    } else if (affected([absolute]).isEmpty && !reachesOtherTests(absolute)) {
       reason ??= 'Unmapped source change: $path.';
     }
     sources.add(absolute);
@@ -169,7 +203,8 @@ Future<Map<String, Object>> selectWorkspace(
 
   return {
     'mode': reason == null ? 'selected' : 'full',
-    'reason': reason ?? selectedReason(changed, ignored),
+    'reason':
+        reason ?? selectedReason(changed, ignored, selected, testDirectory),
     'base': changes.base,
     'head': changes.head,
     'changed_files': changed,
@@ -179,17 +214,27 @@ Future<Map<String, Object>> selectWorkspace(
   };
 }
 
-Future<int> runWorkspace(Map<String, Object> plan, List<String> command) async {
+Future<int> runWorkspace(
+  Map<String, Object> plan,
+  List<String> command,
+  TestDirectory testDirectory,
+) async {
+  final full = plan['mode'] == 'full';
   var status = 0;
   for (final package
       in (plan['packages']! as List).cast<Map<String, Object>>()) {
     final tests = package['tests']! as List<String>;
-    if (plan['mode'] == 'selected' && tests.isEmpty) continue;
+    final directory = package['working_directory']! as String;
+    if (full
+        ? !testDirectory.isStandard && !await testDirectory.existsIn(directory)
+        : tests.isEmpty) {
+      continue;
+    }
     try {
       final process = await Process.start(
         command.first,
-        [...command.skip(1), if (plan['mode'] == 'selected') ...tests],
-        workingDirectory: package['working_directory']! as String,
+        [...command.skip(1), ...full ? testDirectory.fullRunArguments : tests],
+        workingDirectory: directory,
         mode: ProcessStartMode.inheritStdio,
       );
       final result = await process.exitCode;

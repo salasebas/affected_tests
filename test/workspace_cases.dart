@@ -478,6 +478,65 @@ resolution: workspace
     },
   );
   test(
+    'integration tests cover only the sources that their package resolves',
+    () async {
+      await workspace();
+      final external = await Directory.systemTemp.createTemp('hosted_c');
+      addTearDown(() => external.delete(recursive: true));
+      await Directory(p.join(external.path, 'lib')).create();
+      await File(
+        p.join(external.path, 'lib/value.dart'),
+      ).writeAsString('int value = 100;');
+      await repo.write(
+        'pubspec.yaml',
+        'name: fixture\nenvironment:\n  sdk: ^3.8.0\n',
+      );
+      await repo.write('lib/leaf.dart', 'int value = 1;');
+      await repo.write('packages/b package/lib/value.dart', 'int value = 1;');
+      await repo.write(
+        'packages/b package/integration_test/c_test.dart',
+        "import 'package:c/value.dart'; void main() {}",
+      );
+      await repo.write('packages/c/test/value_test.dart', 'void main() {}');
+      for (final entry in {'b': 'b package', 'c': 'c'}.entries) {
+        await repo.write(
+          'packages/${entry.value}/pubspec.yaml',
+          'name: ${entry.key}\nenvironment:\n  sdk: ^3.8.0\n',
+        );
+      }
+      final config = await File(
+        p.join(repo.path, '.dart_tool/package_config.json'),
+      ).readAsString();
+      await repo.write('packages/c/.dart_tool/package_config.json', config);
+      Future<Map<dynamic, dynamic>> planFor(Uri resolved) async {
+        final content = jsonDecode(config) as Map<String, dynamic>;
+        (content['packages'] as List).cast<Map<String, dynamic>>().singleWhere(
+          (entry) => entry['name'] == 'c',
+        )['rootUri'] = resolved
+            .toString();
+        await repo.write(
+          'packages/b package/.dart_tool/package_config.json',
+          jsonEncode(content),
+        );
+        final result = await call();
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        return jsonDecode(result.stdout as String) as Map;
+      }
+
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+      final local = await planFor(
+        Directory(p.join(repo.path, 'packages/c')).uri,
+      );
+      expect(local['mode'], 'selected', reason: '${local['reason']}');
+      final hosted = await planFor(external.uri);
+      expect(hosted['mode'], 'full');
+      expect(hosted['reason'], contains('Unmapped source change'));
+    },
+  );
+
+  test(
     'consumer resolution applies inside local and hosted dependencies',
     () async {
       await workspace();

@@ -11,6 +11,7 @@ part 'full_on_cases.dart';
 part 'ignore_cases.dart';
 part 'pub_cache_cases.dart';
 part 'relative_uri_cases.dart';
+part 'test_dir_cases.dart';
 part 'workspace_cases.dart';
 part 'workspace_ignore_cases.dart';
 
@@ -58,6 +59,7 @@ void main() {
   group('pub cache', () => pubCacheCases(() => repo));
   group('dependencies', () => dependencyCases(() => repo));
   group('relative URIs', () => relativeUriCases(() => repo));
+  group('test dir', () => testDirCases(() => repo));
   setUpAll(() async {
     final build = await Directory.systemTemp.createTemp('affected_tests_cli');
     addTearDown(() => build.delete(recursive: true));

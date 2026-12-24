@@ -6,16 +6,16 @@
   supported inputs, plan format, and CLI contract.
 - Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md) for validation
   commands, PR titles, and automated versioning.
-- For benchmark changes, read [bench/README.md](bench/README.md). Before
-  proposing coverage, caching or another selection strategy, read what earlier
-  studies found in [bench/findings.md](bench/findings.md).
+- Before changing the benchmark, or proposing coverage, caching or another
+  selection strategy, read [bench/README.md](bench/README.md).
 
 ## Preserve selection safety
 
 - Prefer running extra tests over missing an affected test. Unsupported or
   unmapped inputs require a `full` plan. Invalid history, source, or metadata
   must fail without a plan. An empty `selected` plan means no
-  changed files, or only files that the caller's `--ignore` patterns match.
+  changed files, only files that the caller's `--ignore` patterns match, or only
+  sources that tests outside `--test-dir` reach.
   Those patterns must never match a file that `lib/src/ignored_files.dart`
   protects.
 - Keep selection read-only in the target checkout. Fetching history and
@@ -33,7 +33,7 @@
   Emit sorted lists with `/` path separators on every platform.
 - Keep runner arguments as a process argument list. An empty selected plan
   launches nothing. A full plan requires `--allow-full` and runs the supplied
-  command without appending paths.
+  command, appending only a `--test-dir` other than `test`.
 
 ## Verify changes
 
@@ -46,4 +46,4 @@
   `test/`, and `bench/`, and the README examples together.
 - Keep the default benchmark under a minute and its routine output under ignored
   `build/bench/`. Publish only the latest reviewed `--suites` run, with matching
-  tables in `bench/README.md`.
+  results in `bench/README.md`.

@@ -7,17 +7,29 @@ import 'git_changes.dart';
 import 'ignored_files.dart';
 import 'package_scope.dart' show slash;
 import 'source_graph.dart';
+import 'test_directory.dart';
 
 Future<Map<String, Object>> selectPlan(
   String root,
   String base,
   List<Glob> fullOn,
-  List<Glob> ignorePatterns, {
+  List<Glob> ignorePatterns,
+  TestDirectory testDirectory, {
   required bool explain,
 }) async {
   final directory = await Directory(root).resolveSymbolicLinks();
   final changes = await GitChanges.read(directory, base);
-  final graph = await SourceGraph.build(directory, changes.repository);
+  if (!testDirectory.isStandard && !await testDirectory.existsIn(directory)) {
+    throw FormatException(
+      'Missing test directory: ${p.join(directory, testDirectory.name)}.',
+    );
+  }
+  testDirectory = await testDirectory.forPackages([directory]);
+  final graph = await SourceGraph.build(
+    directory,
+    changes.repository,
+    testDirectory,
+  );
   final ignored = await ignoredFiles(
     patterns: ignorePatterns,
     changes: changes,
@@ -58,7 +70,7 @@ Future<Map<String, Object>> selectPlan(
         .split(p.separator)
         .join('/');
     if (!p.isWithin(directory, absolute) ||
-        !(local.startsWith('lib/') || local.startsWith('test/')) ||
+        !testDirectory.isSource(local) ||
         p.posix.basename(local) == 'flutter_test_config.dart' ||
         local
             .split('/')
@@ -68,14 +80,15 @@ Future<Map<String, Object>> selectPlan(
         !local.endsWith('.dart')) {
       return plan(
         'full',
-        'Global input or path outside supported lib/ and test/ Dart sources: $path.',
+        'Global input or path outside supported Dart sources: $path.',
         allTests,
       );
     }
     if (!graph.dependents.containsKey(local)) {
       return plan('full', 'Unmapped source change: $path.', allTests);
     }
-    if (graph.affected([local]).isEmpty) {
+    if (graph.affected([local]).isEmpty &&
+        graph.affectedOtherTests([local]).isEmpty) {
       return plan(
         'full',
         'Unmapped source change has no dependent tests: $path.',
@@ -84,9 +97,14 @@ Future<Map<String, Object>> selectPlan(
     }
     sources.add(local);
   }
-  final selected = graph.affected(sources).toList()..sort();
+  final affected = graph.affected(sources);
+  final selected = affected.toList()..sort();
   return {
-    ...plan('selected', selectedReason(changed, ignored), selected),
+    ...plan(
+      'selected',
+      selectedReason(changed, ignored, affected, testDirectory),
+      selected,
+    ),
     if (explain)
       'explanations': graph.shortestChains(
         sources,
