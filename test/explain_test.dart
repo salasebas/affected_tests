@@ -1,6 +1,9 @@
-part of 'cli_test.dart';
+import 'package:test/test.dart';
 
-void explainCases(Repo Function() currentRepo) {
+import 'harness.dart';
+
+void main() {
+  final currentRepo = useRepo();
   late Repo repo;
   setUp(() => repo = currentRepo());
 

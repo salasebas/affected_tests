@@ -1,13 +1,20 @@
-part of 'cli_test.dart';
+import 'dart:convert';
+import 'dart:io';
 
-void ignoredWorkspaceCases(
-  Repo Function() currentRepo,
-  Future<void> Function() workspace,
-  Future<ProcessResult> Function([List<String> extra]) call,
-  List<dynamic> Function(ProcessResult) packages,
-) {
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import 'harness.dart';
+import 'workspace_fixture.dart';
+
+void main() {
+  final currentRepo = useRepo();
   late Repo repo;
   setUp(() => repo = currentRepo());
+
+  Future<void> workspace() => createWorkspace(repo);
+  Future<ProcessResult> call([List<String> extra = const []]) =>
+      selectWorkspace(repo, extra);
 
   test('workspace ignores paths outside every resolved package', () async {
     await workspace();
