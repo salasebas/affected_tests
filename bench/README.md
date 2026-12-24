@@ -9,43 +9,21 @@ dart run bench/run.dart            # about 30 s, or 50 s the first time
 dart run bench/run.dart --suites   # about 2 min, adds the large Flutter suite
 ```
 
-You need Git, Dart, Flutter and, the first time, network access. The runner
-keeps its checkouts in the ignored `build/bench/.cache/`. Delete that folder to
-start over.
+You need Git, Dart, Flutter and, the first time, network access. Checkouts stay in
+the ignored `build/bench/.cache/`.
 
-## What it measures
-
-1. **Plans.** The last ten changes of AppFlowy Editor up to a pinned commit,
-   each against its parent. No tests run. This shows how much of a suite real
-   changes select, and what selection costs.
-2. **Tests.** One test edit and one injected bug in Dart's `stream_transform` package,
-   selected and complete, three times each in alternating order. `--suites`
-   does the same once in AppFlowy Editor.
-
-The runner stops if a run leaves out a requested file or ends early, if a passing
-case fails, or if the selected and complete runs fail on different tests.
-
-Selector times are the median of three new processes. Times exclude checkout,
-dependency resolution and compilation. Dependencies resolve to the current
-compatible versions, so compare runs made with the same SDK on the same machine.
+The runner plans the last ten changes of AppFlowy Editor up to a pinned commit. It
+then runs a test edit and an injected bug in `stream_transform`, and with `--suites`
+in AppFlowy Editor. It stops if the selected and complete runs fail on different
+tests.
 
 ## Results
 
 Measured on 2026-12-23 on an Apple M5 Pro with Dart 3.14.0 and Flutter 3.50.0.
-[results.json](results.json) has the full commit IDs, reasons and failing tests.
+[results.json](results.json) has every plan and failing test.
 
-| AppFlowy Editor commit | Plan | Files | Selector |
-| --- | --- | ---: | ---: |
-| `955db55` | full | 193/193 | 277 ms |
-| `301d0fa` | selected | 178/193 | 258 ms |
-| `9bb1ca1` | full | 193/193 | 260 ms |
-| `99e7e1e` | selected | 179/193 | 263 ms |
-| `37521c2` | selected | 178/193 | 278 ms |
-| `6fbe7ba` | selected | 180/194 | 278 ms |
-| `e95e16a` | selected | 179/194 | 273 ms |
-| `b43e534` | selected | 180/195 | 277 ms |
-| `41335c5` | full | 196/196 | 292 ms |
-| `01eccc6` | full | 196/196 | 290 ms |
+Of the ten AppFlowy Editor changes, four need the complete suite and six select about
+92% of the test files. The selector takes 258 to 292 ms.
 
 | Case | Files | Selector + tests | Complete suite |
 | --- | ---: | ---: | ---: |
@@ -54,21 +32,24 @@ Measured on 2026-12-23 on an Apple M5 Pro with Dart 3.14.0 and Flutter 3.50.0.
 | AppFlowy Editor, test edit | 1/196 | 3.0 s | 30.7 s |
 | AppFlowy Editor, injected bug | 181/196 | 31.8 s | 33.5 s |
 
-Editing one test pays off. Six of the ten AppFlowy Editor changes get a selected
-plan, with about 92% of the test files, because most tests import one file that
-exports the whole package. The other four need the complete suite.
-The two AppFlowy Editor test rows are single runs, so read small differences as
-noise. Its test edit took between 2.4 s and 10.8 s in five runs, depending on how
-much Flutter had to compile again.
+The AppFlowy Editor rows are single runs. Its test edit took between 2.4 s and 10.8 s
+in five runs.
 
-## Publish a new result
+To publish a new result, commit any selector change and run with `--suites` on an
+idle machine. Copy `build/bench/results.json` over `bench/results.json` and update
+this section.
 
-Commit any selector change, then run with `--suites` on an idle machine. Copy
-`build/bench/results.json` over `bench/results.json` and update the tables above
-with the printed ones. Keep only the latest result here. Git keeps the earlier
-ones.
+## Already tried
 
-## Earlier studies
+- **Coverage instead of imports.** It missed tests that start a process, read a file,
+  or take a branch that did not run in training.
+- **A parser cache.** Parsing took 56 ms of 303 ms in AppFlowy Editor, and a cache
+  cannot make a plan smaller.
+- **Timing history and extra processes.** They showed no repeatable gain, so they stay
+  opt in. Two Flutter processes in one checkout can fail on shared build files.
+- **Selecting integration tests.** In five public projects, 164 of 170 changes would
+  run every `integration_test/` file or all but one.
 
-[Findings](findings.md) lists what the longer studies concluded and links to
-their reports, runners and raw data.
+The [reports of the first three](https://github.com/salasebas/affected_tests/blob/00d411412f21e7160f5e7219e1f948a8a5e1ef13/bench/findings.md)
+are in the Git history. [#34](https://github.com/salasebas/affected_tests/pull/34)
+describes the last one.

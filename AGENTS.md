@@ -6,9 +6,8 @@
   supported inputs, plan format, and CLI contract.
 - Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md) for validation
   commands, PR titles, and automated versioning.
-- For benchmark changes, read [bench/README.md](bench/README.md). Before
-  proposing coverage, caching or another selection strategy, read what earlier
-  studies found in [bench/findings.md](bench/findings.md).
+- Before changing the benchmark, or proposing coverage, caching or another
+  selection strategy, read [bench/README.md](bench/README.md).
 
 ## Preserve selection safety
 
@@ -47,4 +46,4 @@
   `test/`, and `bench/`, and the README examples together.
 - Keep the default benchmark under a minute and its routine output under ignored
   `build/bench/`. Publish only the latest reviewed `--suites` run, with matching
-  tables in `bench/README.md`.
+  results in `bench/README.md`.
