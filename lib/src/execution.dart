@@ -31,7 +31,7 @@ void validateTimedCommand(List<String> command, int shards) {
           '--file-reporter',
         ].contains(option)) {
       throw const FormatException(
-        'Timed runs accept runner flags and --option=value only; paths, concurrency, sharding and file reporters are managed by dart_affected.',
+        'Timed runs accept runner flags and --option=value only; paths, concurrency, sharding and file reporters are managed by affected_tests.',
       );
     }
   }
@@ -62,11 +62,13 @@ Future<int> runTimedTests({
       data.remove('flutterRoot');
       versionIdentity = data;
     } on FormatException catch (error) {
-      stderr.writeln('dart_affected: invalid Flutter version metadata: $error');
+      stderr.writeln(
+        'affected_tests: invalid Flutter version metadata: $error',
+      );
       return 65;
     } on TypeError {
       stderr.writeln(
-        'dart_affected: expected Flutter version metadata as a JSON object.',
+        'affected_tests: expected Flutter version metadata as a JSON object.',
       );
       return 65;
     }
@@ -84,7 +86,7 @@ Future<int> runTimedTests({
   final weights = await history.load();
   final groups = balanceTests(tests, weights, math.min(shards, concurrency));
   stderr.writeln(jsonEncode({'groups': groups, 'concurrency': concurrency}));
-  final temp = await Directory.systemTemp.createTemp('dart_affected_reports_');
+  final temp = await Directory.systemTemp.createTemp('affected_tests_reports_');
   try {
     final statuses = await Future.wait([
       for (var i = 0; i < groups.length; i++)
@@ -103,11 +105,11 @@ Future<int> runTimedTests({
             );
             final status = await process.exitCode;
             stderr.writeln(
-              'dart_affected: group ${i + 1}/${groups.length} exited $status.',
+              'affected_tests: group ${i + 1}/${groups.length} exited $status.',
             );
             return status;
           } on ProcessException catch (error) {
-            stderr.writeln('dart_affected: group ${i + 1}: $error');
+            stderr.writeln('affected_tests: group ${i + 1}: $error');
             return 65;
           }
         }(),
@@ -123,7 +125,7 @@ Future<int> runTimedTests({
           : null;
       if (timings == null) {
         stderr.writeln(
-          'dart_affected: incomplete timing report; history unchanged.',
+          'affected_tests: incomplete timing report; history unchanged.',
         );
         return 0;
       }
@@ -133,7 +135,7 @@ Future<int> runTimedTests({
     try {
       await history.save(measured);
     } on FileSystemException catch (error) {
-      stderr.writeln('dart_affected: cannot save timings: $error');
+      stderr.writeln('affected_tests: cannot save timings: $error');
     }
     return 0;
   } finally {

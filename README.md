@@ -1,13 +1,13 @@
-# dart_affected
+# affected_tests
 
 [![CI](https://github.com/salasebas/dart_affected/actions/workflows/ci.yml/badge.svg)](https://github.com/salasebas/dart_affected/actions/workflows/ci.yml)
 [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
 
-Select and run affected test files in Dart or Flutter packages.
+Run the Dart and Flutter tests your Git change can reach.
 
 ```sh
-dart_affected select --base origin/main
-dart_affected run --base origin/main -- flutter test --no-pub
+affected_tests select --base origin/main
+affected_tests run --base origin/main -- flutter test --no-pub
 ```
 
 The CLI builds a dependency graph from your current `lib/` and `test/` sources.
@@ -40,7 +40,7 @@ dart pub global activate --source path .
 ## Select tests
 
 ```sh
-dart_affected select --base origin/main --root path/to/package
+affected_tests select --base origin/main --root path/to/package
 ```
 
 `select` prints one JSON object on stdout:
@@ -78,7 +78,7 @@ the CLI does not fetch or guess a base. There is no `--head` option.
 Add `--explain` to see how each selected test reaches a change:
 
 ```sh
-dart_affected select --base origin/main --explain
+affected_tests select --base origin/main --explain
 ```
 
 ```json
@@ -121,7 +121,7 @@ A changed path outside `lib/` and `test/` requires a full plan. Use `--ignore`
 to exclude paths that you know cannot affect the tests:
 
 ```sh
-dart_affected run --base origin/main --root apps/pos \
+affected_tests run --base origin/main --root apps/pos \
   --ignore '**.md' --ignore 'apps/api/**' -- flutter test --no-pub
 ```
 
@@ -164,8 +164,8 @@ that file did not change:
 ## Run the plan
 
 ```sh
-dart_affected run --base origin/main -- dart test
-dart_affected run --base origin/main --root app -- flutter test --no-pub
+affected_tests run --base origin/main -- dart test
+affected_tests run --base origin/main --root app -- flutter test --no-pub
 ```
 
 Put runner options after `--`. The process runs from `--root`, which defaults
@@ -179,7 +179,7 @@ The runner's exit status is preserved. An empty selected plan launches nothing.
 A full plan exits 65 and launches nothing unless you opt in:
 
 ```sh
-dart_affected run --base origin/main --allow-full -- flutter test --no-pub
+affected_tests run --base origin/main --allow-full -- flutter test --no-pub
 ```
 
 For a full plan, the command runs exactly as supplied, with no appended paths.
@@ -198,8 +198,8 @@ Prepare dependencies before selection. For a Pub workspace, run `dart pub get`
 once at its root. For separate path packages, prepare each package.
 
 ```sh
-dart_affected select --base origin/main --workspace
-dart_affected run --base origin/main --workspace -- dart test
+affected_tests select --base origin/main --workspace
+affected_tests run --base origin/main --workspace -- dart test
 ```
 
 `--workspace` discovers tracked and untracked non-ignored `pubspec.yaml` files
@@ -221,7 +221,7 @@ are outside the scope. Workspace globs discover directories on disk and require
 every member to match the prepared resolution.
 
 ```sh
-dart_affected select --base origin/main --workspace --root packages/app \
+affected_tests select --base origin/main --workspace --root packages/app \
   --package packages/shared --package packages/other_app
 ```
 
@@ -275,9 +275,9 @@ Timing and parallel workers are opt in. The existing `select` output and
 ordinary `run` behavior stay the same.
 
 ```sh
-dart_affected run --base origin/main --timings .dart_tool/affected-timings.json \
+affected_tests run --base origin/main --timings .dart_tool/affected-timings.json \
   --shards 1 --concurrency 4 -- flutter test --no-pub
-dart_affected run --base origin/main --timings .dart_tool/affected-dart-timings.json \
+affected_tests run --base origin/main --timings .dart_tool/affected-dart-timings.json \
   --shards 2 --concurrency 4 -- dart test
 ```
 
@@ -373,6 +373,20 @@ changes also require a full plan unless you
 Unreadable files, malformed Dart, invalid package metadata, and invalid or
 ambiguous Git history exit 65 without producing a plan or executing tests.
 
+### Test types and `integration_test/`
+
+Selection depends on where a test file is, not on what kind of test it is. Unit,
+widget, golden, and integration tests are all selectable as
+`test/**/*_test.dart` files.
+
+Tests under `integration_test/` are never listed in a plan:
+
+- A change in `lib/` can affect them, and the plan does not say so.
+- A change under `integration_test/` requires a full plan, but that plan still
+  lists only the files in `test/`.
+
+Run `integration_test/` as a separate CI step.
+
 ### Runtime dependencies
 
 This is a file dependency graph. It does not resolve symbols or infer runtime
@@ -384,7 +398,7 @@ code. The selector does not detect that gap. Name the inputs that such tests
 reach at runtime with `--full-on`, a repeatable option of `select` and `run`:
 
 ```sh
-dart_affected run --base origin/main --allow-full \
+affected_tests run --base origin/main --allow-full \
   --full-on 'lib/src/http_date.dart' --full-on 'example/**' -- dart test
 ```
 

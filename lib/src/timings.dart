@@ -135,7 +135,7 @@ class TimingHistory {
       entries[entry.key] = {'duration_ms': entry.value, 'observed_at': now};
     }
     await file.parent.create(recursive: true);
-    final temp = await file.parent.createTemp('.dart_affected_timings_');
+    final temp = await file.parent.createTemp('.affected_tests_timings_');
     try {
       final output = File(p.join(temp.path, 'timings.json'));
       await output.writeAsString(

@@ -336,7 +336,7 @@ Future<void> main(List<String> arguments) async {
     run(Platform.resolvedExecutable, [
       'compile',
       'exe',
-      'bin/dart_affected.dart',
+      'bin/affected_tests.dart',
       '-o',
       selector,
     ], Directory.current.path),
