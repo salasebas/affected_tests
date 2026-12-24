@@ -276,7 +276,9 @@ void ignoreCases(Repo Function() currentRepo) {
   }, testOn: '!windows');
 
   test('a configuration found above the checkout stays protected', () async {
-    final outer = await Directory.systemTemp.createTemp('dart affected outer ');
+    final outer = await Directory.systemTemp.createTemp(
+      'affected tests outer ',
+    );
     addTearDown(() => outer.delete(recursive: true));
     final checkout = p.join(outer.path, 'checkout');
     final configFile = File(
@@ -322,7 +324,9 @@ void ignoreCases(Repo Function() currentRepo) {
   });
 
   test('a workspace manifest above the checkout stays protected', () async {
-    final outer = await Directory.systemTemp.createTemp('dart affected outer ');
+    final outer = await Directory.systemTemp.createTemp(
+      'affected tests outer ',
+    );
     addTearDown(() => outer.delete(recursive: true));
     final checkout = p.join(outer.path, 'checkout');
     final config =
