@@ -9,6 +9,17 @@
 - Before changing the benchmark, or proposing coverage, caching or another
   selection strategy, read [bench/README.md](bench/README.md).
 
+## Avoid stalled commands
+
+- Set up a checkout with `dart pub get --offline`. A sandbox that blocks pub.dev
+  makes `dart pub get` retry for about 30 seconds before it fails. Go online only
+  when the offline command reports a missing package.
+- If pub reports `Operation not permitted` under `active_roots`, run the offline
+  command once outside the sandbox. `dart analyze` and `dart test` then start
+  inside it.
+- Pass a path to `rg`, as in `rg pattern .`. Without a path, `rg` can wait on
+  standard input until the command times out.
+
 ## Preserve selection safety
 
 - Prefer running extra tests over missing an affected test. Unsupported or
