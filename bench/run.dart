@@ -33,16 +33,16 @@ class Project {
   String get root => p.normalize(p.join(checkout, package));
 }
 
-const args = Project(
-  name: 'args',
+const platform = Project(
+  name: 'platform',
   repository: 'https://github.com/dart-lang/core.git',
   revision: 'fa0c6b77d67b6837eb2891e251c40cdfbeab1f4d',
-  package: 'pkgs/args',
+  package: 'pkgs/platform',
   runner: 'dart',
-  source: 'lib/src/arg_parser.dart',
-  before: 'bool allowTrailingOptions = true',
-  after: 'bool allowTrailingOptions = false',
-  test: 'test/args_test.dart',
+  source: 'lib/src/testing/test_platforms.dart',
+  before: 'bool get isNative => nativePlatform != null;',
+  after: 'bool get isNative => nativePlatform == null;',
+  test: 'test/test_platform_test.dart',
 );
 
 const editor = Project(
@@ -340,20 +340,20 @@ Future<void> main(List<String> arguments) async {
       '-o',
       selector,
     ], Directory.current.path),
-    fetch(args),
+    fetch(platform),
     fetch(editor),
   ]);
 
   final plans = await history(editor);
-  await checkout(args, args.revision);
+  await checkout(platform, platform.revision);
   final tests = [
-    for (final project in [args, if (suites) editor]) ...[
+    for (final project in [platform, if (suites) editor]) ...[
       await compare(
         project,
         'test edit',
         project.test,
         (source) => '$source\n',
-        pairs: project == args ? repetitions : 1,
+        pairs: project == platform ? repetitions : 1,
         passes: true,
       ),
       await compare(
@@ -361,7 +361,7 @@ Future<void> main(List<String> arguments) async {
         'regression',
         project.source,
         (source) => source.replaceFirst(project.before, project.after),
-        pairs: project == args ? repetitions : 1,
+        pairs: project == platform ? repetitions : 1,
         passes: false,
       ),
     ],
