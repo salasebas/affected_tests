@@ -26,6 +26,9 @@ jobs:
 
   test:
     name: Test (${{ matrix.os }}, Dart ${{ matrix.sdk }})
+    # Release Please only edits the version and changelog of code that the push to
+    # main already tests.
+    if: ${{ !startsWith(github.head_ref, 'release-please--') || github.event.pull_request.head.repo.fork }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
