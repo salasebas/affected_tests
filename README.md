@@ -361,7 +361,7 @@ These inputs require a full plan:
 - Deletions, renames, file type changes, and unmerged paths.
 - Dart sources with no mapped dependent test, unresolved directives, and symlinks.
 - Local path dependencies and Dart workspaces in single-package mode. Use `--workspace` to follow prepared packages in the same repository.
-- In single-package mode, a resolved package inside the repository that `pubspec.lock` does not list as `hosted` or `git`, or any package under `lib/` or `test/`.
+- In single-package mode, a resolved package inside the repository that `pubspec.lock` does not list as `hosted` or `git`, any package under `lib/` or `test/`, or a hosted or Git package with a symbolic link in its `lib/`.
 - Manifests, lockfiles, overrides, SDK selection, test configuration, and code-generation configuration.
 - Assets, fixtures, goldens, native files, localization inputs, and other paths outside the supported Dart source roots.
 

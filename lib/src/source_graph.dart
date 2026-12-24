@@ -186,12 +186,24 @@ class SourceGraph {
             !contains(repository, packageRoot)) {
           continue;
         }
-        if (cached.contains(package.name) &&
-            !contains(p.join(root, 'lib'), packageRoot) &&
-            !contains(p.join(root, 'test'), packageRoot)) {
-          graph.dependencyRoots.add(packageRoot);
-        } else {
+        if (!cached.contains(package.name) ||
+            contains(p.join(root, 'lib'), packageRoot) ||
+            contains(p.join(root, 'test'), packageRoot)) {
           graph.problems.add('Unsupported local dependency: ${package.name}.');
+          continue;
+        }
+        graph.dependencyRoots.add(packageRoot);
+        final library = Directory.fromUri(
+          sourceConfig[package.name]!.packageUriRoot,
+        );
+        if (await library.exists() &&
+            (!p.equals(await library.resolveSymbolicLinks(), library.path) ||
+                await library
+                    .list(recursive: true, followLinks: false)
+                    .any((entity) => entity is Link))) {
+          graph.problems.add(
+            'Unsupported symbolic link in dependency: ${package.name}.',
+          );
         }
       }
     }

@@ -110,6 +110,40 @@ void pubCacheCases(Repo Function() currentRepo) {
     expect(plan['reason'], 'Unsupported local dependency: cached.');
   }, skip: Platform.isWindows ? 'Links need extra privileges.' : false);
 
+  test(
+    'a cached library behind a symbolic link requires a full plan',
+    () async {
+      await resolve(at: hosted, source: 'hosted');
+      await repo.write('lib/shared.dart', 'int shared = 1;\n');
+      await repo.write(
+        'test/other_test.dart',
+        "import 'package:cached/cached.dart';\nvoid main() {}\n",
+      );
+      await repo.write(
+        'test/shared_test.dart',
+        "import 'package:fixture/shared.dart';\nvoid main() {}\n",
+      );
+      await repo.write(
+        '$hosted/lib/cached.dart',
+        "export 'src/linked.dart';\n",
+      );
+      await Directory(p.join(repo.path, hosted, 'lib/src')).create();
+      await Link(
+        p.join(repo.path, hosted, 'lib/src/linked.dart'),
+      ).create(p.join(repo.path, 'lib/shared.dart'));
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('lib/shared.dart', 'int shared = 2;\n');
+      final plan = await repo.plan();
+      expect(plan['mode'], 'full');
+      expect(
+        plan['reason'],
+        'Unsupported symbolic link in dependency: cached.',
+      );
+    },
+    skip: Platform.isWindows ? 'Links need extra privileges.' : false,
+  );
+
   test('a tracked change inside the cache requires a full plan', () async {
     await resolve(at: hosted, source: 'hosted', ignored: '.dart_tool/\n');
     await repo.write('$hosted/lib/cached.dart', 'int cached = 2;\n');
@@ -174,6 +208,29 @@ void pubCacheCases(Repo Function() currentRepo) {
       expect(result.exitCode, 65);
       expect(result.stdout, isEmpty);
       expect(result.stderr, contains('protected input'));
+
+      await repo.git(['mv', '$hosted/lib', 'lib']);
+      await repo.git(['mv', '$hosted/pubspec.yaml', 'pubspec.yaml']);
+      (config['packages'] as List).cast<Map<String, dynamic>>().singleWhere(
+        (package) => package['name'] == 'cached',
+      )['rootUri'] = Directory(
+        await repo.directory.resolveSymbolicLinks(),
+      ).uri.toString();
+      await configFile.writeAsString(jsonEncode(config));
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('lib/cached.dart', 'int cached = 3;\n');
+      final atRepositoryRoot = await repo.call([
+        'select',
+        '--base',
+        'baseline',
+        '--root',
+        root,
+        '--ignore',
+        'lib/**',
+      ]);
+      expect(atRepositoryRoot.exitCode, 65);
+      expect(atRepositoryRoot.stderr, contains('protected input'));
     },
   );
 }
