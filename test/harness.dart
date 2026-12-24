@@ -51,16 +51,35 @@ Repo Function() useRepo() {
     _cli = p.join(build.path, Platform.isWindows ? 'cli.exe' : 'cli');
     await installCli(project, _cli);
   });
-  setUp(() async {
-    repo = Repo(await Directory.systemTemp.createTemp('affected tests '));
-    await repo.git(['init', '-q']);
-    await repo.git(['config', 'user.email', 'fixture@example.invalid']);
-    await repo.git(['config', 'user.name', 'Fixture']);
-    await repo.write('.gitignore', '.dart_tool/\nignored.dart\n');
-    await repo.write(
+  late Repo template;
+  setUpAll(() async {
+    template = Repo(await Directory.systemTemp.createTemp('fixture_template'));
+    addTearDown(() => template.directory.delete(recursive: true));
+    await template.git(['init', '-q', '--template=']);
+    await template.git(['config', 'user.email', 'fixture@example.invalid']);
+    await template.git(['config', 'user.name', 'Fixture']);
+    await template.write('.gitignore', '.dart_tool/\nignored.dart\n');
+    await template.write(
       'pubspec.yaml',
       'name: fixture\nenvironment:\n  sdk: ^3.8.0\n',
     );
+    await template.write('lib/leaf.dart', 'int value = 1;\n');
+    await template.write('lib/barrel.dart', "export 'leaf.dart';\n");
+    await template.write(
+      'test/helper.dart',
+      "import 'package:fixture/barrel.dart';\n",
+    );
+    await template.write(
+      'test/leaf_test.dart',
+      "import 'helper.dart';\nvoid main() {}\n",
+    );
+    await template.write('test/other_test.dart', 'void main() {}\n');
+    await template.commit();
+    await template.git(['tag', 'baseline']);
+  });
+  setUp(() async {
+    repo = Repo(await Directory.systemTemp.createTemp('affected tests '));
+    await _copyDirectory(template.directory, repo.directory);
     final config = await loadPackageConfigUri(
       File(p.join(project, '.dart_tool/package_config.json')).uri,
     );
@@ -85,19 +104,6 @@ Repo Function() useRepo() {
         ],
       }),
     );
-    await repo.write('lib/leaf.dart', 'int value = 1;\n');
-    await repo.write('lib/barrel.dart', "export 'leaf.dart';\n");
-    await repo.write(
-      'test/helper.dart',
-      "import 'package:fixture/barrel.dart';\n",
-    );
-    await repo.write(
-      'test/leaf_test.dart',
-      "import 'helper.dart';\nvoid main() {}\n",
-    );
-    await repo.write('test/other_test.dart', 'void main() {}\n');
-    await repo.commit();
-    await repo.git(['tag', 'baseline']);
   });
   tearDown(() async {
     if (await repo.directory.exists()) {
@@ -105,4 +111,15 @@ Repo Function() useRepo() {
     }
   });
   return () => repo;
+}
+
+Future<void> _copyDirectory(Directory source, Directory target) async {
+  await for (final entity in source.list()) {
+    final path = p.join(target.path, p.basename(entity.path));
+    if (entity is Directory) {
+      await _copyDirectory(entity, await Directory(path).create());
+    } else {
+      await (entity as File).copy(path);
+    }
+  }
 }
