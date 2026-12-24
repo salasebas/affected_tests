@@ -71,6 +71,47 @@ the first reason that prevents safe selection. A matching
 Fetch the base ref yourself. Missing or shallow history exits with an error;
 the CLI does not fetch or guess a base. There is no `--head` option.
 
+### Explain a selection
+
+Add `--explain` to see how each selected test reaches a change:
+
+```sh
+dart_affected select --base origin/main --explain
+```
+
+```json
+{
+  "mode": "selected",
+  "reason": "Tests transitively depend on the changed Dart sources.",
+  "base": "<merge-base commit SHA>",
+  "head": "<HEAD commit SHA>",
+  "changed_files": ["lib/cart_item.dart"],
+  "tests": ["test/cart_test.dart", "test/login_test.dart"],
+  "explanations": {
+    "test/cart_test.dart": ["test/cart_test.dart", "lib/cart.dart", "lib/cart_item.dart"],
+    "test/login_test.dart": ["test/login_test.dart", "lib/app.dart", "lib/cart.dart", "lib/cart_item.dart"]
+  },
+  "total_tests": 12
+}
+```
+
+Read a chain from left to right as "imports". Here `lib/app.dart` connects the
+login test to the cart. A step can also be an export, a `part`, or the
+`flutter_test_config.dart` that a test loads implicitly.
+
+Each chain is a shortest path from the test to any changed file. An edited test
+has a chain with only itself. Between chains of equal length, the first by path
+wins, comparing entry by entry from the test. Other chains can exist, so
+removing one import does not always deselect the test.
+
+Keys match the entries of `tests`. Chains use repository-relative paths, so the
+last entry is always in `changed_files`. The two forms differ when `--root` is a
+subdirectory of the repository.
+
+The flag never changes which tests are selected. An empty selected plan has
+empty `explanations`. A full plan has none, because its `reason` names what
+required it. `run` rejects `--explain`; use `select` to inspect a plan.
+
 ## Run the plan
 
 ```sh
@@ -153,6 +194,10 @@ shape, including packages with no selected tests:
 is package-relative. Packages are sorted by `root`, and test paths are sorted.
 The top-level `total_tests` counts all files across packages. Edges cross local
 imports and exports, including every conditional branch, parts, and cycles.
+With `--explain`, each package has its own `explanations` beside `tests`. Chains
+can cross packages. A file outside the repository, such as a hosted dependency,
+has a path that starts with `../`, or an absolute path if it is on another
+Windows drive.
 Tests keep their package's nearest Flutter test configuration. Every import in a
 test's dependency chain uses that test package's resolution, including imports
 inside dependencies. Hosted dependency libraries are followed when imported;

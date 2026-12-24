@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:analyzer/dart/analysis/features.dart';
@@ -24,15 +25,45 @@ class SourceGraph {
     dependencies.putIfAbsent(from, () => {}).add(to);
   }
 
-  Set<String> affected(Iterable<String> changed) {
-    final reached = changed.toSet();
-    final pending = reached.toList();
+  Map<String, int> _distancesFrom(Iterable<String> changed) {
+    final distances = {for (final source in changed) source: 0};
+    final pending = Queue.of(distances.keys);
     while (pending.isNotEmpty) {
-      for (final next in dependents[pending.removeLast()] ?? <String>{}) {
-        if (reached.add(next)) pending.add(next);
+      final source = pending.removeFirst();
+      for (final next in dependents[source] ?? <String>{}) {
+        if (distances.containsKey(next)) continue;
+        distances[next] = distances[source]! + 1;
+        pending.add(next);
       }
     }
-    return reached.intersection(tests);
+    return distances;
+  }
+
+  Set<String> affected(Iterable<String> changed) =>
+      _distancesFrom(changed).keys.toSet().intersection(tests);
+
+  /// Maps each of [affectedTests] to its shortest dependency chain, from the
+  /// test to a [changed] source, as [display] paths. Between equal lengths, the
+  /// first path wins at the first entry that differs.
+  Map<String, List<String>> shortestChains(
+    Iterable<String> changed,
+    Iterable<String> affectedTests,
+    String Function(String) display,
+  ) {
+    final distances = _distancesFrom(changed);
+    List<String> chain(String test) {
+      final sources = [test];
+      for (var distance = distances[test]! - 1; distance >= 0; distance--) {
+        sources.add(
+          dependencies[sources.last]!
+              .where((source) => distances[source] == distance)
+              .reduce((a, b) => display(a).compareTo(display(b)) < 0 ? a : b),
+        );
+      }
+      return sources.map(display).toList();
+    }
+
+    return {for (final test in affectedTests) test: chain(test)};
   }
 
   Iterable<String> problemsForTests(Iterable<String> tests) sync* {

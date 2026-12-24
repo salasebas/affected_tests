@@ -110,6 +110,56 @@ resolution: workspace
   });
 
   test(
+    'workspace explanations cross packages with repository-relative chains',
+    () async {
+      await workspace();
+      Future<Map<String, dynamic>> plan([List<String> extra = const []]) =>
+          repo.plan(['--workspace', ...extra]);
+      Iterable<dynamic> explanations(Map<String, dynamic> plan) =>
+          (plan['packages'] as List).map((p) => (p as Map)['explanations']);
+      expect(
+        explanations(await plan(['--explain'])),
+        everyElement(<String, dynamic>{}),
+      );
+      await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+      final explained = await plan(['--explain']);
+      expect(explanations(explained), [
+        {
+          'test/leaf_test.dart': [
+            'test/leaf_test.dart',
+            'test/helper.dart',
+            'lib/barrel.dart',
+            'lib/leaf.dart',
+            'packages/b package/lib/value.dart',
+            'packages/c/lib/value.dart',
+          ],
+        },
+        {
+          'test/value_test.dart': [
+            'packages/b package/test/value_test.dart',
+            'packages/b package/lib/value.dart',
+            'packages/c/lib/value.dart',
+          ],
+        },
+        {
+          'test/value_test.dart': [
+            'packages/c/test/value_test.dart',
+            'packages/c/lib/value.dart',
+          ],
+        },
+      ]);
+      for (final package in explained['packages'] as List) {
+        (package as Map).remove('explanations');
+      }
+      expect(await plan(), explained);
+      await repo.write('shared.yaml', 'changed');
+      final full = await plan(['--explain']);
+      expect(full['mode'], 'full');
+      expect(full, await plan());
+    },
+  );
+
+  test(
     'workspace execution visits each owning directory and preserves failure',
     () async {
       await workspace();
@@ -540,6 +590,41 @@ resolution: workspace
         <String>[],
         ['test/value_test.dart'],
       ]);
+      await repo.write(
+        'packages/b package/lib/local.dart',
+        "export 'package:c/value.dart';",
+      );
+      await repo.write(
+        'packages/b package/lib/value.dart',
+        "export 'local.dart'; export 'package:bridge/value.dart';",
+      );
+      await repo.write('packages/c/lib/value.dart', 'int value = 1;');
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+      expect(
+        packages(await call(['--explain'])).map((p) => p['explanations']),
+        [
+          {
+            'test/leaf_test.dart': [
+              'test/leaf_test.dart',
+              'test/helper.dart',
+              'lib/barrel.dart',
+              'lib/leaf.dart',
+              'packages/b package/lib/value.dart',
+              '../${p.basename(external.path)}/bridge/lib/value.dart',
+              'packages/c/lib/value.dart',
+            ],
+          },
+          <String, dynamic>{},
+          {
+            'test/value_test.dart': [
+              'packages/c/test/value_test.dart',
+              'packages/c/lib/value.dart',
+            ],
+          },
+        ],
+      );
     },
   );
 
