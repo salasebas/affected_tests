@@ -119,6 +119,8 @@ void dependencyCases(Repo Function() currentRepo) {
 
     for (final content in [
       'name: direct\ndependencies: fixture\n',
+      "name: direct\ndependencies:\n  'fixture ': any\n",
+      'name: direct\ndependencies:\n  fixture: []\n',
       'name: unrelated\n',
     ]) {
       await manifest.writeAsString(content);

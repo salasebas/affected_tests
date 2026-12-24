@@ -178,13 +178,21 @@ Future<YamlMap> readManifest(String root) async {
   return manifest;
 }
 
+final _packageName = RegExp(r'^[a-zA-Z_]\w*(\.[a-zA-Z_]\w*)*$');
+
 Map<String, Object?> manifestDependencies(
   Object? value,
   String section,
   String root,
 ) {
   if (value == null) return {};
-  if (value is! YamlMap || value.keys.any((key) => key is! String)) {
+  if (value is! YamlMap ||
+      value.entries.any(
+        (entry) =>
+            entry.key is! String ||
+            !_packageName.hasMatch(entry.key as String) ||
+            (entry.value is! String? && entry.value is! YamlMap),
+      )) {
     throw FormatException('Invalid $section in $root.');
   }
   return {for (final entry in value.entries) entry.key as String: entry.value};
