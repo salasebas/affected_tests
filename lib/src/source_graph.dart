@@ -17,6 +17,7 @@ class SourceGraph {
   final tests = <String>{};
   final testRoots = <String, String>{};
   final dependencyRoots = <String>{};
+  final missingAlternatives = <String>{};
   final problems = <String>[];
   final parts = <String>{};
   final partOwners = <String, Set<String>>{};
@@ -114,14 +115,17 @@ class SourceGraph {
         if (package.root.scheme != 'file') return package;
         final directory = Directory.fromUri(package.root);
         if (!directory.existsSync()) return package;
+        final packageRoot = directory.resolveSymbolicLinksSync();
+        final libraryRoot = p.relative(
+          package.packageUriRoot.toFilePath(),
+          from: directory.path,
+        );
         return Package(
           package.name,
-          Directory(directory.resolveSymbolicLinksSync()).uri,
-          packageUriRoot: Uri.parse(
-            package.packageUriRoot.toString().substring(
-              package.root.toString().length,
-            ),
-          ),
+          Directory(packageRoot).uri,
+          packageUriRoot: Directory(
+            p.normalize(p.join(packageRoot, libraryRoot)),
+          ).uri,
           languageVersion: package.languageVersion,
         );
       }),
@@ -240,7 +244,7 @@ class SourceGraph {
     final pending = files.keys.toList();
     final packageRoots = <String, String>{};
     String? recordPackageRoot(Uri target) {
-      final package = config.packageOf(target);
+      final package = sourceConfig.packageOf(target);
       if (package == null || package.root.scheme != 'file') return null;
       final root = packageRoots[package.name] ??= Directory.fromUri(
         package.root,
@@ -249,56 +253,17 @@ class SourceGraph {
       return root;
     }
 
-    String? resolve(String from, String? value) {
-      if (value == null) {
-        graph.sourceProblems
-            .putIfAbsent(from, () => [])
-            .add('Unresolved directive in $from.');
-        return null;
-      }
-      final uri = Uri.tryParse(value);
-      if (uri == null || uri.hasQuery || uri.hasFragment || uri.hasAuthority) {
-        graph.sourceProblems
-            .putIfAbsent(from, () => [])
-            .add('Unresolved URI in $from: $value.');
-        return null;
-      }
-      if (uri.scheme == 'dart') return null;
-      Uri? target;
-      if (uri.scheme == 'package') {
-        try {
-          target = config.resolve(uri);
-        } on ArgumentError {
-          graph.sourceProblems
-              .putIfAbsent(from, () => [])
-              .add('Unresolved package URI in $from: $value.');
-          return null;
-        }
-        if (localRoots == null &&
-            target != null &&
-            uri.pathSegments.first != name) {
-          if (target.scheme != 'file' || !File.fromUri(target).existsSync()) {
-            graph.sourceProblems
-                .putIfAbsent(from, () => [])
-                .add('Unresolved import in $from: $value.');
-          }
-          return null;
-        }
-      } else if (!uri.hasScheme && !uri.path.startsWith('/')) {
-        target = files[from]!.uri.resolveUri(uri);
-      }
-      final targetRoot = target == null ? null : recordPackageRoot(target);
-      if (target == null ||
-          target.scheme != 'file' ||
-          !File.fromUri(target).existsSync()) {
-        graph.sourceProblems
-            .putIfAbsent(from, () => [])
-            .add('Unresolved import in $from: $value.');
-        return null;
-      }
+    String? include(String from, String value, Uri target) {
       final resolvedPath = File.fromUri(target).resolveSymbolicLinksSync();
+      if (target.toFilePath() != resolvedPath) {
+        graph.sourceProblems
+            .putIfAbsent(from, () => [])
+            .add('Import path is not the real file path in $from: $value.');
+        return null;
+      }
       final path = key(resolvedPath);
       if (files.containsKey(path)) return path;
+      final targetRoot = recordPackageRoot(target);
       if (localRoots != null &&
           targetRoot != null &&
           !roots.any((root) => p.equals(root, targetRoot)) &&
@@ -312,6 +277,88 @@ class SourceGraph {
           .putIfAbsent(from, () => [])
           .add('Unresolved or unsupported import in $from: $value.');
       return null;
+    }
+
+    Set<String> resolve(String from, String? value) {
+      if (value == null) {
+        graph.sourceProblems
+            .putIfAbsent(from, () => [])
+            .add('Unresolved directive in $from.');
+        return {};
+      }
+      final uri = Uri.tryParse(value);
+      // Dart counts an empty path segment when resolving `../`, but the file
+      // system does not, so the file's path cannot stand in for its URI.
+      if (uri == null ||
+          uri.hasQuery ||
+          uri.hasFragment ||
+          uri.hasAuthority ||
+          uri.path.contains('//')) {
+        graph.sourceProblems
+            .putIfAbsent(from, () => [])
+            .add('Unresolved URI in $from: $value.');
+        return {};
+      }
+      if (uri.scheme == 'dart') return {};
+      final targets = <Uri>{};
+      if (uri.scheme == 'package') {
+        final Uri? target;
+        try {
+          target = sourceConfig.resolve(uri);
+        } on ArgumentError {
+          graph.sourceProblems
+              .putIfAbsent(from, () => [])
+              .add('Unresolved package URI in $from: $value.');
+          return {};
+        }
+        if (localRoots == null &&
+            target != null &&
+            uri.pathSegments.first != name) {
+          if (target.scheme != 'file' || !File.fromUri(target).existsSync()) {
+            graph.sourceProblems
+                .putIfAbsent(from, () => [])
+                .add('Unresolved import in $from: $value.');
+          }
+          return {};
+        }
+        if (target != null) targets.add(target);
+      } else if (!uri.hasScheme && !uri.path.startsWith('/')) {
+        // Dart resolves a library's relative URIs against the URI it was loaded
+        // by: its file path, or the package: URI, which never climbs above the
+        // package, of any package whose lib/ contains it. Packages can nest.
+        final source = files[from]!.absolute.uri;
+        targets.add(source.resolveUri(uri));
+        for (final package in sourceConfig.packages) {
+          final libraryRoot = package.packageUriRoot.toString();
+          if (!'$source'.startsWith(libraryRoot)) continue;
+          final libraryPath = '$source'.substring(libraryRoot.length);
+          final packageSource = Uri(
+            scheme: 'package',
+            path: '${package.name}/$libraryPath',
+          );
+          targets.add(sourceConfig.resolve(packageSource.resolveUri(uri))!);
+        }
+      }
+      targets.forEach(recordPackageRoot);
+      final missing = targets
+          .where(
+            (target) =>
+                target.scheme != 'file' || !File.fromUri(target).existsSync(),
+          )
+          .toSet();
+      targets.removeAll(missing);
+      if (targets.isEmpty) {
+        graph.sourceProblems
+            .putIfAbsent(from, () => [])
+            .add('Unresolved import in $from: $value.');
+        return {};
+      }
+      graph.missingAlternatives.addAll(
+        missing
+            .where((target) => target.scheme == 'file')
+            .map((target) => target.toFilePath()),
+      );
+      return {for (final target in targets) ?include(from, value, target)};
     }
 
     final parsedPaths = <String>{};
@@ -364,19 +411,20 @@ class SourceGraph {
                 configuration.uri,
           ];
           for (final target in targets) {
-            final dependency = resolve(path, target.stringValue);
-            if (dependency == null) continue;
-            graph.edge(path, dependency);
-            if (directive is PartDirective) {
-              graph.edge(dependency, path);
-              graph.partOwners.putIfAbsent(dependency, () => {}).add(path);
+            for (final dependency in resolve(path, target.stringValue)) {
+              graph.edge(path, dependency);
+              if (directive is PartDirective) {
+                graph.edge(dependency, path);
+                graph.partOwners.putIfAbsent(dependency, () => {}).add(path);
+              }
             }
           }
         } else if (directive is PartOfDirective) {
           graph.parts.add(path);
           if (directive.uri != null) {
-            final owner = resolve(path, directive.uri!.stringValue);
-            if (owner != null) graph.edge(path, owner);
+            for (final owner in resolve(path, directive.uri!.stringValue)) {
+              graph.edge(path, owner);
+            }
           }
         }
       }

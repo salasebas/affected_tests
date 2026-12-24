@@ -153,6 +153,8 @@ that file did not change:
   workspace that resolves a package in the scope.
 - Any other file that the CLI read to build the plan, such as the manifest of
   another workspace member or a tracked package configuration.
+- A missing file that a relative import under `lib/` would load from disk, when
+  the same import finds another file through its `package:` URI.
 - The target of a symbolic link that stands for one of these files. If `lib`,
   `test`, or a directory link that Git tracks in a package leads elsewhere in the
   repository, the Dart sources and metadata there are protected too. Any other
@@ -335,6 +337,12 @@ Extra shards remain opt in until a real suite shows a repeatable end-to-end gain
 ## Selection boundaries
 
 Relative and this package's `package:` URIs are resolved with `package_config`.
+A relative URI under `lib/` is resolved from the file's `package:` URI, where
+extra `../` segments stop at `lib/`, and from its path on disk. A file inside
+nested packages has one `package:` URI for each. Every file found is a
+dependency. The directive is unresolved when no file is found, when the URI
+contains an empty path segment (`//`), or when its path is not the file's real
+path, as with a symbolic link or different letter case.
 SDK libraries are graph boundaries. In single-package mode, external hosted
 dependencies are also boundaries. Generated Dart files
 are parsed like other sources. Test helpers and cycles are included.

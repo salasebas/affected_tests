@@ -381,4 +381,25 @@ void ignoreCases(Repo Function() currentRepo) {
     expect(replaced['mode'], 'full');
     expect(replaced['reason'], contains('type change'));
   });
+
+  test('links to an unavailable drive still protect sources', () async {
+    final drive = [
+      'Z',
+      'Y',
+      'X',
+      'W',
+    ].firstWhere((letter) => !Directory('$letter:\\').existsSync());
+    await repo.git(['config', 'core.symlinks', 'true']);
+    final link = Link(p.join(repo.path, 'tools/unavailable'));
+    await link.create('$drive:\\missing', recursive: true);
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    expect(
+      await repo.git(['ls-files', '--stage', 'tools/unavailable']),
+      startsWith('120000 '),
+    );
+    final result = await select(['lib/leaf.dart']);
+    expect(result.exitCode, 65, reason: '${result.stdout}');
+    expect(result.stderr, contains('protected input: lib/leaf.dart'));
+  }, testOn: 'windows');
 }

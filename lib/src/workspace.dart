@@ -92,7 +92,9 @@ Future<Map<String, Object>> selectWorkspace(
               p.isWithin(changes.repository, root),
         ),
     },
-    sources: graphs.values.expand((graph) => graph.dependents.keys),
+    sources: graphs.values.expand(
+      (graph) => [...graph.dependents.keys, ...graph.missingAlternatives],
+    ),
     resolutionRoots: scope.resolutionRoots,
   );
   final changed = changes.paths;
