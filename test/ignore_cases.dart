@@ -320,4 +320,65 @@ void ignoreCases(Repo Function() currentRepo) {
     expect(conflicted['mode'], 'full');
     expect(conflicted['reason'], contains('unmerged path'));
   });
+
+  test('a workspace manifest above the checkout stays protected', () async {
+    final outer = await Directory.systemTemp.createTemp('dart affected outer ');
+    addTearDown(() => outer.delete(recursive: true));
+    final checkout = p.join(outer.path, 'checkout');
+    final config =
+        jsonDecode(
+              await File(
+                p.join(repo.path, '.dart_tool/package_config.json'),
+              ).readAsString(),
+            )
+            as Map;
+    ((config['packages'] as List).last as Map)['rootUri'] = '../checkout/';
+    (config['packages'] as List).add({
+      'name': 'outer',
+      'rootUri': '../',
+      'packageUri': 'lib/',
+      'languageVersion': '3.8',
+    });
+    await repo.write(
+      'pubspec.yaml',
+      'name: fixture\nenvironment:\n  sdk: ^3.8.0\nresolution: workspace\n',
+    );
+    await repo.write(
+      'metadata/root.yaml',
+      'name: outer\nenvironment:\n  sdk: ^3.8.0\nworkspace:\n  - checkout\n',
+    );
+    await repo.commit();
+    await repo.git(['clone', '-q', '.', checkout]);
+    await Repo(
+      outer,
+    ).write('.dart_tool/package_config.json', jsonEncode(config));
+    await Link(
+      p.join(outer.path, 'pubspec.yaml'),
+    ).create('checkout/metadata/root.yaml');
+    final result = await Repo(Directory(checkout)).call([
+      'select',
+      '--base',
+      'HEAD',
+      '--workspace',
+      '--ignore',
+      'metadata/**',
+    ]);
+    expect(result.exitCode, 65, reason: '${result.stdout}');
+    expect(result.stderr, contains('protected input'));
+  }, testOn: '!windows');
+
+  test('a file replaced by a submodule still requires a full plan', () async {
+    await repo.write('vendor/readme', 'text');
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    final head = await repo.git(['rev-parse', 'HEAD']);
+    await repo.git([
+      'update-index',
+      '--cacheinfo',
+      '160000,$head,vendor/readme',
+    ]);
+    final replaced = await plan(['vendor/**']);
+    expect(replaced['mode'], 'full');
+    expect(replaced['reason'], contains('type change'));
+  });
 }

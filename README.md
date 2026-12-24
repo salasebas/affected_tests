@@ -153,9 +153,10 @@ that file did not change:
   workspace that resolves a package in the scope.
 - Any other file that the CLI read to build the plan, such as the manifest of
   another workspace member or a tracked package configuration.
-- The target of a symbolic link that stands for one of these files. If a
-  directory link in a package leads elsewhere in the repository, the Dart
-  sources and metadata there are protected too.
+- The target of a symbolic link that stands for one of these files. If `lib`,
+  `test`, or a directory link that Git tracks in a package leads elsewhere in the
+  repository, the Dart sources and metadata there are protected too. Any other
+  link that Git ignores counts only if the CLI reads a file through it.
 
 ## Run the plan
 
