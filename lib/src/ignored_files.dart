@@ -80,7 +80,7 @@ class _ProtectedInputs {
       }
     }
     for (final source in sources) {
-      if (p.isWithin(repository, source)) await inputs._addFile(source);
+      await inputs._addFile(source);
     }
     for (final root in {...packageRoots, ...resolutionRoots}) {
       for (final name in [..._packageMetadata, 'flutter_test_config.dart']) {
@@ -139,15 +139,16 @@ bool _isInputName(String path) {
   return _packageMetadata.contains(name) || name.endsWith('.dart');
 }
 
-Future<String> _resolve(String path, [int depth = 0]) async {
-  if (depth > 100) throw FormatException('Symbolic link cycle: $path.');
+Future<String> _resolve(String path, [int links = 0]) async {
+  if (links > 100) throw FormatException('Symbolic link cycle: $path.');
   switch (await FileSystemEntity.type(path, followLinks: false)) {
     case FileSystemEntityType.link:
-      final parent = await _resolve(p.dirname(path), depth + 1);
+      final parent = await _resolve(p.dirname(path), links);
       final target = await Link(path).target();
-      return _resolve(p.join(parent, target), depth + 1);
+      return _resolve(p.join(parent, target), links + 1);
     case FileSystemEntityType.notFound:
-      final parent = await _resolve(p.dirname(path), depth + 1);
+      if (p.dirname(path) == path) return path;
+      final parent = await _resolve(p.dirname(path), links);
       return switch (p.basename(path)) {
         '.' => parent,
         '..' => p.dirname(parent),

@@ -22,7 +22,10 @@ Future<Map<String, Object>> selectPlan(
     patterns: ignorePatterns,
     changes: changes,
     packageRoots: {directory},
-    sources: graph.dependents.keys.map((path) => p.join(directory, path)),
+    sources: [
+      ...graph.dependents.keys.map((path) => p.join(directory, path)),
+      ...graph.missingAlternatives,
+    ],
   );
   final changed = changes.paths;
   final allTests = graph.tests.toList()..sort();
