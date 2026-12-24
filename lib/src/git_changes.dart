@@ -46,18 +46,20 @@ class GitChanges {
   }
 
   static Future<GitChanges> read(String root, String requestedBase) async {
-    Future<String> git(List<String> args, {String? cwd}) =>
-        _git(cwd ?? root, args);
-
-    final repository = (await git(['rev-parse', '--show-toplevel'])).trim();
-    final head = (await git(['rev-parse', '--verify', 'HEAD^{commit}'])).trim();
-    final ref = (await git([
-      'rev-parse',
-      '--verify',
-      '--end-of-options',
-      '$requestedBase^{commit}',
-    ])).trim();
-    final bases = (await git([
+    final [repository, head, ref] = [
+      for (final output in await _gitAll(root, [
+        ['rev-parse', '--show-toplevel'],
+        ['rev-parse', '--verify', 'HEAD^{commit}'],
+        [
+          'rev-parse',
+          '--verify',
+          '--end-of-options',
+          '$requestedBase^{commit}',
+        ],
+      ]))
+        output.trim(),
+    ];
+    final bases = (await _git(root, [
       'merge-base',
       '--all',
       ref,
@@ -70,12 +72,14 @@ class GitChanges {
     final paths = <String>{};
     final links = <String>{};
     final fullChanges = <({String kind, List<String> paths})>[];
-    for (final args in [
+    final [...diffs, untracked] = await _gitAll(repository, [
       ['diff', '--raw', '-z', '--find-renames', base, head, '--'],
       ['diff', '--cached', '--raw', '-z', '--find-renames', '--'],
       ['diff', '--raw', '-z', '--find-renames', '--'],
-    ]) {
-      final fields = (await git(args, cwd: repository)).split('\x00');
+      ['ls-files', '--others', '--exclude-standard', '-z'],
+    ]);
+    for (final diff in diffs) {
+      final fields = diff.split('\x00');
       for (var i = 0; i < fields.length - 1;) {
         final metadata = fields[i++].split(' ');
         final status = metadata.last;
@@ -99,14 +103,7 @@ class GitChanges {
         }
       }
     }
-    paths.addAll(
-      (await git([
-        'ls-files',
-        '--others',
-        '--exclude-standard',
-        '-z',
-      ], cwd: repository)).split('\x00').where((path) => path.isNotEmpty),
-    );
+    paths.addAll(untracked.split('\x00').where((path) => path.isNotEmpty));
     for (final path in paths) {
       if (await FileSystemEntity.isLink('$repository/$path')) links.add(path);
     }
@@ -119,6 +116,17 @@ class GitChanges {
       fullChanges,
     );
   }
+}
+
+/// Runs [commands] concurrently and throws the first failure in list order.
+Future<List<String>> _gitAll(
+  String workingDirectory,
+  List<List<String>> commands,
+) async {
+  final reads = [
+    for (final args in commands) _git(workingDirectory, args)..ignore(),
+  ];
+  return [for (final read in reads) await read];
 }
 
 Future<String> _git(String workingDirectory, List<String> args) async {
