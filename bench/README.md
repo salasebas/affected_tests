@@ -18,7 +18,7 @@ start over.
 1. **Plans.** The last ten changes of AppFlowy Editor up to a pinned commit,
    each against its parent. No tests run. This shows how much of a suite real
    changes select, and what selection costs.
-2. **Tests.** One test edit and one injected bug in Dart's `args` package,
+2. **Tests.** One test edit and one injected bug in Dart's `stream_transform` package,
    selected and complete, three times each in alternating order. `--suites`
    does the same once in AppFlowy Editor.
 
@@ -36,29 +36,29 @@ Measured on 2026-12-23 on an Apple M5 Pro with Dart 3.14.0 and Flutter 3.50.0.
 
 | AppFlowy Editor commit | Plan | Files | Selector |
 | --- | --- | ---: | ---: |
-| `955db55` | full | 193/193 | 244 ms |
-| `301d0fa` | selected | 178/193 | 240 ms |
-| `9bb1ca1` | full | 193/193 | 261 ms |
-| `99e7e1e` | selected | 179/193 | 267 ms |
-| `37521c2` | selected | 178/193 | 269 ms |
-| `6fbe7ba` | selected | 180/194 | 280 ms |
-| `e95e16a` | selected | 179/194 | 279 ms |
-| `b43e534` | selected | 180/195 | 279 ms |
-| `41335c5` | full | 196/196 | 246 ms |
-| `01eccc6` | full | 196/196 | 247 ms |
+| `955db55` | full | 193/193 | 277 ms |
+| `301d0fa` | selected | 178/193 | 258 ms |
+| `9bb1ca1` | full | 193/193 | 260 ms |
+| `99e7e1e` | selected | 179/193 | 263 ms |
+| `37521c2` | selected | 178/193 | 278 ms |
+| `6fbe7ba` | selected | 180/194 | 278 ms |
+| `e95e16a` | selected | 179/194 | 273 ms |
+| `b43e534` | selected | 180/195 | 277 ms |
+| `41335c5` | full | 196/196 | 292 ms |
+| `01eccc6` | full | 196/196 | 290 ms |
 
 | Case | Files | Selector + tests | Complete suite |
 | --- | ---: | ---: | ---: |
-| args, test edit | 1/10 | 0.8 s | 1.6 s |
-| args, injected bug | 9/10 | 1.6 s | 1.6 s |
-| AppFlowy Editor, test edit | 1/196 | 8.0 s | 29.5 s |
-| AppFlowy Editor, injected bug | 181/196 | 28.8 s | 29.5 s |
+| stream_transform, test edit | 1/22 | 0.9 s | 1.4 s |
+| stream_transform, injected bug | 21/22 | 1.3 s | 1.3 s |
+| AppFlowy Editor, test edit | 1/196 | 3.0 s | 30.7 s |
+| AppFlowy Editor, injected bug | 181/196 | 31.8 s | 33.5 s |
 
 Editing one test pays off. Six of the ten AppFlowy Editor changes get a selected
 plan, with about 92% of the test files, because most tests import one file that
 exports the whole package. The other four need the complete suite.
 The two AppFlowy Editor test rows are single runs, so read small differences as
-noise. Its test edit took between 2.4 s and 8.0 s in three runs, depending on how
+noise. Its test edit took between 2.4 s and 10.8 s in five runs, depending on how
 much Flutter had to compile again.
 
 ## Publish a new result

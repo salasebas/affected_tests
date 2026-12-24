@@ -88,7 +88,7 @@ class PackageScope {
         owner = parent;
       }
       final manifest =
-          resolution.manifests[directory] ?? await _manifest(directory);
+          resolution.manifests[directory] ?? await readManifest(directory);
       if (!p.equals(directory, owner) &&
           !resolution.manifests.containsKey(directory)) {
         throw FormatException(
@@ -127,7 +127,11 @@ class PackageScope {
       }
       final dependencies = <String, ({Object? value, String root})>{};
       for (final section in ['dependencies', 'dev_dependencies']) {
-        final entries = _dependencies(manifest[section], section, directory);
+        final entries = manifestDependencies(
+          manifest[section],
+          section,
+          directory,
+        );
         for (final entry in entries.entries) {
           dependencies[entry.key] = (value: entry.value, root: directory);
         }
@@ -164,7 +168,7 @@ class PackageScope {
   }
 }
 
-Future<YamlMap> _manifest(String root) async {
+Future<YamlMap> readManifest(String root) async {
   final manifest = loadYaml(
     await File(p.join(root, 'pubspec.yaml')).readAsString(),
   );
@@ -174,9 +178,21 @@ Future<YamlMap> _manifest(String root) async {
   return manifest;
 }
 
-Map<String, Object?> _dependencies(Object? value, String section, String root) {
+final _packageName = RegExp(r'^[a-zA-Z_]\w*(\.[a-zA-Z_]\w*)*$');
+
+Map<String, Object?> manifestDependencies(
+  Object? value,
+  String section,
+  String root,
+) {
   if (value == null) return {};
-  if (value is! YamlMap || value.keys.any((key) => key is! String)) {
+  if (value is! YamlMap ||
+      value.entries.any(
+        (entry) =>
+            entry.key is! String ||
+            !_packageName.hasMatch(entry.key as String) ||
+            (entry.value is! String? && entry.value is! YamlMap),
+      )) {
     throw FormatException('Invalid $section in $root.');
   }
   return {for (final entry in value.entries) entry.key as String: entry.value};
@@ -200,7 +216,7 @@ Future<Set<String>> _workspaceMembers(
     ).list(root: root, followLinks: false)) {
       if (!await File(p.join(entity.path, 'pubspec.yaml')).exists()) continue;
       final directory = await Directory(entity.path).resolveSymbolicLinks();
-      final member = await _manifest(directory);
+      final member = await readManifest(directory);
       final resolved = resolvedRoots[member['name']];
       if (resolved == null || !p.equals(resolved, directory)) {
         throw FormatException(
@@ -241,7 +257,7 @@ class _Resolution {
     while (pending.isNotEmpty) {
       final directory = pending.removeLast();
       if (resolution.manifests.containsKey(directory)) continue;
-      var manifest = await _manifest(directory);
+      var manifest = await readManifest(directory);
       final file = File(p.join(directory, 'pubspec_overrides.yaml'));
       if (await file.exists()) {
         final content = loadYaml(await file.readAsString());
@@ -273,7 +289,7 @@ class _Resolution {
       pending.addAll(
         await _workspaceMembers(directory, manifest, resolution.roots),
       );
-      for (final entry in _dependencies(
+      for (final entry in manifestDependencies(
         manifest['dependency_overrides'],
         'dependency_overrides',
         directory,

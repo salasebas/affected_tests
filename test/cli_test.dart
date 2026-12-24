@@ -5,6 +5,7 @@ import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+part 'dependency_cases.dart';
 part 'explain_cases.dart';
 part 'full_on_cases.dart';
 part 'ignore_cases.dart';
@@ -55,6 +56,7 @@ void main() {
   group('workspace', () => workspaceCases(() => repo));
   group('explain', () => explainCases(() => repo));
   group('pub cache', () => pubCacheCases(() => repo));
+  group('dependencies', () => dependencyCases(() => repo));
   group('relative URIs', () => relativeUriCases(() => repo));
   setUpAll(() async {
     final build = await Directory.systemTemp.createTemp('affected_tests_cli');

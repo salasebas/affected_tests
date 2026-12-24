@@ -10,6 +10,8 @@ import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
+import 'package_scope.dart' show manifestDependencies, readManifest;
+
 class SourceGraph {
   final dependents = <String, Set<String>>{};
   final dependencies = <String, Set<String>>{};
@@ -17,6 +19,7 @@ class SourceGraph {
   final tests = <String>{};
   final testRoots = <String, String>{};
   final dependencyRoots = <String>{};
+  final dependencyManifests = <String>{};
   final missingAlternatives = <String>{};
   final problems = <String>[];
   final parts = <String>{};
@@ -182,28 +185,50 @@ class SourceGraph {
       for (final package in config.packages) {
         if (package.name == name || package.root.scheme != 'file') continue;
         final packageRoot = sourceConfig[package.name]!.root.toFilePath();
-        if (!contains(repository, package.root.toFilePath()) &&
-            !contains(repository, packageRoot)) {
-          continue;
+        if (contains(repository, package.root.toFilePath()) ||
+            contains(repository, packageRoot)) {
+          if (!cached.contains(package.name) ||
+              contains(packageRoot, root) ||
+              contains(p.join(root, 'lib'), packageRoot) ||
+              contains(p.join(root, 'test'), packageRoot)) {
+            graph.problems.add(
+              'Unsupported local dependency: ${package.name}.',
+            );
+            continue;
+          }
+          graph.dependencyRoots.add(packageRoot);
+          final library = Directory.fromUri(
+            sourceConfig[package.name]!.packageUriRoot,
+          );
+          if (await library.exists() &&
+              (!p.equals(await library.resolveSymbolicLinks(), library.path) ||
+                  await library
+                      .list(recursive: true, followLinks: false)
+                      .any((entity) => entity is Link))) {
+            graph.problems.add(
+              'Unsupported symbolic link in dependency: ${package.name}.',
+            );
+          }
         }
-        if (!cached.contains(package.name) ||
-            contains(packageRoot, root) ||
-            contains(p.join(root, 'lib'), packageRoot) ||
-            contains(p.join(root, 'test'), packageRoot)) {
-          graph.problems.add('Unsupported local dependency: ${package.name}.');
-          continue;
+        graph.dependencyManifests.add(p.join(packageRoot, 'pubspec.yaml'));
+        final dependency = await readManifest(packageRoot);
+        if (dependency['name'] != package.name) {
+          throw FormatException(
+            'Package configuration does not match $packageRoot. Run pub get.',
+          );
         }
-        graph.dependencyRoots.add(packageRoot);
-        final library = Directory.fromUri(
-          sourceConfig[package.name]!.packageUriRoot,
+        final dependencies = manifestDependencies(
+          dependency['dependencies'],
+          'dependencies',
+          packageRoot,
         );
-        if (await library.exists() &&
-            (!p.equals(await library.resolveSymbolicLinks(), library.path) ||
-                await library
-                    .list(recursive: true, followLinks: false)
-                    .any((entity) => entity is Link))) {
+        if (dependencies.containsKey(package.name)) {
+          throw FormatException('Package depends on itself: $packageRoot.');
+        }
+        if (dependencies.containsKey(name)) {
           graph.problems.add(
-            'Unsupported symbolic link in dependency: ${package.name}.',
+            'Dependency ${package.name} depends on $name. '
+            'Use --workspace to follow its imports.',
           );
         }
       }

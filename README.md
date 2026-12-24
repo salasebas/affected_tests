@@ -348,6 +348,8 @@ SDK libraries are graph boundaries. In single-package mode, external hosted
 dependencies are also boundaries. So are hosted and Git dependencies in a Pub
 cache inside the repository, if `pubspec.lock` lists them as `hosted` or `git`.
 A change that Git reports in that cache still requires a full plan.
+The CLI does not parse dependencies in this mode, so it requires a full plan when
+one of them [depends on the target package](#dependencies-on-the-target-package).
 Generated Dart files are parsed like other sources. Test helpers and cycles are
 included.
 Parsing uses the owning package's prepared language version. Documentation
@@ -362,6 +364,7 @@ These inputs require a full plan:
 - Dart sources with no mapped dependent test, unresolved directives, and symlinks.
 - Local path dependencies and Dart workspaces in single-package mode. Use `--workspace` to follow prepared packages in the same repository.
 - In single-package mode, a resolved package inside the repository that `pubspec.lock` does not list as `hosted` or `git`, any package that contains the target package or is under its `lib/` or `test/`, or a hosted or Git package with a symbolic link in its `lib/`.
+- In single-package mode, a resolved package whose `pubspec.yaml` lists the target package under `dependencies`.
 - Manifests, lockfiles, overrides, SDK selection, test configuration, and code-generation configuration.
 - Assets, fixtures, goldens, native files, localization inputs, and other paths outside the supported Dart source roots.
 
@@ -386,6 +389,28 @@ Tests under `integration_test/` are never listed in a plan:
   lists only the files in `test/`.
 
 Run `integration_test/` as a separate CI step.
+
+### Dependencies on the target package
+
+A dependency can import the package you are testing. For example, `package:test`
+uses `package:path`, so in a checkout of `path` a test can reach `lib/path.dart`
+through `package:test` alone. This affects packages that their own dependencies
+use, directly or through other packages. Applications are rarely affected.
+The CLI relies on what each dependency declares in its `pubspec.yaml`. If a
+dependency imports the target without declaring it, this mode can miss tests.
+
+Single-package mode returns a `full` plan for every change to such a package:
+
+```json
+{
+  "mode": "full",
+  "reason": "Dependency test_core depends on path. Use --workspace to follow its imports."
+}
+```
+
+[`--workspace`](#select-across-local-packages) follows the imports of
+dependencies and can still select tests. In a repository with other packages,
+add `--package .` to limit the scope to this one and its local dependencies.
 
 ### Runtime dependencies
 
