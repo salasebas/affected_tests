@@ -187,6 +187,7 @@ class SourceGraph {
           continue;
         }
         if (!cached.contains(package.name) ||
+            contains(packageRoot, root) ||
             contains(p.join(root, 'lib'), packageRoot) ||
             contains(p.join(root, 'test'), packageRoot)) {
           graph.problems.add('Unsupported local dependency: ${package.name}.');

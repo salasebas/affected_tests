@@ -172,7 +172,7 @@ void pubCacheCases(Repo Function() currentRepo) {
   });
 
   test(
-    '--ignore cannot hide tracked sources in a cache above --root',
+    'a cache above --root is protected and a package around it stays local',
     () async {
       await resolve(at: hosted, source: 'hosted', ignored: '.dart_tool/\n');
       final root = p.join(repo.path, 'app');
@@ -219,18 +219,16 @@ void pubCacheCases(Repo Function() currentRepo) {
       await configFile.writeAsString(jsonEncode(config));
       await repo.commit();
       await repo.git(['tag', '-f', 'baseline']);
-      await repo.write('lib/cached.dart', 'int cached = 3;\n');
-      final atRepositoryRoot = await repo.call([
-        'select',
-        '--base',
-        'baseline',
-        '--root',
-        root,
-        '--ignore',
-        'lib/**',
-      ]);
-      expect(atRepositoryRoot.exitCode, 65);
-      expect(atRepositoryRoot.stderr, contains('protected input'));
+      for (final (changed, ignored) in [
+        ('app/lib/leaf.dart', 'docs/**'),
+        ('lib/cached.dart', 'lib/**'),
+      ]) {
+        await repo.write(changed, 'int cached = 3;\n');
+        final plan = await repo.plan(['--root', root, '--ignore', ignored]);
+        expect(plan['mode'], 'full', reason: changed);
+        expect(plan['reason'], 'Unsupported local dependency: cached.');
+        await repo.git(['reset', '-q', '--hard', 'baseline']);
+      }
     },
   );
 }

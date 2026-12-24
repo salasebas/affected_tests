@@ -24,9 +24,7 @@ Future<Map<String, Object>> selectPlan(
     packageRoots: {
       directory,
       ...graph.dependencyRoots.where(
-        (root) =>
-            p.equals(changes.repository, root) ||
-            p.isWithin(changes.repository, root),
+        (root) => p.isWithin(changes.repository, root),
       ),
     },
     sources: [
