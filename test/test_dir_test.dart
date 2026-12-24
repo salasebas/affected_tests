@@ -529,21 +529,40 @@ void main() {
     },
   );
 
-  test('a package nested in a named directory requires a full plan', () async {
+  test('a package nested in a named directory keeps its tests', () async {
     await nestedPackage('tests/child');
     await repo.write('tests/shared.dart', 'int shared = 1;');
-    await repo.write(
+    await repo.write('tests/unrelated_test.dart', 'void main() {}');
+    for (final test in [
       'tests/a_test.dart',
-      "import 'shared.dart'; void main() {}",
-    );
-    await repo.write(
       'tests/child/b_test.dart',
-      "import '../shared.dart'; void main() {}",
-    );
+      'tests/child/test/c_test.dart',
+      'tests/child/tests/d_test.dart',
+    ]) {
+      final shared = p.posix.relative(
+        'tests/shared.dart',
+        from: p.posix.dirname(test),
+      );
+      await repo.write(test, "import '$shared'; void main() {}");
+    }
     await baseline();
+    Future<Map<String, dynamic>> plan() =>
+        repo.plan(['--workspace', '--test-dir', 'tests']);
+
     await repo.write('tests/shared.dart', 'int shared = 2;');
-    final plan = await repo.plan(['--workspace', '--test-dir', 'tests']);
-    expect(plan['mode'], 'full');
-    expect(plan['reason'], contains('contains another package'));
+    final selected = await plan();
+    expect(selected['mode'], 'selected');
+    expect((selected['packages'] as List).map((p) => (p as Map)['tests']), [
+      [
+        'tests/a_test.dart',
+        'tests/child/b_test.dart',
+        'tests/child/test/c_test.dart',
+      ],
+      ['tests/d_test.dart'],
+    ]);
+    await repo.git(['reset', '--hard', 'baseline']);
+
+    await repo.write('tests/child/test/c_test.dart', 'void main() {}');
+    expect((await plan())['mode'], 'full');
   });
 }

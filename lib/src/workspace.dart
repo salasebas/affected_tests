@@ -40,8 +40,6 @@ Future<Map<String, Object>> selectWorkspace(
     }
   }
   final scopedRoots = [for (final package in packages) package.root];
-  final hidesNestedTests =
-      !testDirectory.isStandard && testDirectory.containsPackage(scopedRoots);
   testDirectory = await testDirectory.forPackages(scopedRoots);
   final graphs = <String, SourceGraph>{};
   final consumerGraphs = <String, SourceGraph>{};
@@ -133,9 +131,6 @@ Future<Map<String, Object>> selectWorkspace(
   var reason =
       changes.fullReason(fullOn, ignored) ??
       (scope.problems.isNotEmpty ? scope.problems.first : null) ??
-      (hidesNestedTests
-          ? 'Test directory ${testDirectory.name}/ contains another package.'
-          : null) ??
       (packages
           .where((package) => consumerGraphs.containsKey(package.name))
           .expand(
