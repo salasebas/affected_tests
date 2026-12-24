@@ -173,11 +173,16 @@ Future<Map<String, Object>> selectWorkspace(
         !testDirectory.isSource(local) ||
         !local.endsWith('.dart') ||
         p.posix.basename(local) == 'flutter_test_config.dart' ||
-        local
-            .split('/')
-            .any(
-              (part) => const ['assets', 'goldens', 'fixtures'].contains(part),
-            )) {
+        [
+          owner.root,
+          for (final package in packages)
+            if (p.isWithin(p.join(package.root, testDirectory.name), absolute))
+              package.root,
+        ].any(
+          (root) => p
+              .split(p.relative(absolute, from: root))
+              .any(const ['assets', 'goldens', 'fixtures'].contains),
+        )) {
       reason ??=
           'Global input or path outside supported package sources: $path.';
     } else if (affected([absolute]).isEmpty && !reachesOtherTests(absolute)) {

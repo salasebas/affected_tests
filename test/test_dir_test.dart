@@ -619,4 +619,22 @@ void main() {
       expect(plan['reason'], contains('resolves its dependencies separately'));
     });
   }
+
+  for (final directory in ['test', 'tests']) {
+    test('a package in $directory/fixtures/ requires a full plan', () async {
+      await nestedPackage('$directory/fixtures/child');
+      await repo.write(
+        '$directory/a_test.dart',
+        "import 'fixtures/child/lib/child.dart'; void main() {}",
+      );
+      await baseline();
+      await repo.write(
+        '$directory/fixtures/child/lib/child.dart',
+        'int child = 2;',
+      );
+      final plan = await repo.plan(['--workspace', '--test-dir', directory]);
+      expect(plan['mode'], 'full');
+      expect(plan['reason'], startsWith('Global input'));
+    });
+  }
 }
