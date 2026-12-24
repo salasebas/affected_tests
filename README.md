@@ -47,8 +47,8 @@ Changes are the commits since the merge base of `--base` and `HEAD`, plus staged
 unstaged, and untracked files that Git does not ignore. `changed_files` is relative
 to the repository and `tests` to the package.
 
-A `full` plan lists every test file, and `reason` says what required it. A `selected`
-plan can be empty. Its `reason` then says why no test needs to run.
+A `full` plan means that you need to run the whole directory, not only the files it
+lists. Its `reason` says what required it. A `selected` plan can be empty. Its `reason` then says why no test needs to run.
 
 **Risk:** plans list only `*_test.dart` files. If `dart_test.yaml` sets another
 `filename`, selection misses those files, so run the whole suite instead.
@@ -106,7 +106,8 @@ affected_tests run --base origin/main --test-dir integration_test -- flutter tes
 - `flutter_test_config.dart`, and Dart files in directories named `fixtures`,
   `goldens`, or `assets`.
 - Dart sources that no test reaches, imports that do not resolve, and symbolic
-  links.
+  links. In an unselected test directory, imports and links count only if a selected
+  test needs them.
 - Without `--workspace`: path dependencies, Dart workspaces, and dependencies that
   [depend on your package](#dependencies-on-your-package).
 
