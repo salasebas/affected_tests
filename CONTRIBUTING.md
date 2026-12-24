@@ -56,5 +56,5 @@ and published to pub.dev with
 - **Merge settings:** squash merge only, with the PR title as the commit title.
 - **pub.dev:** publish the first version manually with `dart pub publish`, because
   automated publishing can only be enabled on an existing package. Then the package's **Admin** tab enables automated publishing from GitHub Actions
-  for `salasebas/dart_affected`, tag pattern `v{{version}}`, and requires the
+  for `salasebas/affected_tests`, tag pattern `v{{version}}`, and requires the
   `pub.dev` environment.

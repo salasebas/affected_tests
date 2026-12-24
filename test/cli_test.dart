@@ -72,7 +72,7 @@ void main() {
     expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
   });
   setUp(() async {
-    repo = Repo(await Directory.systemTemp.createTemp('dart affected '));
+    repo = Repo(await Directory.systemTemp.createTemp('affected tests '));
     await repo.git(['init', '-q']);
     await repo.git(['config', 'user.email', 'fixture@example.invalid']);
     await repo.git(['config', 'user.name', 'Fixture']);
@@ -733,7 +733,7 @@ void main() { test('$name', () async { await Future<void>.delayed(const Duration
     'waits for failed workers and preserves their exit status and history',
     () async {
       final build = await Directory.systemTemp.createTemp(
-        'dart affected worker ',
+        'affected tests worker ',
       );
       addTearDown(() => build.delete(recursive: true));
       final source = File(p.join(build.path, 'worker.dart'));

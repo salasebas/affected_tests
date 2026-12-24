@@ -1,6 +1,6 @@
 # affected_tests
 
-[![CI](https://github.com/salasebas/dart_affected/actions/workflows/ci.yml/badge.svg)](https://github.com/salasebas/dart_affected/actions/workflows/ci.yml)
+[![CI](https://github.com/salasebas/affected_tests/actions/workflows/ci.yml/badge.svg)](https://github.com/salasebas/affected_tests/actions/workflows/ci.yml)
 [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
 
 Run the Dart and Flutter tests your Git change can reach.
@@ -14,23 +14,23 @@ The CLI builds a dependency graph from your current `lib/` and `test/` sources.
 It follows imports, exports, parts, and every conditional branch, then selects
 the tests that reach a changed file. It does not need an earlier test run.
 
-**Status:** working v1, not yet published to pub.dev. Prepared local packages can
-opt into `--workspace`. Unknown inputs stop execution or require a full run.
+Prepared local packages can opt into `--workspace`. Unknown inputs stop
+execution or require a full run.
 
-## Install from source
+## Install
 
 Requires Git and Dart 3.8 or later. Flutter packages also need Flutter.
 Activate with a Dart SDK at least as new as the target package's language version.
 
 ```sh
-dart pub global activate --source git https://github.com/salasebas/dart_affected.git
+dart pub global activate affected_tests
 ```
 
 Add the [pub cache's executable directory](https://dart.dev/tools/pub/cmd/pub-global#running-a-script-from-your-path)
 to your `PATH`. Run `dart pub get` or `flutter pub get` in the target package
 before selection. The CLI reads its package configuration without changing it.
 
-To use a local checkout:
+To use a local checkout of this repository:
 
 ```sh
 dart pub get
@@ -417,7 +417,7 @@ add `--package .` to limit the scope to this one and its local dependencies.
 This is a file dependency graph. It does not resolve symbols or infer runtime
 file access. Changes to runtime inputs must remain visible to Git.
 Runtime dependencies on changed Dart source can also be hidden. The
-[public consumer experiment](https://github.com/salasebas/dart_affected/blob/36f4416bb2a9ef2d193228498aaf72a850cab90d/bench/crystalball-pilot.md#failure-comparison)
+[public consumer experiment](https://github.com/salasebas/affected_tests/blob/36f4416bb2a9ef2d193228498aaf72a850cab90d/bench/crystalball-pilot.md#failure-comparison)
 found a failing test that starts a Dart child process without importing its
 code. The selector does not detect that gap. Name the inputs that such tests
 reach at runtime with `--full-on`, a repeatable option of `select` and `run`:
