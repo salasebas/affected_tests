@@ -177,6 +177,10 @@ failing status. A full plan runs it in every package, so the command must work i
 packages without tests. With a `--test-dir` other than `test`, packages without
 that directory are skipped, and a package nested inside it requires a full plan.
 
+If a package is nested inside another package's `test/`, the tests in its own `test/`
+run from the nested package. Its other tests run from the outer package, as they do
+with `dart test`.
+
 ## Run in parallel
 
 Timed runs order files by how long they took before. They are opt in and support one

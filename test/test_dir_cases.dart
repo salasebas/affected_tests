@@ -425,8 +425,20 @@ void testDirCases(Repo Function() currentRepo) {
       await repo.git(['reset', '--hard', 'baseline']);
     }
 
+    Future<void> expectChildChangeSelects(List<List<String>> tests) async {
+      await repo.write('test/child/lib/child.dart', 'int child = 2;');
+      final plan = await repo.plan(['--workspace']);
+      expect(plan['mode'], 'selected');
+      expect((plan['packages'] as List).map((p) => (p as Map)['tests']), tests);
+      await repo.git(['reset', '--hard', 'baseline']);
+    }
+
+    const outerTests = [
+      'test/child/e2e/b_test.dart',
+      'test/child/integration_test/a_test.dart',
+    ];
     await expectFull('test/child/integration_test/a_test.dart');
-    await expectFull('test/child/lib/child.dart');
+    await expectChildChangeSelects([outerTests, []]);
     await repo.write(
       'test/child/test/consumer_test.dart',
       "import '../integration_test/a_test.dart'; void main() {}",
@@ -438,7 +450,10 @@ void testDirCases(Repo Function() currentRepo) {
       "import '../test/child/lib/child.dart'; void main() {}",
     );
     await baseline();
-    await expectFull('test/child/lib/child.dart');
+    await expectChildChangeSelects([
+      outerTests,
+      ['test/consumer_test.dart'],
+    ]);
   });
 
   test('a test/ link to another package does not hide its changes', () async {

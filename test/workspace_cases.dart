@@ -356,6 +356,67 @@ resolution: workspace
     },
   );
 
+  test(
+    'tests of a package nested in test/ run from the outer package',
+    () async {
+      await repo.write(
+        'pubspec.yaml',
+        'name: fixture\nenvironment:\n  sdk: ^3.8.0\nworkspace: [test/nested]\n',
+      );
+      await repo.write(
+        'test/nested/pubspec.yaml',
+        'name: nested\nenvironment:\n  sdk: ^3.8.0\nresolution: workspace\n',
+      );
+      final configFile = File(
+        p.join(repo.path, '.dart_tool/package_config.json'),
+      );
+      final config =
+          jsonDecode(await configFile.readAsString()) as Map<String, dynamic>;
+      (config['packages'] as List).add({
+        'name': 'nested',
+        'rootUri': Directory(p.join(repo.path, 'test/nested')).uri.toString(),
+        'packageUri': 'lib/',
+        'languageVersion': '3.8',
+      });
+      await configFile.writeAsString(jsonEncode(config));
+      await repo.write('test/leaf_test.dart', '''
+import 'package:fixture/leaf.dart';
+import 'package:test/test.dart';
+void main() => test('leaf', () => expect(value, isPositive));
+''');
+      for (final path in [
+        'nested_test.dart',
+        'lib/library_test.dart',
+        'integration_test/device_test.dart',
+        'test/own_test.dart',
+      ]) {
+        await repo.write('test/nested/$path', '''
+import 'package:fixture/leaf.dart';
+import 'package:test/test.dart';
+void main() => test('nested', () => expect(value, 1));
+''');
+      }
+      await repo.write('test/nested/unrelated_test.dart', 'void main() {}');
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('lib/leaf.dart', 'int value = 2;');
+
+      final result = await call();
+      expect(packages(result).map((p) => p['tests']), [
+        [
+          'test/leaf_test.dart',
+          'test/nested/integration_test/device_test.dart',
+          'test/nested/lib/library_test.dart',
+          'test/nested/nested_test.dart',
+        ],
+        ['test/own_test.dart'],
+      ]);
+      final plan = jsonDecode(result.stdout as String) as Map;
+      expect(plan['mode'], 'selected');
+      expect(plan['total_tests'], 7);
+    },
+  );
+
   test('independent nested packages keep their own language version', () async {
     await repo.write(
       'pubspec.yaml',
