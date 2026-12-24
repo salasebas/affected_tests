@@ -40,4 +40,5 @@ jobs:
       - run: dart pub get
       # `dart test` exits with an error when there are no test files.
       - if: hashFiles('test/**/*_test.dart') != ''
-        run: dart test
+        # Suites mostly wait for Git and CLI processes, so use every runner core.
+        run: dart test --concurrency=4
