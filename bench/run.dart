@@ -2,268 +2,375 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
 
-import 'src/execution.dart';
+const repetitions = 3;
+const historyLength = 10;
 
-const fixtures = [
-  (
-    name: 'args',
-    repository: 'https://github.com/dart-lang/core.git',
-    revision: 'fa0c6b77d67b6837eb2891e251c40cdfbeab1f4d',
-    package: 'pkgs/args',
-    runner: 'dart',
-    leaf: 'lib/src/arg_parser.dart',
-    before: 'bool allowTrailingOptions = true',
-    after: 'bool allowTrailingOptions = false',
-    test: 'test/args_test.dart',
-    restoreAfterPubGet: <String>[],
-  ),
-  (
-    name: 'appflowy_editor',
-    repository: 'https://github.com/AppFlowy-IO/appflowy-editor.git',
-    revision: '01eccc6ee36bd07698bd80915289fe7070478cd2',
-    package: '.',
-    runner: 'flutter',
-    leaf: 'lib/src/core/document/path.dart',
-    before: '..add(last + 1);',
-    after: '..add(last + 2);',
-    test: 'test/core/document/path_test.dart',
-    restoreAfterPubGet: [
-      'analysis_options.yaml',
-      'example/analysis_options.yaml',
-    ],
-  ),
-];
+class Project {
+  const Project({
+    required this.name,
+    required this.repository,
+    required this.revision,
+    required this.package,
+    required this.runner,
+    required this.source,
+    required this.before,
+    required this.after,
+    required this.test,
+  });
 
-Future<void> main(List<String> args) async {
-  final fixtureNames = fixtures.map((fixture) => fixture.name).toList();
-  if (args.length > 2 ||
-      (args.isNotEmpty && int.tryParse(args.first) == null) ||
-      (args.length == 2 && !fixtureNames.contains(args[1]))) {
-    stderr.writeln(
-      'Usage: dart run bench/run.dart [repetitions] [${fixtureNames.join('|')}]',
+  final String name;
+  final String repository;
+  final String revision;
+  final String package;
+  final String runner;
+  final String source;
+  final String before;
+  final String after;
+  final String test;
+
+  String get checkout => p.absolute('build', 'bench', '.cache', name);
+  String get root => p.normalize(p.join(checkout, package));
+}
+
+const args = Project(
+  name: 'args',
+  repository: 'https://github.com/dart-lang/core.git',
+  revision: 'fa0c6b77d67b6837eb2891e251c40cdfbeab1f4d',
+  package: 'pkgs/args',
+  runner: 'dart',
+  source: 'lib/src/arg_parser.dart',
+  before: 'bool allowTrailingOptions = true',
+  after: 'bool allowTrailingOptions = false',
+  test: 'test/args_test.dart',
+);
+
+const editor = Project(
+  name: 'appflowy_editor',
+  repository: 'https://github.com/AppFlowy-IO/appflowy-editor.git',
+  revision: '01eccc6ee36bd07698bd80915289fe7070478cd2',
+  package: '.',
+  runner: 'flutter',
+  source: 'lib/src/core/document/path.dart',
+  before: '..add(last + 1);',
+  after: '..add(last + 2);',
+  test: 'test/core/document/path_test.dart',
+);
+
+final selector = p.absolute('build', 'bench', 'selector');
+
+Future<String> run(String executable, List<String> args, String cwd) async {
+  final result = await Process.run(executable, args, workingDirectory: cwd);
+  if (result.exitCode != 0) {
+    throw StateError(
+      '$executable ${args.join(' ')}\n${result.stdout}\n${result.stderr}',
     );
+  }
+  return result.stdout as String;
+}
+
+Future<String> git(Project project, List<String> args) => run('git', [
+  '--git-dir=${p.join(project.checkout, '.git')}',
+  '--work-tree=${project.checkout}',
+  ...args,
+], project.checkout);
+
+Future<void> fetch(Project project) async {
+  if (!Directory(p.join(project.checkout, '.git')).existsSync()) {
+    await Directory(project.checkout).create(recursive: true);
+    await git(project, ['init', '--quiet']);
+    if (project.package != '.') {
+      await git(project, ['sparse-checkout', 'set', project.package]);
+    }
+  }
+  final known = await Process.run('git', [
+    '--git-dir=${p.join(project.checkout, '.git')}',
+    'cat-file',
+    '-e',
+    '${project.revision}^{commit}',
+  ]);
+  if (known.exitCode != 0) {
+    await git(project, [
+      'fetch',
+      '--quiet',
+      '--depth=${historyLength + 1}',
+      project.repository,
+      project.revision,
+    ]);
+  }
+}
+
+Future<void> checkout(Project project, String revision) async {
+  await git(project, ['checkout', '--quiet', '--force', '--detach', revision]);
+  final manifest = await File(
+    p.join(project.root, 'pubspec.yaml'),
+  ).readAsString();
+  final resolved = File(
+    p.join(project.root, '.dart_tool', 'bench_resolved_pubspec.yaml'),
+  );
+  if (!resolved.existsSync() || await resolved.readAsString() != manifest) {
+    await run(project.runner, ['pub', 'get'], project.root);
+    await resolved.writeAsString(manifest);
+    await git(project, ['checkout', '--quiet', '--force', revision]);
+  }
+  final status = await git(project, ['status', '--porcelain']);
+  if (status.isNotEmpty) throw StateError('${project.name} is dirty:\n$status');
+}
+
+double median(List<double> values) =>
+    (values.toList()..sort())[values.length ~/ 2];
+
+Future<({Map<String, dynamic> plan, double ms})> select(
+  Project project,
+  String base,
+) async {
+  final times = <double>[];
+  late String output;
+  for (var i = 0; i < repetitions; i++) {
+    final watch = Stopwatch()..start();
+    output = await run(selector, [
+      'select',
+      '--base',
+      base,
+      '--root',
+      project.root,
+    ], project.root);
+    times.add(watch.elapsedMicroseconds / 1000);
+  }
+  return (plan: jsonDecode(output) as Map<String, dynamic>, ms: median(times));
+}
+
+Future<({double ms, Set<String> failures})> runTests(
+  Project project,
+  List<String> paths, {
+  required int files,
+  required bool passes,
+}) async {
+  final watch = Stopwatch()..start();
+  final result = await Process.run(project.runner, [
+    'test',
+    if (project.runner == 'flutter') '--no-pub',
+    '--reporter=json',
+    ...paths,
+  ], workingDirectory: project.root);
+  final ms = watch.elapsedMicroseconds / 1000;
+  final suites = <int, String>{};
+  final tests = <int, String>{};
+  final failures = <String>{};
+  var done = false;
+  for (final line in const LineSplitter().convert(result.stdout as String)) {
+    if (!line.startsWith('{')) continue;
+    final event = jsonDecode(line) as Map<String, dynamic>;
+    switch (event['type']) {
+      case 'suite':
+        final suite = event['suite'] as Map<String, dynamic>;
+        suites[suite['id'] as int] = p.relative(
+          p.join(project.root, suite['path'] as String),
+          from: project.root,
+        );
+      case 'testStart':
+        final test = event['test'] as Map<String, dynamic>;
+        tests[test['id'] as int] =
+            '${suites[test['suiteID']]}: ${test['name']}';
+      case 'error':
+        failures.add(tests[event['testID']]!);
+      case 'done':
+        done = true;
+    }
+  }
+  final ran = suites.values.toSet();
+  if (!done ||
+      ran.length != files ||
+      !ran.containsAll(paths) ||
+      passes != (result.exitCode == 0) ||
+      passes != failures.isEmpty) {
+    throw StateError(
+      '${project.name}: exit ${result.exitCode}, ${ran.length}/$files files, '
+      'failures $failures\n${result.stderr}',
+    );
+  }
+  return (ms: ms, failures: failures);
+}
+
+Future<Map<String, Object?>> compare(
+  Project project,
+  String name,
+  String path,
+  String Function(String) edit, {
+  required int pairs,
+  required bool passes,
+}) async {
+  final file = File(p.join(project.root, path));
+  final original = await file.readAsString();
+  final edited = edit(original);
+  if (edited == original) throw StateError('$path no longer matches the edit.');
+  await file.writeAsString(edited);
+  try {
+    final (:plan, :ms) = await select(project, project.revision);
+    final selected = (plan['tests'] as List).cast<String>();
+    if (plan['mode'] != 'selected' || !selected.contains(project.test)) {
+      throw StateError('Unexpected $name plan: $plan');
+    }
+    final total = plan['total_tests'] as int;
+    final selectedTimes = <double>[];
+    final completeTimes = <double>[];
+    late Set<String> failures;
+    Future<Set<String>> measure(List<String> paths, List<double> times) async {
+      final result = await runTests(
+        project,
+        paths,
+        files: paths.isEmpty ? total : paths.length,
+        passes: passes,
+      );
+      times.add(result.ms);
+      return result.failures;
+    }
+
+    for (var i = 0; i < pairs; i++) {
+      final order = [(selected, selectedTimes), (<String>[], completeTimes)];
+      final results = [
+        for (final (paths, times) in i.isEven ? order : order.reversed)
+          await measure(paths, times),
+      ];
+      failures = results.first;
+      if (failures.length != results.last.length ||
+          !failures.containsAll(results.last)) {
+        throw StateError('Selected and complete failures differ: $results');
+      }
+    }
+    return {
+      'project': project.name,
+      'case': name,
+      'selected': selected.length,
+      'total': total,
+      'pairs': pairs,
+      'selector_ms': ms.round(),
+      'selected_tests_ms': median(selectedTimes).round(),
+      'complete_tests_ms': median(completeTimes).round(),
+      'failures': failures.toList()..sort(),
+    };
+  } finally {
+    await file.writeAsString(original);
+  }
+}
+
+Future<List<Map<String, Object?>>> history(Project project) async {
+  final commits = LineSplitter.split(
+    await git(project, [
+      'rev-list',
+      '--first-parent',
+      '--reverse',
+      '--max-count=$historyLength',
+      project.revision,
+    ]),
+  );
+  final rows = <Map<String, Object?>>[];
+  for (final commit in commits) {
+    await checkout(project, commit);
+    final (:plan, :ms) = await select(project, '$commit^');
+    rows.add({
+      'project': project.name,
+      'commit': commit,
+      'mode': plan['mode'],
+      'reason': plan['reason'],
+      'selected': (plan['tests'] as List).length,
+      'total': plan['total_tests'],
+      'selector_ms': ms.round(),
+    });
+  }
+  return rows;
+}
+
+void report(
+  List<Map<String, Object?>> plans,
+  List<Map<String, Object?>> tests,
+) {
+  stdout.writeln('| Commit | Plan | Files | Selector |');
+  stdout.writeln('| --- | --- | ---: | ---: |');
+  for (final row in plans) {
+    stdout.writeln(
+      '| `${(row['commit'] as String).substring(0, 7)}` | ${row['mode']} | '
+      '${row['selected']}/${row['total']} | ${row['selector_ms']} ms |',
+    );
+  }
+  stdout.writeln('\n| Case | Files | Selector + tests | Complete suite |');
+  stdout.writeln('| --- | ---: | ---: | ---: |');
+  String seconds(int ms) => '${(ms / 1000).toStringAsFixed(1)} s';
+  for (final row in tests) {
+    final workflow =
+        (row['selector_ms'] as int) + (row['selected_tests_ms'] as int);
+    stdout.writeln(
+      '| ${row['project']}, ${row['case']} | '
+      '${row['selected']}/${row['total']} | ${seconds(workflow)} | '
+      '${seconds(row['complete_tests_ms'] as int)} |',
+    );
+  }
+}
+
+Future<void> main(List<String> arguments) async {
+  final suites = arguments.contains('--suites');
+  if (arguments.length != (suites ? 1 : 0)) {
+    stderr.writeln('Usage: dart run bench/run.dart [--suites]');
     exitCode = 64;
     return;
   }
-  final repetitions = args.isEmpty ? 1 : int.parse(args.first);
-  if (repetitions < 1) throw ArgumentError('Repetitions must be positive.');
-  final project = Directory.current.path;
-  final snapshot =
-      jsonDecode(
-            await File(p.join(project, 'bench/results.json')).readAsString(),
-          )
-          as Map<String, dynamic>;
-  final temporaryDirectory = await Directory.systemTemp.createTemp(
-    'dart_affected_bench_',
-  );
-  final temp = Directory(await temporaryDirectory.resolveSymbolicLinks());
-  final rows = <Map<String, Object?>>[];
-  final metadata = <String, Object>{};
-  try {
-    final executable = p.join(
-      temp.path,
-      Platform.isWindows ? 'selector.exe' : 'selector',
-    );
-    await command(Platform.resolvedExecutable, [
+  final watch = Stopwatch()..start();
+  await Directory(p.dirname(selector)).create(recursive: true);
+  await Future.wait([
+    run(Platform.resolvedExecutable, [
       'compile',
       'exe',
       'bin/dart_affected.dart',
       '-o',
-      executable,
-    ], project);
-    for (final fixture in fixtures.where(
-      (fixture) => args.length < 2 || fixture.name == args[1],
-    )) {
-      stderr.writeln('Preparing ${fixture.name} at ${fixture.revision}');
-      final checkout = await Directory(
-        p.join(temp.path, fixture.name),
-      ).create();
-      Future<ProcessResult> git(List<String> args) =>
-          command('git', args, checkout.path);
-      await git(['init', '-q']);
-      await git(['remote', 'add', 'origin', fixture.repository]);
-      if (fixture.package != '.') {
-        await git(['sparse-checkout', 'init', '--cone']);
-        await git(['sparse-checkout', 'set', fixture.package]);
-      }
-      await git([
-        'fetch',
-        '--quiet',
-        '--depth=1',
-        '--filter=blob:none',
-        'origin',
-        fixture.revision,
-      ]);
-      await git(['checkout', '--quiet', '--detach', 'FETCH_HEAD']);
-      final root = p.normalize(
-        p.joinAll([checkout.path, ...fixture.package.split('/')]),
-      );
-      await command(fixture.runner, ['pub', 'get'], root);
-      if (fixture.restoreAfterPubGet.isNotEmpty) {
-        await git(['restore', '--', ...fixture.restoreAfterPubGet]);
-      }
-      final runnerVersion = await command(fixture.runner, ['--version'], root);
-      final lock =
-          loadYaml(await File(p.join(root, 'pubspec.lock')).readAsString())
-              as YamlMap;
-      final packages = lock['packages'] as YamlMap;
-      metadata[fixture.name] = {
-        'revision': fixture.revision,
-        'restored_after_pub_get': fixture.restoreAfterPubGet,
-        'runner_version': (runnerVersion.stdout as String).trim(),
-        'dependency_versions': {
-          for (final entry in packages.entries)
-            entry.key as String: (entry.value as YamlMap)['version'],
-        },
-      };
-      Future<Map<String, dynamic>> select() async {
-        final result = await command(executable, [
-          'select',
-          '--base',
-          fixture.revision,
-          '--root',
-          root,
-        ], root);
-        return jsonDecode(result.stdout as String) as Map<String, dynamic>;
-      }
+      selector,
+    ], Directory.current.path),
+    fetch(args),
+    fetch(editor),
+  ]);
 
-      final clean = await select();
-      if (clean['mode'] != 'selected' || (clean['tests'] as List).isNotEmpty) {
-        throw StateError('Fixture must start with a known empty plan: $clean');
-      }
-      final testArgs = [
-        'test',
-        if (fixture.runner == 'flutter') '--no-pub',
-        '--reporter',
-        'json',
-      ];
-      double median(List<double> values) {
-        values.sort();
-        final middle = values.length ~/ 2;
-        return values.length.isOdd
-            ? values[middle]
-            : (values[middle - 1] + values[middle]) / 2;
-      }
-
-      final baseline = await runTests(
-        fixture.runner,
-        testArgs,
-        root,
-        shouldPass: true,
-      );
-      final leaf = File(p.join(root, fixture.leaf));
-      final original = await leaf.readAsString();
-      if (!original.contains(fixture.before)) {
-        throw StateError('Regression target changed.');
-      }
-      final testFile = File(p.join(root, fixture.test));
-      final originalTest = await testFile.readAsString();
-      final manifest = File(p.join(root, 'pubspec.yaml'));
-      final originalManifest = await manifest.readAsString();
-      for (final scenario in [
-        'clean',
-        'leaf',
-        'test',
-        'global',
+  final plans = await history(editor);
+  await checkout(args, args.revision);
+  final tests = [
+    for (final project in [args, if (suites) editor]) ...[
+      await compare(
+        project,
+        'test edit',
+        project.test,
+        (source) => '$source\n',
+        pairs: project == args ? repetitions : 1,
+        passes: true,
+      ),
+      await compare(
+        project,
         'regression',
-      ]) {
-        await leaf.writeAsString(original);
-        await testFile.writeAsString(originalTest);
-        await manifest.writeAsString(originalManifest);
-        switch (scenario) {
-          case 'leaf':
-            await leaf.writeAsString('$original\n');
-          case 'test':
-            await testFile.writeAsString('$originalTest\n');
-          case 'global':
-            await manifest.writeAsString('$originalManifest\n');
-          case 'regression':
-            await leaf.writeAsString(
-              original.replaceFirst(fixture.before, fixture.after),
-            );
-        }
-        final times = <double>[];
-        Map<String, dynamic>? plan;
-        for (var i = 0; i < repetitions; i++) {
-          final watch = Stopwatch()..start();
-          plan = await select();
-          times.add(watch.elapsedMicroseconds / 1000);
-        }
-        final selected = (plan!['tests'] as List).cast<String>();
-        if (plan['mode'] != (scenario == 'global' ? 'full' : 'selected') ||
-            (scenario == 'clean' ? selected.isNotEmpty : selected.isEmpty)) {
-          throw StateError('Unexpected $scenario plan: $plan');
-        }
-        if ((scenario == 'leaf' ||
-                scenario == 'regression' ||
-                scenario == 'test') &&
-            !selected.contains(fixture.test)) {
-          throw StateError('Expected ${fixture.test} in $scenario plan.');
-        }
-        double? selectedMs;
-        double? fullMs;
-        Set<String>? failures;
-        if (scenario == 'leaf' ||
-            scenario == 'test' ||
-            scenario == 'regression') {
-          final selectedTimes = <double>[];
-          final fullTimes = <double>[];
-          for (var i = 0; i < repetitions; i++) {
-            final targeted = await runTests(
-              fixture.runner,
-              [...testArgs, ...selected],
-              root,
-              shouldPass: scenario != 'regression',
-            );
-            final full = await runTests(
-              fixture.runner,
-              testArgs,
-              root,
-              shouldPass: scenario != 'regression',
-            );
-            if (targeted.failures.length != full.failures.length ||
-                !targeted.failures.containsAll(full.failures)) {
-              throw StateError(
-                'Selected and full failures differ: ${targeted.failures} / ${full.failures}',
-              );
-            }
-            selectedTimes.add(targeted.ms);
-            fullTimes.add(full.ms);
-            failures = full.failures;
-          }
-          selectedMs = median(selectedTimes);
-          fullMs = median(fullTimes);
-        }
-        rows.add({
-          'fixture': fixture.name,
-          'scenario': scenario,
-          'mode': plan['mode'],
-          'reason': plan['reason'],
-          'selected_files': selected,
-          'total_tests': plan['total_tests'],
-          'repetitions': repetitions,
-          'selector_ms': median(times),
-          'selector_samples_ms': times,
-          'selected_test_ms': selectedMs,
-          'full_test_ms': fullMs,
-          'failed_tests': failures?.toList()?..sort(),
-          'baseline_test_ms': baseline.ms,
-        });
-        stderr.writeln(
-          '${fixture.name}: $scenario ${selected.length}/${plan['total_tests']} ${median(times).toStringAsFixed(1)} ms',
-        );
-      }
-    }
-    snapshot.addAll({
-      'platform': Platform.operatingSystem,
-      'dart': Platform.version,
-      'fixtures': metadata,
-      'results': rows,
-    });
-    stdout.writeln(const JsonEncoder.withIndent('  ').convert(snapshot));
-  } finally {
-    await temp.delete(recursive: true);
-  }
+        project.source,
+        (source) => source.replaceFirst(project.before, project.after),
+        pairs: project == args ? repetitions : 1,
+        passes: false,
+      ),
+    ],
+  ];
+
+  final project = Directory.current.path;
+  final selectorCommit = await run('git', [
+    'log',
+    '-1',
+    '--format=%H',
+    '--',
+    'bin',
+    'lib',
+    'pubspec.yaml',
+  ], project);
+  final flutter = await run('flutter', ['--version'], project);
+  final output = File(p.join('build', 'bench', 'results.json'));
+  final results = const JsonEncoder.withIndent('  ').convert({
+    'selector': selectorCommit.trim(),
+    'dart': Platform.version,
+    'flutter': const LineSplitter().convert(flutter).first,
+    'plans': plans,
+    'tests': tests,
+  });
+  await output.writeAsString('$results\n');
+  report(plans, tests);
+  stderr.writeln('Wrote ${output.path} in ${watch.elapsed.inSeconds} s.');
 }

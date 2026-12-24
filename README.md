@@ -237,8 +237,7 @@ Timing-report and cache-write warnings do not change a successful runner status.
 All started workers are awaited. If several fail, the first nonzero status in
 group order becomes the command's exit status.
 
-See [implementation research](bench/timing-research.md) and the
-[execution benchmark](bench/balance.md) for sources, overhead, and measured limits.
+See the [findings](bench/findings.md) for sources, overhead, and measured limits.
 Extra shards remain opt in until a real suite shows a repeatable end-to-end gain.
 
 ## Selection boundaries
@@ -276,28 +275,19 @@ suites with these runtime dependencies.
 
 ## Benchmarks
 
-The [benchmark](bench/README.md) uses pinned checkouts of Dart's `args`
-and AppFlowy Editor's 196-file Flutter test suite. It measures selector time
-separately from tests and checks that selected and full runs detect the same
-injected failures.
-
-The source edits select 9/10 Dart test files and 181/196 Flutter test files.
-A test-only edit selects one file. Fewer files do not guarantee a faster run.
-The results include process startup and show the cost of selection, including
-cases where it does not pay off.
-
-The separate [consumer pilot](bench/consumer.md) checks five ordinary upstream
-AppFlowy Editor changes against independent complete runs, then recommends
-whether to adopt selection for that project.
-
 ```sh
 dart run bench/run.dart
 ```
 
-See the [local-package benchmark](bench/local-packages.md) for an additional
-public dependency setup, [selection research](bench/selection-research.md) for
-related tools, and the [coverage experiment](bench/coverage.md) for the limits of
-runtime dependency evidence. Coverage does not remove tests from selection.
+The [benchmark](bench/README.md) takes about 30 seconds. It plans ten real
+AppFlowy Editor changes and checks that selected and complete runs of a small
+suite catch the same injected bug. Add `--suites` to run AppFlowy Editor's
+196 test files too.
+
+Source changes there select about 92% of the test files, while editing one test
+selects only that file. Fewer files do not guarantee a faster run, so check the
+plans of your own changes first. The [findings](bench/findings.md) summarize
+longer studies of speed, coverage and other tools.
 
 ## Development
 
@@ -311,7 +301,7 @@ dart pub publish --dry-run
 
 CLI tests use real temporary Git repositories and a compiled executable.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the pull request and release process.
-See [bench/README.md](bench/README.md#implementation-sources) for the parser APIs
+See the [findings](bench/findings.md#sources-for-the-v1-design) for the parser APIs
 and Dart prior art evaluated for v1.
 
 ## License

@@ -1,8 +1,0 @@
-import 'dart:isolate';
-
-import 'killed_leaf.dart';
-
-void main(List<String> args, SendPort port) {
-  ReceivePort();
-  port.send(killedValue());
-}
