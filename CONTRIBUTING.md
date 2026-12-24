@@ -7,7 +7,9 @@
 
 ## Before opening a pull request
 
-CI runs these checks on every pull request. Run them locally first:
+CI runs these checks on every pull request. It tests the stable SDK on Linux,
+macOS, and Windows, and Dart 3.8.0 on Linux. After a merge, CI also tests Dart
+3.8.0 on macOS and Windows. Run the checks locally first:
 
 ```sh
 dart format --output=none --set-exit-if-changed .
