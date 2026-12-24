@@ -57,13 +57,13 @@ void main() {
   group('pub cache', () => pubCacheCases(() => repo));
   group('relative URIs', () => relativeUriCases(() => repo));
   setUpAll(() async {
-    final build = await Directory.systemTemp.createTemp('dart_affected_cli');
+    final build = await Directory.systemTemp.createTemp('affected_tests_cli');
     addTearDown(() => build.delete(recursive: true));
     cli = p.join(build.path, Platform.isWindows ? 'cli.exe' : 'cli');
     final result = await Process.run(Platform.resolvedExecutable, [
       'compile',
       'exe',
-      p.join(project, 'bin/dart_affected.dart'),
+      p.join(project, 'bin/affected_tests.dart'),
       '-o',
       cli,
     ]);

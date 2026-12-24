@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/args.dart';
-import 'package:dart_affected/src/execution.dart';
-import 'package:dart_affected/src/selector.dart';
-import 'package:dart_affected/src/workspace.dart';
+import 'package:affected_tests/src/execution.dart';
+import 'package:affected_tests/src/selector.dart';
+import 'package:affected_tests/src/workspace.dart';
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
@@ -74,7 +74,7 @@ Future<void> main(List<String> arguments) async {
     final command = arguments.first;
     if (command == '--help' || command == '-h') {
       stdout.writeln(
-        'dart_affected <select|run> --base <ref> [--root <package>] [--full-on <glob>] [--ignore <glob>] [--allow-full] [-- <test command>]\n${parser.usage}',
+        'affected_tests <select|run> --base <ref> [--root <package>] [--full-on <glob>] [--ignore <glob>] [--allow-full] [-- <test command>]\n${parser.usage}',
       );
       return;
     }
@@ -154,7 +154,7 @@ Future<void> main(List<String> arguments) async {
             )
           : await selectPlan(root, base, fullOn, ignore, explain: explain);
     } on Exception catch (error) {
-      stderr.writeln('dart_affected: $error');
+      stderr.writeln('affected_tests: $error');
       exitCode = 65;
       return;
     }
@@ -197,10 +197,10 @@ Future<void> main(List<String> arguments) async {
     );
     exitCode = await process.exitCode;
   } on FormatException catch (error) {
-    stderr.writeln('dart_affected: ${error.message}\n${parser.usage}');
+    stderr.writeln('affected_tests: ${error.message}\n${parser.usage}');
     exitCode = 64;
   } on ProcessException catch (error) {
-    stderr.writeln('dart_affected: $error');
+    stderr.writeln('affected_tests: $error');
     exitCode = 65;
   }
 }

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:dart_affected/src/grouping.dart';
-import 'package:dart_affected/src/timings.dart';
+import 'package:affected_tests/src/grouping.dart';
+import 'package:affected_tests/src/timings.dart';
 import 'package:test/test.dart';
 
 void main() {

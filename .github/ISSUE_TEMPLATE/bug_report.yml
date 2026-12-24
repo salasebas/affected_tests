@@ -19,7 +19,7 @@ body:
   - type: input
     id: package-version
     attributes:
-      label: dart_affected version
+      label: affected_tests version
     validations:
       required: true
   - type: textarea

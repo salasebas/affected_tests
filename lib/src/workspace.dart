@@ -195,7 +195,7 @@ Future<int> runWorkspace(Map<String, Object> plan, List<String> command) async {
       final result = await process.exitCode;
       if (status == 0) status = result;
     } on ProcessException catch (error) {
-      stderr.writeln('dart_affected: $error');
+      stderr.writeln('affected_tests: $error');
       if (status == 0) status = 65;
     }
   }

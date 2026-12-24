@@ -1,4 +1,4 @@
-name: dart_affected
+name: affected_tests
 description: >-
   Select and run affected Dart and Flutter test files for one package using
   a source dependency graph and conservative full-suite decisions.
@@ -14,7 +14,7 @@ environment:
   sdk: ^3.8.0
 
 executables:
-  dart_affected:
+  affected_tests:
 
 dependencies:
   analyzer: '>=8.1.1 <15.0.0'
