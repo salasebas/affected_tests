@@ -21,7 +21,12 @@ Future<Map<String, Object>> selectPlan(
   final ignored = await ignoredFiles(
     patterns: ignorePatterns,
     changes: changes,
-    packageRoots: {directory},
+    packageRoots: {
+      directory,
+      ...graph.dependencyRoots.where(
+        (root) => p.isWithin(changes.repository, root),
+      ),
+    },
     sources: [
       ...graph.dependents.keys.map((path) => p.join(directory, path)),
       ...graph.missingAlternatives,

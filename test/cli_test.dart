@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 part 'explain_cases.dart';
 part 'full_on_cases.dart';
 part 'ignore_cases.dart';
+part 'pub_cache_cases.dart';
 part 'relative_uri_cases.dart';
 part 'workspace_cases.dart';
 part 'workspace_ignore_cases.dart';
@@ -53,6 +54,7 @@ void main() {
   group('ignore', () => ignoreCases(() => repo));
   group('workspace', () => workspaceCases(() => repo));
   group('explain', () => explainCases(() => repo));
+  group('pub cache', () => pubCacheCases(() => repo));
   group('relative URIs', () => relativeUriCases(() => repo));
   setUpAll(() async {
     final build = await Directory.systemTemp.createTemp('dart_affected_cli');

@@ -161,23 +161,36 @@ class SourceGraph {
           'Unsupported local dependencies in a Dart workspace.',
         );
       }
+      final cached = <Object?>{};
       final lock = File(p.join(root, 'pubspec.lock'));
       if (await lock.exists()) {
         final content = loadYaml(await lock.readAsString());
         if (content is! YamlMap || content['packages'] is! YamlMap) {
           throw const FormatException('Invalid pubspec.lock. Run pub get.');
         }
-        if ((content['packages'] as YamlMap).values.any(
-          (value) => value is YamlMap && value['source'] == 'path',
-        )) {
-          graph.problems.add('Unsupported local dependency in pubspec.lock.');
+        for (final entry in (content['packages'] as YamlMap).entries) {
+          final source = entry.value is YamlMap ? entry.value['source'] : null;
+          if (source == 'path') {
+            graph.problems.add('Unsupported local dependency in pubspec.lock.');
+          } else if (const ['hosted', 'git'].contains(source)) {
+            cached.add(entry.key);
+          }
         }
       }
+      bool contains(String directory, String path) =>
+          p.equals(directory, path) || p.isWithin(directory, path);
       for (final package in config.packages) {
-        if (package.name != name &&
-            package.root.scheme == 'file' &&
-            (p.isWithin(repository, package.root.toFilePath()) ||
-                p.equals(repository, package.root.toFilePath()))) {
+        if (package.name == name || package.root.scheme != 'file') continue;
+        final packageRoot = sourceConfig[package.name]!.root.toFilePath();
+        if (!contains(repository, package.root.toFilePath()) &&
+            !contains(repository, packageRoot)) {
+          continue;
+        }
+        if (cached.contains(package.name) &&
+            !contains(p.join(root, 'lib'), packageRoot) &&
+            !contains(p.join(root, 'test'), packageRoot)) {
+          graph.dependencyRoots.add(packageRoot);
+        } else {
           graph.problems.add('Unsupported local dependency: ${package.name}.');
         }
       }
