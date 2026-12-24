@@ -192,9 +192,32 @@ Future<void> main(List<String> arguments) async {
   }
 }
 
+bool _hasUnmatchableAlternative(String pattern) {
+  final literals = RegExp(r'(?:\\.|\[(?:\\.|[^\]])*\]|[^/{},.])+');
+  final braces = RegExp(r'\{([^{}]*)\}');
+  final names = RegExp(r'[x.]*x[x.]*|\.{3,}');
+  var shapes = {pattern.replaceAll(literals, 'x')};
+  while (shapes.any(braces.hasMatch)) {
+    shapes = {
+      for (final shape in shapes)
+        for (final option in braces.firstMatch(shape)![1]!.split(','))
+          shape.replaceFirst(braces, option).replaceAll(names, 'x'),
+    };
+  }
+  return shapes.any(
+    (shape) => shape.split('/').any(const ['', '.', '..'].contains),
+  );
+}
+
 Glob _parseFullOn(String pattern) {
   try {
-    return Glob(pattern, context: p.posix)..matches('');
+    final glob = Glob(pattern, context: p.posix);
+    if (_hasUnmatchableAlternative(pattern)) {
+      throw const FormatException(
+        "use repository-relative paths without empty, '.' or '..' segments.",
+      );
+    }
+    return glob..matches('');
   } on FormatException catch (error) {
     throw FormatException("Invalid --full-on '$pattern': ${error.message}");
   } on StateError {

@@ -339,13 +339,14 @@ When a changed path matches, the plan is `full` and the reason names both:
 
 Patterns use [`glob` syntax](https://pub.dev/packages/glob#syntax) and match the
 whole repository-relative path, as listed in `changed_files`, even with `--root`
-or `--workspace`. They are case-sensitive and use `/` on every platform. Omit a
-leading `/` or `./`. Quote patterns so your shell does not expand them.
+or `--workspace`. They are case-sensitive and use `/` on every platform. Quote
+patterns so your shell does not expand them.
 Both paths of a rename and deleted paths can match.
 
 The option never removes tests, and `run` still requires `--allow-full` for the
 full plan. A pattern that matches no changed path has no effect. An invalid
-pattern exits 64.
+pattern exits 64. So does a pattern with a leading or trailing `/`, or an empty,
+`.` or `..` path segment, in any `{a,b}` alternative: Git paths never contain them.
 
 Keep complete CI execution for suites whose runtime dependencies you cannot list.
 

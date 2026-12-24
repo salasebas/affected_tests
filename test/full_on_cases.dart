@@ -16,6 +16,9 @@ void fullOnCases(Repo Function() currentRepo) {
         'lib/leaf.dart',
         'lib/{leaf,other}.dart',
         'lib/**/leaf.dart',
+        'lib{,/src}/leaf.dart',
+        r'{lib/leaf.dart,assets/foo\,/bar}',
+        'lib/[!/./]eaf.dart',
       ]) {
         expect(
           await repo.plan(['--full-on', 'example/**', '--full-on', pattern]),
@@ -87,7 +90,20 @@ void fullOnCases(Repo Function() currentRepo) {
   });
 
   test('invalid patterns exit 64 without a plan', () async {
-    for (final pattern in ['', 'lib/[', 'lib/{leaf}.dart', '{lib,}/*.dart']) {
+    for (final pattern in [
+      '',
+      'lib/[',
+      'lib/{leaf}.dart',
+      '{lib,}/*.dart',
+      '/lib/**',
+      './lib/**',
+      '../lib/**',
+      'lib//leaf.dart',
+      'lib/',
+      '{./lib,test}/**',
+      '{test,{/lib,example}}/**',
+      '{lib/[}],./test}/**',
+    ]) {
       final result = await repo.call([
         'select',
         '--base',
