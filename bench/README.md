@@ -1,145 +1,74 @@
-# Public Dart and Flutter benchmarks
+# Benchmark
 
-Five repeatable scenarios on AppFlowy Editor and a small Dart control. AppFlowy
-Editor is the rich-text editor package used by AppFlowy, with 196 test files.
-The runner downloads pinned public source into temporary Git checkouts, changes
-those copies, and removes them when finished.
-
-For five ordinary commits from the same project's history, see the
-[consumer pilot](consumer.md). It reports selection usefulness, total execution
-cost, and an adoption decision separately from these controlled scenarios.
-
-For opt-in historical grouping at a fixed total concurrency, see the
-[worker overhead experiment](balance.md). It measures the complete selected
-workflow, including the startup and report costs of extra runner processes.
-
-The [local-package experiment](local-packages.md) adds `package:file` from
-`dart-lang/tools` without replacing these controlled measurements. Its separate
-`local_packages` section records repeated paired runs and exact dependency locks.
-The [coverage experiment](coverage.md) records its diagnostic corpus under
-`coverage_experiment`; its no-go recommendation leaves static selection intact.
-
-## Run it
-
-From this repository, with Git, Dart, Flutter, and network access available:
+See what the selector would run on real commits, and check that a selected run
+catches the same failures as the complete suite.
 
 ```sh
 dart pub get
-mkdir -p build/bench
-dart run bench/run.dart > build/bench/results.json
+dart run bench/run.dart            # about 30 s, or 50 s the first time
+dart run bench/run.dart --suites   # about 2 min, adds the large Flutter suite
 ```
 
-The default is one repetition to keep the larger suite affordable. Run just one
-project, or use three repetitions for medians from repeated measurements:
+You need Git, Dart, Flutter and, the first time, network access. The runner
+keeps its checkouts in the ignored `build/bench/.cache/`. Delete that folder to
+start over.
 
-```sh
-dart run bench/run.dart 1 appflowy_editor
-dart run bench/run.dart 3 args
-```
+## What it measures
 
-Progress goes to stderr. JSON goes to stdout. The output records source commits,
-SDK and dependency versions, selected paths, selector samples, test times, and
-failed test identities. Dependency resolution uses currently available
-compatible versions, including an upstream Git dependency. Use the recorded SDK
-and compare dependency versions when reproducing a published result.
-The Git lint dependency follows `main`; the output records its package version,
-not its resolved commit.
+1. **Plans.** The last ten changes of AppFlowy Editor up to a pinned commit,
+   each against its parent. No tests run. This shows how much of a suite real
+   changes select, and what selection costs.
+2. **Tests.** One test edit and one injected bug in Dart's `args` package,
+   selected and complete, three times each in alternating order. `--suites`
+   does the same once in AppFlowy Editor.
 
-## Keep one published result in Git
+The runner stops if a run leaves out a requested file or ends early, if a passing
+case fails, or if the selected and complete runs fail on different tests.
 
-[`results.json`](results.json) is the checked-in snapshot behind the table below.
-Routine reruns go under ignored `build/bench/`. When publishing a new measurement,
-copy the reviewed output to `bench/results.json` and update this README together.
-Publish a complete two-fixture run when replacing the controlled measurements.
-Do not commit a growing collection of per-run files. The source projects and
-build outputs stay outside this repository.
-
-The same snapshot also holds the pilot under `consumer_pilot`, including exact
-lockfiles for replay. The top-level `results` below retain their original
-controlled measurements and dependency-resolution method.
-Each runner updates its own experiment and preserves the other experiment's
-published section.
-
-## Fixtures and cases
-
-| Fixture | Pinned source | Package | Test files |
-| --- | --- | --- | ---: |
-| AppFlowy Editor | [`01eccc6`](https://github.com/AppFlowy-IO/appflowy-editor/tree/01eccc6ee36bd07698bd80915289fe7070478cd2) | repository root | 196 |
-| Dart `args` | [`fa0c6b7`](https://github.com/dart-lang/core/tree/fa0c6b77d67b6837eb2891e251c40cdfbeab1f4d/pkgs/args) | `pkgs/args` | 10 |
-
-[Project selection](project-selection.md) explains the source checks, setup, and
-why the complete AppFlowy app and several other large apps exceed v1's boundary.
-
-Each project gets the same cases:
-
-| Case | Edit | Expected behavior |
-| --- | --- | --- |
-| `clean` | None | Empty selected plan |
-| `leaf` | Append a newline to a source file | Dependent tests selected; selected and complete suites pass |
-| `test` | Append a newline to one test | One test file selected; selected and complete suites pass |
-| `global` | Append a newline to `pubspec.yaml` | Full plan |
-| `regression` | Break behavior in the source file | Selected and complete suites fail on the same test identities |
-
-AppFlowy Editor's source target is `lib/src/core/document/path.dart`. The
-regression changes `PathExtensions.next` to advance by two instead of one.
-The matching existing test is `test/core/document/path_test.dart`.
-
-The Dart control changes `lib/src/arg_parser.dart`, flipping `ArgParser`'s
-`allowTrailingOptions` default to false for the regression. Each original
-complete suite must pass before timing edited cases.
-
-## Method
-
-- Compile the selector once with `dart compile exe`. Exclude compilation, cloning, dependency resolution, and version checks from timings.
-- Restore AppFlowy Editor's root and example `analysis_options.yaml` to the pinned revision after Flutter 3.50's automatic `pub get` migration. Record both paths in the output. Leave application and test source intact for the clean baseline.
-- Start a fresh selector process for every sample. Include process startup, Git queries, metadata, source reads, parsing, and a cold graph build. There is no persistent graph cache; filesystem caches may be warm.
-- With one repetition, report a single sample. With more repetitions, report medians. Selected and complete test commands run for `leaf`, `test`, and `regression`, always selected first.
-- Time tests separately with `dart test --reporter json` or `flutter test --no-pub --reporter json`. Their timers include runner startup and compilation.
-- Compare failed test identities using suite path and test name. Stop on a failing baseline, unexpected plan, missing regression failure, or disagreement between selected and complete failures.
-- `clean` and `global` measure selection only. Inspect the full plan without launching another suite. Null test timings mean no test command was measured for that row.
-
-This measures an ahead-of-time compiled CLI. `dart run` and global activation
-can have different startup costs. Fixed execution order can favor the complete
-run through warm caches. Broad exports may cause a file-level graph to select
-most of the editor suite. Keep that result visible; a larger project does not
-guarantee a useful speedup.
+Selector times are the median of three new processes. Times exclude checkout,
+dependency resolution and compilation. Dependencies resolve to the current
+compatible versions, so compare runs made with the same SDK on the same machine.
 
 ## Results
 
-Measured on 2026-11-12, Apple M5 Pro, macOS 26.7.2, Dart 3.14.0 and Flutter 3.50.0.
-Selector compiled with analyzer 14.7.0. One repetition per command. These are
-single observations, not stable performance estimates. [Raw output](results.json)
-includes versions, selector samples, selected files, and failure identities.
+Measured on 2026-12-23 on an Apple M5 Pro with Dart 3.14.0 and Flutter 3.50.0.
+[results.json](results.json) has the full commit IDs, reasons and failing tests.
 
-| Fixture / case | Selected files | Selector | Selected tests | Complete tests |
-| --- | ---: | ---: | ---: | ---: |
-| args / clean | 0/10 | 104 ms | not run | not run |
-| args / leaf | 9/10 | 100 ms | 1,788 ms | 1,534 ms |
-| args / test | 1/10 | 101 ms | 863 ms | 1,507 ms |
-| args / global | full, 10/10 | 100 ms | not run | not run |
-| args / regression | 9/10 | 105 ms | 1,828 ms | 1,478 ms |
-| AppFlowy Editor / clean | 0/196 | 205 ms | not run | not run |
-| AppFlowy Editor / leaf | 181/196 | 199 ms | 28,661 ms | 29,241 ms |
-| AppFlowy Editor / test | 1/196 | 208 ms | 2,248 ms | 32,590 ms |
-| AppFlowy Editor / global | full, 196/196 | 202 ms | not run | not run |
-| AppFlowy Editor / regression | 181/196 | 203 ms | 30,898 ms | 32,218 ms |
+| AppFlowy Editor commit | Plan | Files | Selector |
+| --- | --- | ---: | ---: |
+| `955db55` | full | 193/193 | 244 ms |
+| `301d0fa` | selected | 178/193 | 240 ms |
+| `9bb1ca1` | full | 193/193 | 261 ms |
+| `99e7e1e` | selected | 179/193 | 267 ms |
+| `37521c2` | selected | 178/193 | 269 ms |
+| `6fbe7ba` | selected | 180/194 | 280 ms |
+| `e95e16a` | selected | 179/194 | 279 ms |
+| `b43e534` | selected | 180/195 | 279 ms |
+| `41335c5` | full | 196/196 | 246 ms |
+| `01eccc6` | full | 196/196 | 247 ms |
 
-Add selector and selected execution time to compare with a complete run. The
-broad source edit still selects 181 of 196 editor test files; the test-only edit
-selects one. The regression comparison detected the same failed test identities
-in selected and complete runs. See JSON for every identity and the baseline time.
+| Case | Files | Selector + tests | Complete suite |
+| --- | ---: | ---: | ---: |
+| args, test edit | 1/10 | 0.8 s | 1.6 s |
+| args, injected bug | 9/10 | 1.6 s | 1.6 s |
+| AppFlowy Editor, test edit | 1/196 | 8.0 s | 29.5 s |
+| AppFlowy Editor, injected bug | 181/196 | 28.8 s | 29.5 s |
 
-## Implementation sources
+Editing one test pays off. Six of the ten AppFlowy Editor changes get a selected
+plan, with about 92% of the test files, because most tests import one file that
+exports the whole package. The other four need the complete suite.
+The two AppFlowy Editor test rows are single runs, so read small differences as
+noise. Its test edit took between 2.4 s and 8.0 s in three runs, depending on how
+much Flutter had to compile again.
 
-The selector uses the public [`analyzer` parser](https://pub.dev/documentation/analyzer/latest/dart_analysis_utilities/parseString.html)
-and directive AST APIs, plus [`package_config`](https://pub.dev/documentation/package_config/2.2.0/package_config/PackageConfig-class.html)
-for URI resolution. Git history follows [`git merge-base --all`](https://git-scm.com/docs/git-merge-base)
-and NUL-delimited status output. Implicit Flutter configuration edges follow
-Flutter's [`findTestConfigFile`](https://github.com/flutter/flutter/blob/ab2912035e/packages/flutter_tools/lib/src/test/test_config.dart)
-search, using the nearest configuration and stopping at a `pubspec.yaml` boundary.
+## Publish a new result
 
-Prior implementations and fixtures reviewed before building v1:
+Commit any selector change, then run with `--suites` on an idle machine. Copy
+`build/bench/results.json` over `bench/results.json` and update the tables above
+with the printed ones. Keep only the latest result here. Git keeps the earlier
+ones.
 
-- [Flutter Diff Action's graph](https://github.com/ProjectAJ14/flutter_diff_action/blob/main/packages/dart_diff_cli/lib/src/utils/import_graph.dart) and [tests](https://github.com/ProjectAJ14/flutter_diff_action/blob/main/packages/dart_diff_cli/test/src/utils/utils_test.dart) cover exports, parts, conditional branches, local packages, and Git states. Its regex scanner and permissive unknown-input handling differ from this CLI's parser and error requirements.
-- [Lakos's graph builder](https://github.com/OlegAlexander/lakos/blob/master/lib/src/build_model.dart) and [tests](https://github.com/OlegAlexander/lakos/blob/master/test/build_model_test.dart) provide a small package graph example. Its line parser handles imports and exports without part ownership.
-- [flutter_testmap's parser](https://github.com/faroukmoamed337-blip/flutter_testmap/blob/main/lib/src/analyzer/dart_file_analyzer.dart) uses `analyzer`'s directive AST. Its [graph tests](https://github.com/faroukmoamed337-blip/flutter_testmap/blob/main/test/analyzer/dependency_graph_test.dart) exercise traversal and cycles. This v1 uses that parser approach with explicit errors, parts, and every conditional branch, without symbol or cache layers.
+## Earlier studies
+
+[Findings](findings.md) lists what the longer studies concluded and links to
+their reports, runners and raw data.

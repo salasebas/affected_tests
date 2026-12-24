@@ -6,9 +6,9 @@
   supported inputs, plan format, and CLI contract.
 - Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md) for validation
   commands, PR titles, and automated versioning.
-- For benchmark changes, read [bench/README.md](bench/README.md). For consumer
-  pilot changes, also read [bench/consumer.md](bench/consumer.md) for lockfile
-  replay and completeness requirements.
+- For benchmark changes, read [bench/README.md](bench/README.md). Before
+  proposing coverage, caching or another selection strategy, read what earlier
+  studies found in [bench/findings.md](bench/findings.md).
 
 ## Preserve selection safety
 
@@ -41,6 +41,6 @@
   nearby unsupported cases that must still produce a full plan or an error.
 - When changing the plan or CLI contract, update its consumers in `bin/`,
   `test/`, and `bench/`, and the README examples together.
-- Keep routine benchmark output under ignored `build/bench/`. Replace the
-  published snapshot only with a reviewed complete run and matching docs,
-  following the benchmark guide.
+- Keep the default benchmark under a minute and its routine output under ignored
+  `build/bench/`. Publish only the latest reviewed `--suites` run, with matching
+  tables in `bench/README.md`.

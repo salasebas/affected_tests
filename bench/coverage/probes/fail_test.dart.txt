@@ -1,8 +1,0 @@
-import 'package:coverage_fixture/failure_leaf.dart';
-import 'package:test/test.dart';
-
-void main() {
-  test('assertion failure retains the call to 77', () {
-    expect(failureValue(), 0);
-  });
-}

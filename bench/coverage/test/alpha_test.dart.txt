@@ -1,7 +1,0 @@
-import 'package:coverage_fixture/public.dart';
-import 'package:test/test.dart';
-
-void main() {
-  test('alpha is 11', () => expect(alpha(), 11));
-  test('shared is 33', () => expect(shared(), 33));
-}
