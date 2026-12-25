@@ -1,6 +1,12 @@
-part of 'cli_test.dart';
+import 'dart:io';
 
-void fullOnCases(Repo Function() currentRepo) {
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import 'harness.dart';
+
+void main() {
+  final currentRepo = useFixture();
   late Repo repo;
   setUp(() => repo = currentRepo());
 

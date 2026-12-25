@@ -86,6 +86,16 @@ Future<int> runTimedTests({
   final weights = await history.load();
   final groups = balanceTests(tests, weights, math.min(shards, concurrency));
   stderr.writeln(jsonEncode({'groups': groups, 'concurrency': concurrency}));
+  if (groups.length > 1) {
+    final prepared = await Process.run(command.first, [
+      'test',
+      '--version',
+    ], workingDirectory: root);
+    if (prepared.exitCode != 0) {
+      stderr.write(prepared.stderr);
+      return prepared.exitCode;
+    }
+  }
   final temp = await Directory.systemTemp.createTemp('affected_tests_reports_');
   try {
     final statuses = await Future.wait([

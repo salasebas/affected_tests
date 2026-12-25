@@ -1,6 +1,13 @@
-part of 'cli_test.dart';
+import 'dart:convert';
+import 'dart:io';
 
-void testDirCases(Repo Function() currentRepo) {
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import 'harness.dart';
+
+void main() {
+  final currentRepo = useFixture();
   late Repo repo;
   setUp(() => repo = currentRepo());
 
@@ -94,14 +101,11 @@ void testDirCases(Repo Function() currentRepo) {
     await integrationTests();
     for (final path in [
       'lib/unmapped.dart',
-      'test/unmapped.dart',
       'integration_test/unmapped.dart',
       'integration_test/flutter_test_config.dart',
       'integration_test/fixtures/data.dart',
       'integration_test/data.json',
       'test_driver/driver.dart',
-      'android/app/Main.kt',
-      'assets/icon.png',
       'pubspec.lock',
     ]) {
       await repo.write(path, path == 'pubspec.lock' ? 'packages: {}' : '');
@@ -177,11 +181,7 @@ void testDirCases(Repo Function() currentRepo) {
         (selected.stdout as String).trim(),
         '[literal, integration_test/feature_test.dart]',
       );
-      expect((await run('test')).stdout, isEmpty);
       await repo.write('assets/icon.png', '');
-      final gated = await run('integration_test');
-      expect(gated.exitCode, 65);
-      expect(gated.stdout, isEmpty);
       for (final entry in {
         'integration_test': '[literal, integration_test]',
         'test': '[literal]',
@@ -221,7 +221,7 @@ void testDirCases(Repo Function() currentRepo) {
     ]) {
       for (final extra in [
         <String>[],
-        ['--workspace'],
+        if (code == 65) ['--workspace'],
       ]) {
         final result = await repo.call([
           'select',

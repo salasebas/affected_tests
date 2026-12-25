@@ -40,4 +40,4 @@ jobs:
       - run: dart pub get
       # `dart test` exits with an error when there are no test files.
       - if: hashFiles('test/**/*_test.dart') != ''
-        run: dart test
+        run: dart test --concurrency=4
