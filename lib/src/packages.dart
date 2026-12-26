@@ -266,7 +266,6 @@ class PackageIsolation {
     final files = _loaded.toSet();
     final directories = {
       for (final resolution in resolutions) ...resolution._names.keys.nonNulls,
-      ...files.map(p.dirname),
     };
     final protected = p.PathSet();
     void protect(String path) {
@@ -276,6 +275,11 @@ class PackageIsolation {
     }
 
     try {
+      for (final root in directories) {
+        final manifest = p.join(root, 'pubspec.yaml');
+        if (FileSystemEntity.isLinkSync(manifest)) files.add(manifest);
+      }
+      directories.addAll(files.map(p.dirname));
       for (final directory in directories) {
         protect(directory);
         protect(Directory(directory).resolveSymbolicLinksSync());

@@ -121,6 +121,27 @@ void main() {
     }, testOn: '!windows');
   }
 
+  // https://github.com/shiguredo/sora-flutter-sdk/blob/35aa8f711cca3d10ac8cc0fd5e6d25d339d29bf4/sora_sdk/pubspec.yaml
+  // https://github.com/shiguredo/sora-flutter-sdk/blob/35aa8f711cca3d10ac8cc0fd5e6d25d339d29bf4/e2e_test_app/pubspec.yaml#L29-L30
+  test('isolation keeps the target of a linked dependency manifest', () async {
+    const file = 'packages/c/pubspec.yaml';
+    const manifest = 'name: c\n$environment';
+    await repo.git(['rm', 'pubspec.yaml']);
+    await Link(
+      p.join(repo.path, 'packages/linked/pubspec.yaml'),
+    ).create('../c/pubspec.yaml', recursive: true);
+    await repo.baseline({
+      '.gitignore': '.dart_tool/\npubspec.lock\n',
+      'packages/b/pubspec.yaml':
+          'name: b\n${environment}dependencies:\n  c:\n    path: ../linked\n',
+      'packages/b/test/value_test.dart': 'void main() {}',
+      file: manifest,
+    });
+    await repo.write(file, '${manifest}version: 1.0.0\n');
+    await Future.wait(['packages/b', 'packages/c'].map(pubGet));
+    await repo.expectFull(file, ['--workspace', '--isolated-packages']);
+  }, testOn: '!windows');
+
   // https://dart.dev/tools/pub/dependencies#path-packages
   // https://github.com/alifarahani1998/flutter-vpn-v2ray/blob/82edcb1abeb974a109ce27560d3a3f80a1ec191c/pubspec.lock#L198-L204
   for (final isolate in [false, true]) {
