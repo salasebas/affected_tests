@@ -16,19 +16,14 @@ class SourceGraph {
   /// An import that the graph cannot follow, if there is one.
   String? problem;
 
-  /// Builds the graph of [tests]. Reads [sources] first and together, because
-  /// that is faster than reading each file when an import leads to it.
+  /// Builds the graph of [tests]. Adds to [directives] those of each file that it
+  /// lacks when an import leads to it.
   static Future<SourceGraph> build(
     Set<String> tests,
     Set<String> otherTests,
-    Set<String> sources,
+    Map<String, List<String?>> directives,
     Resolution resolution,
   ) async {
-    final directives = <String, List<String?>>{};
-    Future<void> read(List<String> paths) async => directives.addAll(
-      Map.fromIterables(paths, await readDirectives(paths)),
-    );
-    await read(sources.toList());
     final graph = SourceGraph();
     var pending = <String>[];
     void edge(String from, String to) {
@@ -46,10 +41,7 @@ class SourceGraph {
       while (pending.isNotEmpty) {
         final paths = pending;
         pending = [];
-        await read([
-          for (final path in paths)
-            if (!directives.containsKey(path)) path,
-        ]);
+        await readDirectives(directives, paths);
         for (final path in paths) {
           final base = resolution.uriOf(path);
           for (final uri in directives[path]!) {
