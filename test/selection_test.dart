@@ -143,6 +143,42 @@ void main() {
     }
   });
 
+  test('any valid header leads to the imports after it', () async {
+    const leaf = "import 'package:fixture/leaf.dart';";
+    final sources = [
+      "\uFEFF#!/usr/bin/env dart it's\u2028\nlibrary a.b; $leaf",
+      "// it's\u2028\u2029 {\r/* /* ' */ ; */ $leaf",
+      "@A<Map<int, ({void Function<T>(T) f})>>.named('>') $leaf",
+      "@A('\${{')': \"}\"}}', r'\\', #[], 1 < 2, [1 >> 2]) @b.c library; $leaf",
+      "import 'dart:io' if (a.b == ')') 'dart:io' deferred as r hide part, of; $leaf",
+      r"import r'package:fixture/' 'le\u{61}\x66.\u0064art';",
+      "import ''' \\\r\npackage:fixture/leaf.dart''';",
+      '$leaf import(part) => library(part); library(import) {}',
+    ];
+    await repo.baseline({
+      for (final (index, source) in sources.indexed)
+        'test/header${index}_test.dart': '$source\nvoid main() {}',
+    });
+    await repo.write('lib/leaf.dart', 'int value = 2;');
+    expect(await repo.selected(), {
+      '.': [
+        for (var i = 0; i < sources.length; i++) 'test/header${i}_test.dart',
+        'test/leaf_test.dart',
+      ],
+    });
+  });
+
+  test('a header that cannot be read needs the full suite', () async {
+    for (final header in [
+      r"import '\u{110000}';",
+      "import 'leaf.dart' import 'missing.dart';",
+      '@A(${'(' * 100000}',
+    ]) {
+      await repo.write('lib/barrel.dart', header);
+      await repo.expectFull('Unresolved import');
+    }
+  });
+
   test('syntax errors do not hide the imports of a file', () async {
     await repo.write('lib/barrel.dart', "export 'leaf.dart';\nint value = ;");
     expect(await repo.selected(), {
