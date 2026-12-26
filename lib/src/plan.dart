@@ -14,7 +14,7 @@ typedef Plan = Map<String, Object>;
 
 /// Selects tests for the package at [root], or for every package in the
 /// repository that contains it with [workspace].
-Future<Plan> selectTests(
+Future<({String repository, Plan plan})> selectTests(
   String root,
   String base, {
   required bool workspace,
@@ -85,7 +85,7 @@ Future<Plan> selectTests(
     final member = checkExtensions
         ? await narrowExtensionTests(changes, changed, graphs, selected)
         : null;
-    return {
+    final Plan plan = {
       'mode': fullReason == null ? 'selected' : 'full',
       'reason':
           fullReason ??
@@ -124,6 +124,7 @@ Future<Plan> selectTests(
           },
       ],
     };
+    return (repository: repository, plan: plan);
   });
 }
 
@@ -213,19 +214,18 @@ String _slash(String path) => p.split(path).join('/');
 /// packages at a time, and returns the first exit code that is not 0, in plan
 /// order. A full plan adds no files to the command.
 Future<int> runTests(
-  String root,
+  String repository,
   Plan plan,
   List<String> command,
   TestDirectory testDirectory, {
   required int jobs,
 }) async {
-  final repository = await runGit(root, ['rev-parse', '--show-toplevel']);
   final full = plan['mode'] == 'full';
   final packages = plan['packages'] as List<Plan>;
   final runs = <(String, List<String>)>[];
   for (final package in packages) {
     final tests = package['tests'] as List<String>;
-    final directory = p.join(repository.trim(), package['root'] as String);
+    final directory = p.join(repository, package['root'] as String);
     if (full
         ? packages.length > 1 &&
               !Directory(p.join(directory, testDirectory.name)).existsSync()

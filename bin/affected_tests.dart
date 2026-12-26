@@ -145,10 +145,11 @@ Future<void> main(List<String> arguments) async {
     ];
     final fullOn = globs('full-on');
     final ignore = globs('ignore');
-    Map<String, Object> plan;
+    final String repository;
+    final Plan plan;
     final root = options.option('root')!;
     try {
-      plan = await selectTests(
+      (:repository, :plan) = await selectTests(
         root,
         base,
         workspace: workspace,
@@ -192,7 +193,7 @@ Future<void> main(List<String> arguments) async {
       return;
     }
     exitCode = await runTests(
-      root,
+      repository,
       plan,
       testCommand,
       testDirectory,
