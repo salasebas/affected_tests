@@ -36,7 +36,7 @@ untracked files that Git doesn't ignore.
 | Plan | What `run` does |
 | --- | --- |
 | `selected` | Adds the listed files to the command after `--`. An empty list runs nothing. |
-| `full` | Exits with code 65 unless you add `--allow-full` before `--`. Then it runs your command without the listed files, so the command must cover the whole suite. |
+| `full` | Runs your command for the whole test directory. Use `--no-allow-full` before `--` to exit with code 65 instead. |
 
 ## When selection can miss a test
 
