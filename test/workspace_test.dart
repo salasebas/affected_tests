@@ -619,7 +619,7 @@ void main() => test('nested', () => expect(value, 1));
       await Directory(p.join(bridge.path, 'lib')).create();
       await File(
         p.join(bridge.path, 'pubspec.yaml'),
-      ).writeAsString('name: bridge\n');
+      ).writeAsString('name: bridge\ndependencies:\n  c: any\n');
       await File(
         p.join(bridge.path, 'lib/value.dart'),
       ).writeAsString("export 'package:c/value.dart';");
@@ -723,6 +723,67 @@ void main() => test('nested', () => expect(value, 1));
       expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
       expect(packages(result).map((p) => p['name']), ['fixture', 'b', 'c']);
       expect(packages(result).expand((p) => p['tests'] as List), [
+        'test/other_test.dart',
+      ]);
+    },
+  );
+
+  test(
+    'workspace reads only dependencies that can reach a local package',
+    () async {
+      await workspace();
+      final file = File(p.join(repo.path, '.dart_tool/package_config.json'));
+      final config = jsonDecode(await file.readAsString()) as Map;
+      Future<void> vendor(String name, String manifest, String library) async {
+        await repo.write('vendor/$name/pubspec.yaml', 'name: $name\n$manifest');
+        await repo.write('vendor/$name/lib/value.dart', library);
+        (config['packages'] as List).add({
+          'name': name,
+          'rootUri': Directory(
+            p.join(repo.path, 'vendor', name),
+          ).uri.toString(),
+          'packageUri': 'lib/',
+        });
+      }
+
+      await vendor('direct', 'dependencies:\n  indirect: any\n', '''
+export 'package:indirect/value.dart';
+''');
+      await vendor('indirect', '', 'not Dart;;');
+      await file.writeAsString(jsonEncode(config));
+      await repo.write(
+        'test/other_test.dart',
+        "import 'package:direct/value.dart'; void main() {}",
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+      final result = await call(['--package', '.']);
+      expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
+      expect(packages(result).first['tests'], ['test/leaf_test.dart']);
+
+      final ignored = await call([
+        '--package',
+        '.',
+        '--ignore',
+        'vendor/indirect/**',
+      ]);
+      expect(ignored.exitCode, 65);
+      expect(ignored.stderr, contains('protected input'));
+
+      await repo.write(
+        'vendor/indirect/pubspec.yaml',
+        'name: indirect\ndependencies:\n  c: any\n',
+      );
+      await repo.write(
+        'vendor/indirect/lib/value.dart',
+        "export 'package:c/value.dart';",
+      );
+      await repo.commit();
+      await repo.git(['tag', '-f', 'baseline']);
+      await repo.write('packages/c/lib/value.dart', 'int value = 3;');
+      expect(packages(await call(['--package', '.'])).first['tests'], [
+        'test/leaf_test.dart',
         'test/other_test.dart',
       ]);
     },
