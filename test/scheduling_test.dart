@@ -1,34 +1,18 @@
 import 'dart:convert';
 
-import 'package:affected_tests/src/grouping.dart';
+import 'package:affected_tests/src/execution.dart';
 import 'package:affected_tests/src/timings.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('balances whole files deterministically and retains unknown files', () {
-    final groups = balanceTests(
-      ['d', 'b', 'a', 'c', 'unknown'],
-      {'a': 10000, 'b': 40, 'c': 30, 'd': 30},
-      3,
+  test('orders slow files first and estimates unknown files at the median', () {
+    expect(
+      orderTests(
+        ['d', 'b', 'a', 'c', 'unknown'],
+        {'a': 10000, 'b': 40, 'c': 30, 'd': 30},
+      ),
+      ['a', 'b', 'unknown', 'c', 'd'],
     );
-    expect(groups, [
-      ['a'],
-      ['b', 'd'],
-      ['unknown', 'c'],
-    ]);
-    expect(balanceTests(['b', 'a'], {}, 8), [
-      ['a'],
-      ['b'],
-    ]);
-    expect(balanceTests([], {}, 8), isEmpty);
-    expect(balanceTests(['c', 'b', 'a'], {}, 2), [
-      ['a', 'c'],
-      ['b'],
-    ]);
-    expect(balanceTests(['c', 'b', 'a'], {'a': 0, 'b': 0, 'c': 0}, 2), [
-      ['a', 'c'],
-      ['b'],
-    ]);
   });
 
   test(

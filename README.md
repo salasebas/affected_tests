@@ -60,8 +60,21 @@ that Git doesn't ignore.
 For path dependencies or Dart workspaces, resolve all packages and use
 `--workspace`. Without it, you get a `full` plan.
 
-Run `affected_tests --help` for all options. If you use `--timings`, keep its
-file out of Git. It stores your test command, including any secret in it.
+Run `affected_tests --help` for all options.
+
+### Run slower files first
+
+Use `--timings` to record durations and pass slower files first on later runs.
+The test runner controls concurrency. Remove `--shards` and move
+`--concurrency` after `-- dart test` or `-- flutter test`.
+
+```sh
+affected_tests run --base origin/main --timings .dart_tool/timings.json -- dart test --concurrency=4
+```
+
+Timing requires a selected plan in one package's default `test/` directory.
+Keep old timing files out of Git. They can contain the full test command.
+A successful timed run with measurements replaces the old history.
 
 ## GitHub Action
 

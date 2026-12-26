@@ -57,17 +57,7 @@ Future<void> main(List<String> arguments) async {
     ..addOption(
       'timings',
       help:
-          'Opt in to timing history at this package-relative or absolute path.',
-    )
-    ..addOption(
-      'shards',
-      defaultsTo: '1',
-      help: 'Maximum runner processes for a timed run.',
-    )
-    ..addOption(
-      'concurrency',
-      defaultsTo: '1',
-      help: 'Total suite concurrency budget across timed workers.',
+          'Pass slower files first using timing history at this package-relative or absolute path.',
     )
     ..addFlag(
       'allow-full',
@@ -102,22 +92,9 @@ Future<void> main(List<String> arguments) async {
         ? <String>[]
         : arguments.sublist(separator + 1);
     final timings = options.option('timings');
-    final shards = int.tryParse(options.option('shards')!);
-    final concurrency = int.tryParse(options.option('concurrency')!);
-    final scheduling =
-        timings != null ||
-        options.wasParsed('shards') ||
-        options.wasParsed('concurrency');
-    if (scheduling &&
-        (command != 'run' ||
-            timings == null ||
-            timings.isEmpty ||
-            shards == null ||
-            shards < 1 ||
-            concurrency == null ||
-            concurrency < 1)) {
+    if (timings != null && (command != 'run' || timings.isEmpty)) {
       throw const FormatException(
-        'Timed execution requires run --timings <file>, with positive --shards and --concurrency.',
+        'Timed execution requires run --timings <file>.',
       );
     }
     if (base == null ||
@@ -136,16 +113,16 @@ Future<void> main(List<String> arguments) async {
     }
     final workspace = options.flag('workspace');
     if ((!workspace && options.multiOption('package').isNotEmpty) ||
-        (workspace && scheduling)) {
+        (workspace && timings != null)) {
       throw const FormatException(
         '--package requires --workspace; workspace timing is not supported.',
       );
     }
     final testDirectory = TestDirectory(options.option('test-dir')!);
-    if (scheduling && !testDirectory.isStandard) {
+    if (timings != null && !testDirectory.isStandard) {
       throw const FormatException('--timings supports only --test-dir test.');
     }
-    if (scheduling) validateTimedCommand(testCommand, shards!);
+    if (timings != null) validateTimedCommand(testCommand);
     List<Glob> globs(String option) => [
       for (final pattern in options.multiOption(option))
         _parsePattern(option, pattern),
@@ -183,9 +160,10 @@ Future<void> main(List<String> arguments) async {
       return;
     }
     stderr.writeln(jsonEncode(plan));
-    if (plan['mode'] == 'full' && (scheduling || !options.flag('allow-full'))) {
+    if (plan['mode'] == 'full' &&
+        (timings != null || !options.flag('allow-full'))) {
       stderr.writeln(
-        scheduling
+        timings != null
             ? 'Timed execution requires a selected plan. Run a full plan without --timings. No tests were launched.'
             : 'Full suite requires --allow-full. No tests were launched.',
       );
@@ -198,14 +176,12 @@ Future<void> main(List<String> arguments) async {
     }
     final tests = plan['tests']! as List<String>;
     if (plan['mode'] == 'selected' && tests.isEmpty) return;
-    if (scheduling) {
+    if (timings != null) {
       exitCode = await runTimedTests(
         root: root,
         command: testCommand,
         tests: tests,
-        timingsPath: timings!,
-        shards: shards!,
-        concurrency: concurrency!,
+        timingsPath: timings,
       );
       return;
     }

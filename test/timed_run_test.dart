@@ -12,31 +12,7 @@ void main() {
   setUp(() => repo = currentRepo());
 
   test(
-    'rejects concurrent Flutter invocations before launching any worker',
-    () async {
-      final result = await repo.call([
-        'run',
-        '--base',
-        'baseline',
-        '--timings',
-        '.dart_tool/timings.json',
-        '--shards',
-        '2',
-        '--concurrency',
-        '2',
-        '--',
-        'flutter',
-        'test',
-        '--no-pub',
-      ]);
-      expect(result.exitCode, 64, reason: '${result.stderr}');
-      expect(result.stderr, contains('Flutter shares build artifacts'));
-      expect(result.stderr, isNot(contains('"groups"')));
-    },
-  );
-
-  test(
-    'timed workers retain every file, respect the total budget, and reject stale history',
+    'runs slower files first with native concurrency and rejects stale history',
     () async {
       await repo.write(
         'pubspec.yaml',
@@ -51,8 +27,9 @@ void main() {
       await repo.git(['tag', '-f', 'baseline']);
       for (final name in ['leaf', 'other', 'third']) {
         await repo.write('test/${name}_test.dart', '''
+import 'dart:io';
 import 'package:test/test.dart';
-void main() { test('$name', () async { await Future<void>.delayed(const Duration(milliseconds: 30)); }); }
+void main() { test('$name', () async { File('.dart_tool/order').writeAsStringSync('$name,', mode: FileMode.append); await Future<void>.delayed(const Duration(milliseconds: 30)); }); }
 ''');
       }
       final history = File(p.join(repo.path, '.dart_tool/timings.json'));
@@ -62,31 +39,26 @@ void main() { test('$name', () async { await Future<void>.delayed(const Duration
         'baseline',
         '--timings',
         '.dart_tool/timings.json',
-        '--shards',
-        '8',
-        '--concurrency',
-        '2',
         '--',
         Platform.resolvedExecutable,
         'test',
         '--reporter=expanded',
+        '--concurrency=1',
       ]);
-      List<List<dynamic>> groups(ProcessResult result) {
-        final line = const LineSplitter()
-            .convert(result.stderr as String)
-            .firstWhere((line) => line.startsWith('{"groups":'));
-        return ((jsonDecode(line) as Map)['groups'] as List)
-            .cast<List<dynamic>>();
+      final order = File(p.join(repo.path, '.dart_tool/order'));
+      Future<void> checkOrder(String expected) async {
+        await order.writeAsString('');
+        final result = await run();
+        expect(result.exitCode, 0, reason: '$result');
+        expect(await order.readAsString(), expected);
       }
 
-      final first = await run();
-      expect(first.exitCode, 0, reason: '${first.stdout}\n${first.stderr}');
-      expect(groups(first), hasLength(2));
-      expect(groups(first).expand((group) => group).toList()..sort(), [
-        'test/leaf_test.dart',
-        'test/other_test.dart',
-        'test/third_test.dart',
-      ]);
+      const alphabetical = 'leaf,other,third,';
+      await checkOrder(alphabetical);
+      expect(
+        await history.readAsString(),
+        isNot(contains('--reporter=expanded')),
+      );
       final data = jsonDecode(await history.readAsString()) as Map;
       expect((data['files'] as Map).keys.toSet(), {
         'test/leaf_test.dart',
@@ -98,23 +70,14 @@ void main() { test('$name', () async { await Future<void>.delayed(const Duration
             entry.key == 'test/third_test.dart' ? 100000 : 1;
       }
       await history.writeAsString(jsonEncode(data));
-      final fresh = await run();
-      expect(fresh.exitCode, 0, reason: '${fresh.stdout}\n${fresh.stderr}');
-      expect(groups(fresh), [
-        ['test/third_test.dart'],
-        ['test/leaf_test.dart', 'test/other_test.dart'],
-      ]);
+      await checkOrder('third,leaf,other,');
       for (final entry in (data['files'] as Map).entries) {
         (entry.value as Map)['observed_at'] = '2000-01-01T00:00:00Z';
       }
       await history.writeAsString(jsonEncode(data));
-      final stale = await run();
-      expect(stale.exitCode, 0, reason: '${stale.stdout}\n${stale.stderr}');
-      expect(groups(stale), groups(first));
+      await checkOrder(alphabetical);
       await history.writeAsString('broken cache');
-      final broken = await run();
-      expect(broken.exitCode, 0, reason: '${broken.stdout}\n${broken.stderr}');
-      expect(groups(broken), groups(first));
+      await checkOrder(alphabetical);
       await history.writeAsString(jsonEncode(data));
       await repo.write(
         'test/third_test.dart',
@@ -157,20 +120,17 @@ void main() { test('$name', () async { await Future<void>.delayed(const Duration
       ]);
       expect(result.exitCode, 65, reason: '${result.stderr}');
       expect(result.stderr, contains('without --timings'));
-      expect(result.stderr, isNot(contains('"groups"')));
       expect(result.stderr, isNot(contains('(defaults to')));
     }
   });
 
-  test(
-    'waits for failed workers and preserves their exit status and history',
-    () async {
-      final build = await Directory.systemTemp.createTemp(
-        'affected tests worker ',
-      );
-      addTearDown(() => build.delete(recursive: true));
-      final source = File(p.join(build.path, 'worker.dart'));
-      await source.writeAsString('''
+  test('preserves runner failures and history on incomplete reports', () async {
+    final build = await Directory.systemTemp.createTemp(
+      'affected tests worker ',
+    );
+    addTearDown(() => build.delete(recursive: true));
+    final source = File(p.join(build.path, 'worker.dart'));
+    await source.writeAsString('''
 import 'dart:io';
 Future<void> main(List<String> args) async {
   if (args.contains('--version')) {
@@ -179,96 +139,69 @@ Future<void> main(List<String> args) async {
     print(flutter ? '{"frameworkRevision":"fixture","flutterRoot":"/fake/sdk"}' : 'fixture');
     return;
   }
-  File('.dart_tool/' + args.last.split('/').last + '.args').writeAsStringSync(args.join('\\n'));
-  if (args.last.contains('leaf') && !args.contains('--no-failure')) exit(23);
-  await Future<void>.delayed(const Duration(milliseconds: 100));
-  File('.dart_tool/finished').writeAsStringSync('done');
+  if (!args.contains('--no-failure')) {
+    if (args.contains('--concurrency=3') && args.contains('test/leaf_test.dart') && args.contains('test/other_test.dart')) exit(23);
+    exit(42);
+  }
 }
 ''');
-      final runner = p.join(
-        build.path,
-        Platform.isWindows ? 'dart.exe' : 'dart',
-      );
-      final compiled = await Process.run(Platform.resolvedExecutable, [
-        'compile',
-        'exe',
-        '--packages=${p.join(project, '.dart_tool/package_config.json')}',
-        source.path,
-        '-o',
-        runner,
-      ]);
-      expect(compiled.exitCode, 0, reason: '${compiled.stderr}');
-      await repo.write('test/leaf_test.dart', 'void main() { print(1); }');
-      await repo.write('test/other_test.dart', 'void main() { print(1); }');
-      final history = File(p.join(repo.path, '.dart_tool/timings.json'));
-      await history.writeAsString('existing history');
-      final result = await repo.call([
-        'run',
-        '--base',
-        'baseline',
-        '--timings',
-        '.dart_tool/timings.json',
-        '--shards',
-        '8',
-        '--concurrency',
-        '3',
-        '--',
-        runner,
-        'test',
-      ]);
-      expect(result.exitCode, 23, reason: '${result.stdout}\n${result.stderr}');
-      expect(await history.readAsString(), 'existing history');
-      expect(
-        File(p.join(repo.path, '.dart_tool/finished')).existsSync(),
-        isTrue,
-      );
-      expect(
-        await File(
-          p.join(repo.path, '.dart_tool/leaf_test.dart.args'),
-        ).readAsString(),
-        contains('--concurrency=2'),
-      );
-      expect(
-        await File(
-          p.join(repo.path, '.dart_tool/other_test.dart.args'),
-        ).readAsString(),
-        contains('--concurrency=1'),
-      );
-      final incomplete = await repo.call([
-        'run',
-        '--base',
-        'baseline',
-        '--timings',
-        '.dart_tool/timings.json',
-        '--shards',
-        '2',
-        '--concurrency',
-        '2',
-        '--',
-        runner,
-        'test',
-        '--no-failure',
-      ]);
-      expect(incomplete.exitCode, 0, reason: '${incomplete.stderr}');
-      expect(incomplete.stderr, contains('incomplete timing report'));
-      expect(await history.readAsString(), 'existing history');
-      final flutter = p.join(
-        build.path,
-        Platform.isWindows ? 'flutter.exe' : 'flutter',
-      );
-      await File(runner).copy(flutter);
-      final stableVersion = await repo.call([
-        'run',
-        '--base',
-        'baseline',
-        '--timings',
-        '.dart_tool/timings.json',
-        '--',
-        flutter,
-        'test',
-        '--no-failure',
-      ]);
-      expect(stableVersion.exitCode, 0, reason: '${stableVersion.stderr}');
-    },
-  );
+    final runner = p.join(build.path, Platform.isWindows ? 'dart.exe' : 'dart');
+    final compiled = await Process.run(Platform.resolvedExecutable, [
+      'compile',
+      'exe',
+      '--packages=${p.join(project, '.dart_tool/package_config.json')}',
+      source.path,
+      '-o',
+      runner,
+    ]);
+    expect(compiled.exitCode, 0, reason: '${compiled.stderr}');
+    await repo.write('test/leaf_test.dart', 'void main() { print(1); }');
+    await repo.write('test/other_test.dart', 'void main() { print(1); }');
+    final history = File(p.join(repo.path, '.dart_tool/timings.json'));
+    await history.writeAsString('existing history');
+    final result = await repo.call([
+      'run',
+      '--base',
+      'baseline',
+      '--timings',
+      '.dart_tool/timings.json',
+      '--',
+      runner,
+      'test',
+      '--concurrency=3',
+    ]);
+    expect(result.exitCode, 23, reason: '${result.stdout}\n${result.stderr}');
+    expect(await history.readAsString(), 'existing history');
+    final incomplete = await repo.call([
+      'run',
+      '--base',
+      'baseline',
+      '--timings',
+      '.dart_tool/timings.json',
+      '--',
+      runner,
+      'test',
+      '--no-failure',
+    ]);
+    expect(incomplete.exitCode, 0, reason: '${incomplete.stderr}');
+    expect(incomplete.stderr, contains('incomplete timing report'));
+    expect(await history.readAsString(), 'existing history');
+    final flutter = p.join(
+      build.path,
+      Platform.isWindows ? 'flutter.exe' : 'flutter',
+    );
+    await File(runner).copy(flutter);
+    final stableVersion = await repo.call([
+      'run',
+      '--base',
+      'baseline',
+      '--timings',
+      '.dart_tool/timings.json',
+      '--',
+      flutter,
+      'test',
+      '--no-failure',
+    ]);
+    expect(stableVersion.exitCode, 0, reason: '${stableVersion.stderr}');
+  });
 }
