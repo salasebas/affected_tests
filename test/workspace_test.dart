@@ -77,6 +77,15 @@ void main() {
     }
     await repo.write('packages/b/lib/value.dart', 'int value = 2;');
     expect(await repo.selected(isolated), {'packages/b': all['packages/b']});
+
+    await repo.resolve({'c': 'packages/c'}, at: 'packages/c');
+    const workspace = ['--workspace', '--isolated-packages'];
+    expect(await repo.selected(workspace), {
+      'packages/b': all['packages/b'],
+      'packages/c': isEmpty,
+    });
+    await repo.write('packages/c/test/cart_spec.dart', 'void main() {}');
+    await repo.expectFull('packages/c/', workspace);
   });
 
   // https://github.com/fluttercandies/fjs/blob/dda7f8f2d293a8930d26f0979cc6a6897bec5f42/tool/check_minimum_flutter_compatibility.sh#L60-L105

@@ -71,9 +71,14 @@ Future<({String repository, Plan plan})> selectTests(
     }
     final isolated = <String>[];
     if (isolatedPackages) {
+      final targets = [
+        for (final package in packages)
+          if (_runsInFullPlan(package.root, testDirectory, packages.length))
+            package,
+      ];
       final isolation = PackageIsolation(
         repository,
-        packages,
+        targets,
         graphs.expand((graph) => graph.files),
       );
       isolated.addAll(
@@ -226,6 +231,9 @@ String? _untraceable(
 
 String _slash(String path) => p.split(path).join('/');
 
+bool _runsInFullPlan(String root, TestDirectory directory, int packageCount) =>
+    packageCount == 1 || Directory(p.join(root, directory.name)).existsSync();
+
 /// Runs [command] once in each package with something to run, in up to [jobs]
 /// packages at a time, and returns the first exit code that is not 0, in plan
 /// order. A full plan adds no files to the command.
@@ -243,8 +251,7 @@ Future<int> runTests(
     final tests = package['tests'] as List<String>;
     final directory = p.join(repository, package['root'] as String);
     if (full
-        ? packages.length > 1 &&
-              !Directory(p.join(directory, testDirectory.name)).existsSync()
+        ? !_runsInFullPlan(directory, testDirectory, packages.length)
         : tests.isEmpty) {
       continue;
     }
