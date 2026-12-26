@@ -236,20 +236,13 @@ void main() {
     }
   });
 
-  test('--ignore and --explain follow the selected directory', () async {
+  test('--ignore follows the selected directory', () async {
     await integrationTests();
     await repo.write('integration_test/notes.md', '');
     await repo.write('lib/leaf.dart', 'int value = 2;');
-    final plan = await integrationPlan(['--ignore', '**.md', '--explain']);
+    final plan = await integrationPlan(['--ignore', '**.md']);
     expect(plan['ignored_files'], ['integration_test/notes.md']);
-    expect(plan['explanations'], {
-      'integration_test/helper_test.dart': [
-        'integration_test/helper_test.dart',
-        'test/helper.dart',
-        'lib/barrel.dart',
-        'lib/leaf.dart',
-      ],
-    });
+    expect(plan['tests'], ['integration_test/helper_test.dart']);
     final protected = await repo.call([
       'select',
       '--base',

@@ -5,7 +5,6 @@ import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
 import 'ignored_files.dart';
-import 'package_scope.dart' show slash;
 import 'source_graph.dart';
 import 'test_directory.dart';
 
@@ -14,9 +13,8 @@ Future<Map<String, Object>> selectPlan(
   String base,
   List<Glob> fullOn,
   List<Glob> ignorePatterns,
-  TestDirectory testDirectory, {
-  required bool explain,
-}) async {
+  TestDirectory testDirectory,
+) async {
   final directory = await Directory(root).resolveSymbolicLinks();
   return GitChanges.readDuring(
     directory,
@@ -28,7 +26,6 @@ Future<Map<String, Object>> selectPlan(
       fullOn,
       ignorePatterns,
       testDirectory,
-      explain: explain,
     ),
   );
 }
@@ -39,9 +36,8 @@ Future<Map<String, Object>> _selectPlan(
   Future<GitChanges> pendingChanges,
   List<Glob> fullOn,
   List<Glob> ignorePatterns,
-  TestDirectory testDirectory, {
-  required bool explain,
-}) async {
+  TestDirectory testDirectory,
+) async {
   if (!testDirectory.isStandard && !await testDirectory.existsIn(directory)) {
     throw FormatException(
       'Missing test directory: ${p.join(directory, testDirectory.name)}.',
@@ -121,19 +117,9 @@ Future<Map<String, Object>> _selectPlan(
   }
   final affected = graph.affected(sources);
   final selected = affected.toList()..sort();
-  return {
-    ...plan(
-      'selected',
-      selectedReason(changed, ignored, affected, testDirectory),
-      selected,
-    ),
-    if (explain)
-      'explanations': graph.shortestChains(
-        sources,
-        selected,
-        (source) => slash(
-          p.relative(p.join(directory, source), from: changes.repository),
-        ),
-      ),
-  };
+  return plan(
+    'selected',
+    selectedReason(changed, ignored, affected, testDirectory),
+    selected,
+  );
 }

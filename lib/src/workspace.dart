@@ -16,9 +16,8 @@ Future<Map<String, Object>> selectWorkspace(
   List<String> packageRoots,
   List<Glob> fullOn,
   List<Glob> ignorePatterns,
-  TestDirectory testDirectory, {
-  required bool explain,
-}) async {
+  TestDirectory testDirectory,
+) async {
   root = await Directory(root).resolveSymbolicLinks();
   return GitChanges.readDuring(
     root,
@@ -31,7 +30,6 @@ Future<Map<String, Object>> selectWorkspace(
       fullOn,
       ignorePatterns,
       testDirectory,
-      explain: explain,
     ),
   );
 }
@@ -43,9 +41,8 @@ Future<Map<String, Object>> _selectWorkspace(
   List<String> packageRoots,
   List<Glob> fullOn,
   List<Glob> ignorePatterns,
-  TestDirectory testDirectory, {
-  required bool explain,
-}) async {
+  TestDirectory testDirectory,
+) async {
   final scope = await PackageScope.read(root, repository, packageRoots);
   final packages = scope.packages.values.toList()
     ..sort(
@@ -232,20 +229,6 @@ Future<Map<String, Object>> _selectWorkspace(
       'root': slash(p.relative(package.root, from: changes.repository)),
       'working_directory': package.root,
       'tests': tests.map(local).toList()..sort(),
-      if (explain && reason == null)
-        'explanations': {
-          if (tests.isNotEmpty)
-            for (final MapEntry(key: test, value: chain)
-                in consumerGraphs[package.name]!
-                    .shortestChains(
-                      sources,
-                      tests.toList()..sort(),
-                      (path) =>
-                          slash(p.relative(path, from: changes.repository)),
-                    )
-                    .entries)
-              local(test): chain,
-        },
       'total_tests': packageTests[package.name]!.length,
     };
   }

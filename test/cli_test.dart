@@ -474,7 +474,6 @@ void main() {
       ['select', '--base', 'baseline', '--head', 'HEAD'],
       ['run', '--base', 'baseline'],
       ['select', '--base', 'baseline', '--', 'dart'],
-      ['run', '--base', 'baseline', '--explain', '--', 'dart'],
     ]) {
       expect((await repo.call(args)).exitCode, 64, reason: '$args');
     }
@@ -561,14 +560,6 @@ void main() {
     expect(plan['mode'], 'selected');
     expect(plan['tests'], ['test/leaf_test.dart']);
     expect(plan['changed_files'], ['packages/fixture/lib/leaf.dart']);
-    expect((await repo.plan(['--root', root, '--explain']))['explanations'], {
-      'test/leaf_test.dart': [
-        'packages/fixture/test/leaf_test.dart',
-        'packages/fixture/test/helper.dart',
-        'packages/fixture/lib/barrel.dart',
-        'packages/fixture/lib/leaf.dart',
-      ],
-    });
     final recorder = File(p.join(root, '.dart_tool', 'cwd.dart'));
     await recorder.writeAsString(
       "import 'dart:io'; void main() { print(Directory.current.path); }",

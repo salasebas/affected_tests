@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:io';
 
 import 'package:package_config/package_config.dart';
@@ -29,61 +28,28 @@ class SourceGraph {
     dependencies.putIfAbsent(from, () => {}).add(to);
   }
 
-  Map<String, int> _distancesFrom(Iterable<String> changed) {
-    final distances = {for (final source in changed) source: 0};
-    final pending = Queue.of(distances.keys);
-    while (pending.isNotEmpty) {
-      final source = pending.removeFirst();
-      for (final next in dependents[source] ?? <String>{}) {
-        if (distances.containsKey(next)) continue;
-        distances[next] = distances[source]! + 1;
-        pending.add(next);
-      }
-    }
-    return distances;
-  }
-
   Set<String> affected(Iterable<String> changed) =>
-      _distancesFrom(changed).keys.toSet().intersection(tests);
+      _closure(changed, dependents).intersection(tests);
 
   Set<String> sourcesReaching(Iterable<String> tests) => _reachableFrom(tests);
-
-  /// Maps each of [affectedTests] to its shortest dependency chain, from the
-  /// test to a [changed] source, as [display] paths. Between equal lengths, the
-  /// first path wins at the first entry that differs.
-  Map<String, List<String>> shortestChains(
-    Iterable<String> changed,
-    Iterable<String> affectedTests,
-    String Function(String) display,
-  ) {
-    final distances = _distancesFrom(changed);
-    List<String> chain(String test) {
-      final sources = [test];
-      for (var distance = distances[test]! - 1; distance >= 0; distance--) {
-        sources.add(
-          dependencies[sources.last]!
-              .where((source) => distances[source] == distance)
-              .reduce((a, b) => display(a).compareTo(display(b)) < 0 ? a : b),
-        );
-      }
-      return sources.map(display).toList();
-    }
-
-    return {for (final test in affectedTests) test: chain(test)};
-  }
 
   Iterable<String> problemsForTests(Iterable<String> tests) => [
     ...problems,
     for (final source in _reachableFrom(tests)) ...?sourceProblems[source],
   ];
 
-  Set<String> _reachableFrom(Iterable<String> tests) {
+  Set<String> _reachableFrom(Iterable<String> tests) =>
+      _closure(tests, dependencies);
+
+  static Set<String> _closure(
+    Iterable<String> sources,
+    Map<String, Set<String>> edges,
+  ) {
     final visited = <String>{};
-    final pending = tests.toList();
+    final pending = sources.toList();
     while (pending.isNotEmpty) {
       final source = pending.removeLast();
-      if (!visited.add(source)) continue;
-      pending.addAll(dependencies[source] ?? <String>{});
+      if (visited.add(source)) pending.addAll(edges[source] ?? const {});
     }
     return visited;
   }

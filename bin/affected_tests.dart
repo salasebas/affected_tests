@@ -40,12 +40,6 @@ Future<void> main(List<String> arguments) async {
       help:
           'Require a full plan when a changed repository-relative path matches; repeatable.',
     )
-    ..addFlag(
-      'explain',
-      negatable: false,
-      help:
-          'Add the shortest import chain from each selected test to a changed file (select only).',
-    )
     ..addMultiOption(
       'ignore',
       splitCommas: false,
@@ -95,10 +89,6 @@ Future<void> main(List<String> arguments) async {
         'Use select --base <ref>, or run --base <ref> [--allow-full] -- <test command>.',
       );
     }
-    final explain = options.flag('explain');
-    if (explain && command != 'select') {
-      throw const FormatException('--explain requires select.');
-    }
     final workspace = options.flag('workspace');
     if (!workspace && options.multiOption('package').isNotEmpty) {
       throw const FormatException('--package requires --workspace.');
@@ -121,16 +111,8 @@ Future<void> main(List<String> arguments) async {
               fullOn,
               ignore,
               testDirectory,
-              explain: explain,
             )
-          : await selectPlan(
-              root,
-              base,
-              fullOn,
-              ignore,
-              testDirectory,
-              explain: explain,
-            );
+          : await selectPlan(root, base, fullOn, ignore, testDirectory);
     } on Exception catch (error) {
       stderr.writeln('affected_tests: $error');
       exitCode = 65;
