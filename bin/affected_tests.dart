@@ -3,9 +3,8 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:affected_tests/src/execution.dart';
-import 'package:affected_tests/src/selector.dart';
+import 'package:affected_tests/src/plan.dart';
 import 'package:affected_tests/src/test_directory.dart';
-import 'package:affected_tests/src/workspace.dart';
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
@@ -27,12 +26,6 @@ Future<void> main(List<String> arguments) async {
       'workspace',
       negatable: false,
       help: 'Select across resolved local packages.',
-    )
-    ..addMultiOption(
-      'package',
-      splitCommas: false,
-      help:
-          'Limit --workspace to --root, these roots, and their resolved local packages; disables repository discovery.',
     )
     ..addMultiOption(
       'full-on',
@@ -112,11 +105,8 @@ Future<void> main(List<String> arguments) async {
       throw const FormatException('--explain requires select.');
     }
     final workspace = options.flag('workspace');
-    if ((!workspace && options.multiOption('package').isNotEmpty) ||
-        (workspace && timings != null)) {
-      throw const FormatException(
-        '--package requires --workspace; workspace timing is not supported.',
-      );
+    if (workspace && timings != null) {
+      throw const FormatException('Workspace timing is not supported.');
     }
     final testDirectory = TestDirectory(options.option('test-dir')!);
     if (timings != null && !testDirectory.isStandard) {
@@ -132,24 +122,15 @@ Future<void> main(List<String> arguments) async {
     Map<String, Object> plan;
     final root = options.option('root')!;
     try {
-      plan = workspace
-          ? await selectWorkspace(
-              root,
-              base,
-              options.multiOption('package'),
-              fullOn,
-              ignore,
-              testDirectory,
-              explain: explain,
-            )
-          : await selectPlan(
-              root,
-              base,
-              fullOn,
-              ignore,
-              testDirectory,
-              explain: explain,
-            );
+      plan = await selectTests(
+        root,
+        base,
+        workspace: workspace,
+        fullOn: fullOn,
+        ignore: ignore,
+        testDirectory: testDirectory,
+        explain: explain,
+      );
     } on Exception catch (error) {
       stderr.writeln('affected_tests: $error');
       exitCode = 65;
@@ -170,13 +151,10 @@ Future<void> main(List<String> arguments) async {
       exitCode = 65;
       return;
     }
-    if (workspace) {
-      exitCode = await runWorkspace(plan, testCommand, testDirectory);
-      return;
-    }
-    final tests = plan['tests']! as List<String>;
-    if (plan['mode'] == 'selected' && tests.isEmpty) return;
     if (timings != null) {
+      final tests =
+          (plan['packages'] as List<Plan>).single['tests'] as List<String>;
+      if (tests.isEmpty) return;
       exitCode = await runTimedTests(
         root: root,
         command: testCommand,
@@ -185,16 +163,7 @@ Future<void> main(List<String> arguments) async {
       );
       return;
     }
-    final process = await Process.start(
-      testCommand.first,
-      [
-        ...testCommand.skip(1),
-        ...plan['mode'] == 'full' ? testDirectory.fullRunArguments : tests,
-      ],
-      workingDirectory: root,
-      mode: ProcessStartMode.inheritStdio,
-    );
-    exitCode = await process.exitCode;
+    exitCode = await runTests(root, plan, testCommand, testDirectory);
   } on FormatException catch (error) {
     stderr.writeln('affected_tests: ${error.message}\n${parser.usage}');
     exitCode = 64;

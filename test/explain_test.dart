@@ -16,7 +16,7 @@ void main() {
   }
 
   Future<Object?> explanations() async =>
-      (await repo.plan(['--explain']))['explanations'];
+      singlePackage((await repo.plan(['--explain'])))['explanations'];
 
   test(
     'chains follow direct imports and exports without changing the plan',
@@ -27,7 +27,7 @@ void main() {
       });
       await repo.write('lib/leaf.dart', 'int value = 2;');
       final explained = await repo.plan(['--explain']);
-      expect(explained.remove('explanations'), {
+      expect(singlePackage(explained).remove('explanations'), {
         'test/direct_test.dart': ['test/direct_test.dart', 'lib/leaf.dart'],
         'test/leaf_test.dart': [
           'test/leaf_test.dart',
@@ -36,7 +36,7 @@ void main() {
           'lib/leaf.dart',
         ],
       });
-      expect(explained['tests'], [
+      expect(singlePackage(explained)['tests'], [
         'test/direct_test.dart',
         'test/leaf_test.dart',
       ]);

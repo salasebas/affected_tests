@@ -149,7 +149,9 @@ Future<({Map<String, dynamic> plan, double ms})> select(
     ], project.root);
     times.add(watch.elapsedMicroseconds / 1000);
   }
-  return (plan: jsonDecode(output) as Map<String, dynamic>, ms: median(times));
+  final plan = jsonDecode(output) as Map<String, dynamic>;
+  final package = (plan['packages'] as List).single as Map<String, dynamic>;
+  return (plan: {...plan, ...package}, ms: median(times));
 }
 
 Future<({double ms, Set<String> failures})> runTests(
