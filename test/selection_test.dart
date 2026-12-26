@@ -150,6 +150,90 @@ extension Filter on Stream<int> {
     }
   }, testOn: '!windows');
 
+  // https://github.com/vm75/universal_ffi/blob/7cf70575141a5e65067aaad9e2736efe0c45a97b/lib/ffi.dart#L6-L7
+  // https://github.com/vm75/universal_ffi/blob/7cf70575141a5e65067aaad9e2736efe0c45a97b/lib/src/dart_ffi/_ffi.dart#L1-L9
+  // https://github.com/vm75/wasm_ffi/blob/f1c6d169776ecb827e1943608730d3744fcc5083/lib/src/ffi/dynamic_library.dart#L63-L73
+  // https://github.com/fzyzcjy/flutter_rust_bridge/blob/62b9330ed2f900535e34d8443ff82dc54070579a/frb_dart/lib/src/droppable/_io.dart#L1-L15
+  test(
+    'keeps extension callers when a conditional export changes the receiver',
+    () async {
+      const source = '''
+import 'dart:ffi' as native;
+export 'receiver.dart';
+extension LibraryExtensions on native.DynamicLibrary {
+  Object get allocator => 1;
+}
+''';
+      const leaf = "import 'package:fixture/leaf.dart';";
+      await repo.baseline({
+        'lib/leaf.dart': source,
+        'lib/receiver.dart':
+            "import 'ffi.dart' as platform; "
+            'typedef DynamicLibrary = platform.DynamicLibrary;',
+        'lib/ffi.dart':
+            "export 'web.dart' if (dart.library.ffi) 'dart:ffi' show DynamicLibrary;",
+        'lib/web.dart':
+            'class DynamicLibrary { DynamicLibrary.process(); Object get allocator => 1; }',
+        'test/helper.dart':
+            '$leaf Object readAllocator() => DynamicLibrary.process().allocator;',
+        'test/implicit_test.dart':
+            "import 'helper.dart'; "
+            "void main() { if (readAllocator() != 1) throw StateError('wrong value'); }",
+        'test/leaf_test.dart':
+            "import 'dart:ffi' as native; $leaf "
+            'void main() { LibraryExtensions(native.DynamicLibrary.process()).allocator; }',
+        'test/other_test.dart':
+            '$leaf void main() { DynamicLibrary.process(); }',
+      });
+      await repo.write('lib/leaf.dart', source.replaceFirst('=> 1', '=> 2'));
+      expect(
+        (await repo.selected(['--check-extensions']))['.'],
+        containsAll(['test/implicit_test.dart', 'test/leaf_test.dart']),
+      );
+    },
+  );
+
+  // https://github.com/fzyzcjy/flutter_rust_bridge/blob/62b9330ed2f900535e34d8443ff82dc54070579a/frb_dart/lib/src/generalized_uint8list/rust_vec_u8.dart#L9-L16
+  // https://github.com/vm75/universal_ffi/blob/7cf70575141a5e65067aaad9e2736efe0c45a97b/example/lib/native_example_bindings.dart#L9-L30
+  test(
+    'keeps callers when a conditional type is an argument of a supertype',
+    () async {
+      const source = '''
+import 'dart:ffi';
+import 'buffer.dart';
+export 'buffer.dart';
+extension DefaultSize on ByteList<Object> { int get byteLength => length; }
+extension NativeSize on ByteList<Pointer<Uint8>> {
+  int get byteLength => length * sizeOf<Uint8>();
+}
+''';
+      const leaf = "import 'package:fixture/leaf.dart';";
+      await repo.baseline({
+        'lib/leaf.dart': source,
+        'lib/buffer.dart': '''
+import 'web.dart' if (dart.library.ffi) 'dart:ffi' as ffi;
+class ByteList<P> { int get length => 0; }
+class ByteVec implements ByteList<ffi.Pointer<ffi.Uint8>> {
+  int get length => 4;
+}
+''',
+        'lib/web.dart': 'class Pointer<T> {} class Uint8 {}',
+        'test/leaf_test.dart':
+            "import 'dart:ffi'; $leaf "
+            'void main() { NativeSize(ByteList<Pointer<Uint8>>()).byteLength; }',
+        'test/other_test.dart':
+            "$leaf void main() { if (ByteVec().byteLength != 4) throw StateError('wrong size'); }",
+      });
+      await repo.write(
+        'lib/leaf.dart',
+        source.replaceFirst('sizeOf<Uint8>', 'sizeOf<Uint16>'),
+      );
+      expect(await repo.selected(['--check-extensions']), {
+        '.': ['test/leaf_test.dart', 'test/other_test.dart'],
+      });
+    },
+  );
+
   test('retains tests that export their entry point', () async {
     const source = 'extension Step on int { int increment() => this + 1; }';
     const barrel = "import 'package:fixture/barrel.dart';";
