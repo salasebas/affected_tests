@@ -38,6 +38,9 @@ for the measurements.
   unseen during training.
 - A parser cache can't reduce the test count. Parsing took 56 ms of 303 ms
   in AppFlowy Editor.
+- More than four parsing isolates compete for the shared heap. On
+  `package:flutter`, eight took longer than four. Worker processes gained too
+  little to justify a second protocol.
 - Timing history and extra processes gave no repeatable gain. Concurrent
   Flutter processes can fail on shared build files.
 - Across five public projects, [164 of 170 changes](https://github.com/salasebas/affected_tests/pull/34)
