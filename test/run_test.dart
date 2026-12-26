@@ -123,7 +123,7 @@ Future<void> main() async {
     );
     expect(result.exitCode, 3, reason: '${result.stderr}');
     for (final name in names) {
-      expect(result.stdout, contains('$name starts\n$name ends\n'));
+      expect(result.stdout, matches('$name starts\r?\n$name ends\r?\n'));
     }
   });
 }
