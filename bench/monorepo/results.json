@@ -1,0 +1,434 @@
+[
+  {
+    "repo": "felangel/bloc",
+    "lock": "pubspec.lock",
+    "sha256": "6941e32baec11caca1d9ef810d41e2a6cfdefa3395f860df5b98a424be95e4d1",
+    "default": {
+      "mode": "full",
+      "reason": "Global input or path outside supported package sources: packages/hydrated_bloc/example/lib/main.dart.",
+      "base": "66c43ea48a65a791e05dd74aff8f297772dd310a",
+      "head": "57a02264a155b6146deffbce7c0f19a4d8b2bbb5",
+      "changed_files": [
+        "packages/hydrated_bloc/example/lib/main.dart"
+      ],
+      "packages": [
+        {
+          "name": "bloc_test",
+          "root": "packages/bloc_test",
+          "tests": [
+            "test/bloc_bloc_test_test.dart",
+            "test/bloc_observer_test.dart",
+            "test/cubit_bloc_test_test.dart",
+            "test/mock_bloc_test.dart",
+            "test/when_listen_test.dart"
+          ],
+          "total_tests": 5
+        }
+      ]
+    },
+    "ignore": [
+      "packages/hydrated_bloc/example/lib/main.dart"
+    ],
+    "mode": "selected",
+    "reason": "Every changed file is ignored; no tests to run.",
+    "files": [],
+    "probes": {},
+    "passed": {
+      "full": 119
+    },
+    "fullMs": [
+      3707,
+      3435,
+      3792,
+      3562,
+      3665
+    ],
+    "selectedMs": []
+  },
+  {
+    "repo": "felangel/bloc",
+    "lock": "packages/bloc_test/pubspec.lock",
+    "sha256": "8673e70bb9ce03b0d5edcb2ca1b386545e14b5a0b2f4f79d62174848d00e3659",
+    "default": {
+      "mode": "full",
+      "reason": "Global input or path outside supported package sources: docs/astro.config.mjs.",
+      "base": "bdcf8318b1d66adaa4ad9f70dc9e1dd15c2a82ab",
+      "head": "99700429111dadd642c11853031aa0f606a379be",
+      "changed_files": [
+        "docs/astro.config.mjs",
+        "docs/src/content/docs/lint/configuration.mdx",
+        "docs/src/content/docs/lint/customizing-rules.mdx",
+        "docs/src/content/docs/lint/index.mdx",
+        "docs/src/content/docs/lint/installation.mdx",
+        "docs/src/content/docs/linting/configuration.mdx",
+        "docs/src/content/docs/linting/customizing-rules.mdx",
+        "docs/src/content/docs/linting/index.mdx",
+        "docs/src/content/docs/linting/installation.mdx"
+      ],
+      "packages": [
+        {
+          "name": "bloc_test",
+          "root": "packages/bloc_test",
+          "tests": [
+            "test/bloc_bloc_test_test.dart",
+            "test/cubit_bloc_test_test.dart",
+            "test/mock_bloc_test.dart",
+            "test/when_listen_test.dart"
+          ],
+          "total_tests": 4
+        }
+      ]
+    },
+    "ignore": [
+      "docs/astro.config.mjs",
+      "docs/src/content/docs/linting/*.mdx",
+      "docs/src/content/docs/lint/*.mdx"
+    ],
+    "mode": "selected",
+    "reason": "Every changed file is ignored; no tests to run.",
+    "files": [],
+    "probes": {
+      "omit docs/src/content/docs/linting/*.mdx": "Global input or path outside supported package sources: docs/src/content/docs/linting/configuration.mdx.",
+      "force docs/src/content/docs/linting/*.mdx": "docs/src/content/docs/linting/configuration.mdx matches --full-on 'docs/src/content/docs/linting/*.mdx'.",
+      "omit docs/src/content/docs/lint/*.mdx": "Global input or path outside supported package sources: docs/src/content/docs/lint/configuration.mdx.",
+      "force docs/src/content/docs/lint/*.mdx": "docs/src/content/docs/lint/configuration.mdx matches --full-on 'docs/src/content/docs/lint/*.mdx'."
+    },
+    "passed": {
+      "full": 112
+    },
+    "fullMs": [
+      3665,
+      3364,
+      3510,
+      3675,
+      3621
+    ],
+    "selectedMs": []
+  },
+  {
+    "repo": "felangel/bloc",
+    "lock": "pubspec.lock",
+    "sha256": "963d4340f07ab44a254dfef16ead6ddbccdefc015353e5494f9cd7dedd3740d0",
+    "default": {
+      "mode": "full",
+      "reason": "Global input or path outside supported package sources: examples/flutter_counter/README.md.",
+      "base": "9b5cc1fefefebcab55968913a840ad223cd137a9",
+      "head": "078e69bb6d8aa215c5f77734732b3e46fcf15182",
+      "changed_files": [
+        "examples/flutter_counter/README.md",
+        "examples/flutter_counter/analysis_options.yaml",
+        "examples/flutter_counter/integration_test/app_test.dart",
+        "examples/flutter_counter/lib/app.dart",
+        "examples/flutter_counter/lib/counter/view/counter_page.dart",
+        "examples/flutter_counter/lib/counter/view/counter_view.dart",
+        "examples/flutter_counter/pubspec.yaml",
+        "examples/flutter_counter/pubspec_overrides.yaml",
+        "examples/flutter_counter/test/app_test.dart",
+        "examples/flutter_counter/test/counter/view/counter_page_test.dart",
+        "examples/flutter_counter/test/counter/view/counter_view_test.dart",
+        "pubspec.yaml"
+      ],
+      "packages": [
+        {
+          "name": "bloc_test",
+          "root": "packages/bloc_test",
+          "tests": [
+            "test/bloc_bloc_test_test.dart",
+            "test/bloc_observer_test.dart",
+            "test/cubit_bloc_test_test.dart",
+            "test/mock_bloc_test.dart",
+            "test/when_listen_test.dart"
+          ],
+          "total_tests": 5
+        }
+      ]
+    },
+    "ignore": [
+      "examples/flutter_counter/README.md"
+    ],
+    "mode": "full",
+    "reason": "Global input or path outside supported package sources: examples/flutter_counter/analysis_options.yaml.",
+    "files": [
+      "test/bloc_bloc_test_test.dart",
+      "test/bloc_observer_test.dart",
+      "test/cubit_bloc_test_test.dart",
+      "test/mock_bloc_test.dart",
+      "test/when_listen_test.dart"
+    ],
+    "probes": {
+      "force manifest": "pubspec.yaml matches --full-on 'pubspec.yaml'."
+    },
+    "passed": {
+      "full": 119
+    },
+    "fullMs": [
+      3711,
+      3558,
+      3621,
+      3667,
+      3705
+    ],
+    "selectedMs": []
+  },
+  {
+    "repo": "dart-lang/test",
+    "lock": "pubspec.lock",
+    "sha256": "8d80af7163060e39bf61fb74fdc48b149077fb37666b146d951ca59a85d8aa46",
+    "default": {
+      "mode": "full",
+      "reason": "Global input or path outside supported package sources: pkgs/matcher/CHANGELOG.md.",
+      "base": "9952a0ed8263f7083700d2c63756848e71f4c0cb",
+      "head": "5dd63dd4cdaaf57039a264c751ab0a7f40a8c27e",
+      "changed_files": [
+        "pkgs/matcher/CHANGELOG.md",
+        "pkgs/matcher/lib/src/expect/stream_matcher.dart"
+      ],
+      "packages": [
+        {
+          "name": "checks",
+          "root": "pkgs/checks",
+          "tests": [
+            "test/collapsed_failure_message_test.dart",
+            "test/context_test.dart",
+            "test/describe_test.dart",
+            "test/example_test.dart",
+            "test/extensions/async_test.dart",
+            "test/extensions/collection_equality_test.dart",
+            "test/extensions/core_test.dart",
+            "test/extensions/function_test.dart",
+            "test/extensions/iterable_test.dart",
+            "test/extensions/map_test.dart",
+            "test/extensions/math_test.dart",
+            "test/extensions/string_test.dart",
+            "test/failure_message_test.dart",
+            "test/fix_data_test.dart",
+            "test/pretty_print_test.dart",
+            "test/soft_check_test.dart"
+          ],
+          "total_tests": 16
+        }
+      ]
+    },
+    "ignore": [
+      "pkgs/matcher/CHANGELOG.md"
+    ],
+    "mode": "selected",
+    "reason": "Tests that import the changed files.",
+    "files": [
+      "test/example_test.dart",
+      "test/fix_data_test.dart"
+    ],
+    "probes": {},
+    "passed": {
+      "full": 495,
+      "selected": 85
+    },
+    "fullMs": [
+      5884,
+      6304,
+      5444,
+      6206,
+      5113
+    ],
+    "selectedMs": [
+      4778,
+      4726,
+      5380,
+      5781,
+      4689
+    ]
+  },
+  {
+    "repo": "dart-lang/test",
+    "lock": "pubspec.lock",
+    "sha256": "dc89c7734b0e65aa793d89396cfaccfba6adb69cef0922b9a52cf03de36fcb34",
+    "default": {
+      "mode": "full",
+      "reason": "Global input or path outside supported package sources: pkgs/checks/CHANGELOG.md.",
+      "base": "2e392d187182d22c0ee8d8e73e0fed56cd503b48",
+      "head": "cd776c8b24fb2856782490dac69bbb0381095687",
+      "changed_files": [
+        "pkgs/checks/CHANGELOG.md",
+        "pkgs/checks/example/string/string/starts_with.dart",
+        "pkgs/checks/lib/src/extensions/string.dart",
+        "pkgs/checks/test/collapsed_failure_message_test.dart",
+        "pkgs/checks/test/extensions/collection_equality_test.dart",
+        "pkgs/checks/test/extensions/string_test.dart"
+      ],
+      "packages": [
+        {
+          "name": "checks",
+          "root": "pkgs/checks",
+          "tests": [
+            "test/collapsed_failure_message_test.dart",
+            "test/context_test.dart",
+            "test/describe_test.dart",
+            "test/example_test.dart",
+            "test/extensions/async_test.dart",
+            "test/extensions/collection_equality_test.dart",
+            "test/extensions/core_test.dart",
+            "test/extensions/function_test.dart",
+            "test/extensions/iterable_test.dart",
+            "test/extensions/map_test.dart",
+            "test/extensions/math_test.dart",
+            "test/extensions/string_test.dart",
+            "test/failure_message_test.dart",
+            "test/fix_data_test.dart",
+            "test/pretty_print_test.dart",
+            "test/soft_check_test.dart"
+          ],
+          "total_tests": 16
+        }
+      ]
+    },
+    "ignore": [
+      "pkgs/checks/CHANGELOG.md"
+    ],
+    "mode": "full",
+    "reason": "Global input or path outside supported package sources: pkgs/checks/example/string/string/starts_with.dart.",
+    "files": [
+      "test/collapsed_failure_message_test.dart",
+      "test/context_test.dart",
+      "test/describe_test.dart",
+      "test/example_test.dart",
+      "test/extensions/async_test.dart",
+      "test/extensions/collection_equality_test.dart",
+      "test/extensions/core_test.dart",
+      "test/extensions/function_test.dart",
+      "test/extensions/iterable_test.dart",
+      "test/extensions/map_test.dart",
+      "test/extensions/math_test.dart",
+      "test/extensions/string_test.dart",
+      "test/failure_message_test.dart",
+      "test/fix_data_test.dart",
+      "test/pretty_print_test.dart",
+      "test/soft_check_test.dart"
+    ],
+    "probes": {
+      "force examples": "pkgs/checks/example/string/string/starts_with.dart matches --full-on 'pkgs/checks/example/**'."
+    },
+    "passed": {
+      "full": 489
+    },
+    "fullMs": [
+      6694,
+      6930,
+      6991,
+      5186,
+      5262
+    ],
+    "selectedMs": []
+  },
+  {
+    "repo": "dart-lang/tools",
+    "lock": "pkgs/cli_util/pubspec.lock",
+    "sha256": "50d5748650750d75899ad429f948567ae2d155834201f586d0df0e3fb74baef5",
+    "default": {
+      "mode": "full",
+      "reason": "Global input or path outside supported package sources: pkgs/cli_util/CHANGELOG.md.",
+      "base": "0869afe6a420f4a19d4c3c057863f3066c2dc824",
+      "head": "23cb6c3dc0c6ab6199b12f989ed804cd4341e96d",
+      "changed_files": [
+        "pkgs/cli_util/CHANGELOG.md",
+        "pkgs/cli_util/lib/src/components/keys.dart",
+        "pkgs/cli_util/test/keys_test.dart"
+      ],
+      "packages": [
+        {
+          "name": "cli_util",
+          "root": "pkgs/cli_util",
+          "tests": [
+            "test/base_directories_test.dart",
+            "test/cli_util_test.dart",
+            "test/keys_test.dart",
+            "test/select_dialog_test.dart",
+            "test/win32_stdin_test.dart"
+          ],
+          "total_tests": 5
+        }
+      ]
+    },
+    "ignore": [
+      "pkgs/cli_util/CHANGELOG.md"
+    ],
+    "mode": "selected",
+    "reason": "Tests that import the changed files.",
+    "files": [
+      "test/keys_test.dart",
+      "test/select_dialog_test.dart"
+    ],
+    "probes": {},
+    "passed": {
+      "full": 172,
+      "selected": 149
+    },
+    "fullMs": [
+      2398,
+      2398,
+      2504,
+      2398,
+      2318
+    ],
+    "selectedMs": [
+      2304,
+      2259,
+      2278,
+      2430,
+      2039
+    ],
+    "regression": {
+      "plan": {
+        "mode": "selected",
+        "reason": "Tests that import the changed files.",
+        "base": "0869afe6a420f4a19d4c3c057863f3066c2dc824",
+        "head": "23cb6c3dc0c6ab6199b12f989ed804cd4341e96d",
+        "changed_files": [
+          "pkgs/cli_util/CHANGELOG.md",
+          "pkgs/cli_util/test/keys_test.dart"
+        ],
+        "packages": [
+          {
+            "name": "cli_util",
+            "root": "pkgs/cli_util",
+            "tests": [
+              "test/keys_test.dart"
+            ],
+            "total_tests": 5
+          }
+        ]
+      },
+      "full": {
+        "ms": 11031,
+        "passed": 167,
+        "failed": [
+          "test/keys_test.dart: keys keeps reading keys after a split escape sequence",
+          "test/keys_test.dart: keys maps an escape sequence split after \"esc [\"",
+          "test/keys_test.dart: keys maps page down split after \"esc [ 6\"",
+          "test/keys_test.dart: keys maps page up split after \"esc [ 5\"",
+          "test/keys_test.dart: keys maps page up split after \"esc [\""
+        ],
+        "files": [
+          "test/base_directories_test.dart",
+          "test/cli_util_test.dart",
+          "test/keys_test.dart",
+          "test/select_dialog_test.dart",
+          "test/win32_stdin_test.dart"
+        ]
+      },
+      "selected": {
+        "ms": 10656,
+        "passed": 2,
+        "failed": [
+          "test/keys_test.dart: keys keeps reading keys after a split escape sequence",
+          "test/keys_test.dart: keys maps an escape sequence split after \"esc [\"",
+          "test/keys_test.dart: keys maps page down split after \"esc [ 6\"",
+          "test/keys_test.dart: keys maps page up split after \"esc [ 5\"",
+          "test/keys_test.dart: keys maps page up split after \"esc [\""
+        ],
+        "files": [
+          "test/keys_test.dart"
+        ]
+      }
+    }
+  }
+]

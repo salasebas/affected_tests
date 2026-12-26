@@ -1,0 +1,121 @@
+{
+  "revision": "753028b3d7e56ce0e5b721ca17ad82cfdbdf785a",
+  "dart": "3.14.0 (stable) (Wed Nov 4 16:28:39 2026 -0800) on \"macos_arm64\"",
+  "selector": "83d3655b1b57820bc8bc7a49d78ed27b7807b477",
+  "baseline_files": 45,
+  "baseline_ms": 13451,
+  "baseline_failures": [],
+  "cases": [
+    {
+      "edit": "built_types/built_collection/lib/src/list/built_list.dart",
+      "mode": "selected",
+      "required": 37,
+      "selected": [
+        "built_types/built_collection/test/list/built_list_test.dart",
+        "built_types/built_collection/test/list/list_builder_test.dart",
+        "built_types/built_collection/test/list_multimap/built_list_multimap_test.dart",
+        "built_types/built_collection/test/list_multimap/list_multimap_builder_test.dart",
+        "built_types/built_collection/test/map/built_map_test.dart",
+        "built_types/built_collection/test/set/built_set_test.dart",
+        "built_types/built_collection/test/set/set_builder_test.dart",
+        "built_types/built_collection/test/set_multimap/built_set_multimap_test.dart",
+        "built_types/built_collection/test/set_multimap/set_multimap_builder_test.dart",
+        "built_types/built_value/test/big_int_serializer_test.dart",
+        "built_types/built_value/test/bool_serializer_test.dart",
+        "built_types/built_value/test/builder_factory_test.dart",
+        "built_types/built_value/test/built_list_async_deserializer_test.dart",
+        "built_types/built_value/test/built_list_multimap_serializer_test.dart",
+        "built_types/built_value/test/built_list_serializer_test.dart",
+        "built_types/built_value/test/built_map_serializer_test.dart",
+        "built_types/built_value/test/built_set_multimap_serializer_test.dart",
+        "built_types/built_value/test/built_set_serializer_test.dart",
+        "built_types/built_value/test/date_time_serializer_test.dart",
+        "built_types/built_value/test/double_serializer_test.dart",
+        "built_types/built_value/test/duration_serializer_test.dart",
+        "built_types/built_value/test/int32_serializer_test.dart",
+        "built_types/built_value/test/int64_serializer_test.dart",
+        "built_types/built_value/test/int_serializer_test.dart",
+        "built_types/built_value/test/iso_8601_date_time_serializer_test.dart",
+        "built_types/built_value/test/iso_8601_duration_serializer_test.dart",
+        "built_types/built_value/test/json_object_serializer_test.dart",
+        "built_types/built_value/test/list_serializer_test.dart",
+        "built_types/built_value/test/map_serializer_test.dart",
+        "built_types/built_value/test/num_serializer_test.dart",
+        "built_types/built_value/test/regexp_serializer_test.dart",
+        "built_types/built_value/test/serializers_test.dart",
+        "built_types/built_value/test/set_serializer_test.dart",
+        "built_types/built_value/test/standard_json_plugin_test.dart",
+        "built_types/built_value/test/string_serializer_test.dart",
+        "built_types/built_value/test/uint8_list_serializer_test.dart",
+        "built_types/built_value/test/uri_serializer_test.dart"
+      ],
+      "extras": {},
+      "missing_failures": [],
+      "full_failures": [
+        "built_types/built_collection/test/list/built_list_test.dart: BuiltList implements Iterable.map",
+        "built_types/built_value/test/built_list_multimap_serializer_test.dart: BuiltListMultimap with known specifiedType and correct builder can be serialized",
+        "built_types/built_value/test/built_list_serializer_test.dart: BuiltList nested with known specifiedType and correct builders can be serialized",
+        "built_types/built_value/test/built_list_serializer_test.dart: BuiltList with known specifiedType and correct builder can be serialized",
+        "built_types/built_value/test/built_list_serializer_test.dart: BuiltList with unknown specifiedType and no builders can be serialized",
+        "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and known specifiedType can take a list and serialize it",
+        "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and known specifiedType can take a nested list and serialize it",
+        "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and unknown specifiedType can take a list and serialize it",
+        "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and unknown specifiedType can take a list of length 1 and serialize it",
+        "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and unknown specifiedType can take a nested list and serialize it"
+      ],
+      "selected_failures": [
+        "built_types/built_collection/test/list/built_list_test.dart: BuiltList implements Iterable.map",
+        "built_types/built_value/test/built_list_multimap_serializer_test.dart: BuiltListMultimap with known specifiedType and correct builder can be serialized",
+        "built_types/built_value/test/built_list_serializer_test.dart: BuiltList nested with known specifiedType and correct builders can be serialized",
+        "built_types/built_value/test/built_list_serializer_test.dart: BuiltList with known specifiedType and correct builder can be serialized",
+        "built_types/built_value/test/built_list_serializer_test.dart: BuiltList with unknown specifiedType and no builders can be serialized",
+        "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and known specifiedType can take a list and serialize it",
+        "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and known specifiedType can take a nested list and serialize it",
+        "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and unknown specifiedType can take a list and serialize it",
+        "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and unknown specifiedType can take a list of length 1 and serialize it",
+        "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and unknown specifiedType can take a nested list and serialize it"
+      ],
+      "selected_runner_ms": [
+        4786,
+        3767,
+        4777,
+        4592,
+        4331
+      ],
+      "full_runner_ms": [
+        8148,
+        4904,
+        4784,
+        7426,
+        5815
+      ]
+    },
+    {
+      "edit": "build_config/lib/src/input_set.dart",
+      "mode": "selected",
+      "required": 2,
+      "selected": [
+        "build_config/test/build_config_test.dart",
+        "build_config/test/errors_test.dart"
+      ],
+      "extras": {},
+      "missing_failures": [],
+      "full_failures": [],
+      "selected_failures": [],
+      "selected_runner_ms": [
+        1150,
+        1063,
+        997,
+        1102,
+        1264
+      ],
+      "full_runner_ms": [
+        5431,
+        6003,
+        5386,
+        5944,
+        5865
+      ]
+    }
+  ]
+}
