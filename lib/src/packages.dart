@@ -49,13 +49,15 @@ class Resolution {
 
   bool isLocal(String path) => p.isWithin(_repository, path);
 
-  /// Whether [path] is in the `lib/` directory of a package.
-  bool isLibrary(String path) => _config.toPackageUri(p.toUri(path)) != null;
+  /// Whether [file] is in the `lib/` directory of a package.
+  bool isLibrary(Uri file) => _config.toPackageUri(file) != null;
 
-  String? nameOf(String root) => _config.packages
-      .where((package) => p.equals(p.fromUri(package.root), root))
-      .firstOrNull
-      ?.name;
+  late final _names = p.PathMap<String>.of({
+    for (final package in _config.packages)
+      p.fromUri(package.root): package.name,
+  });
+
+  String? nameOf(String root) => _names[root];
 
   /// The URI that a program loads [path] by. A library in `lib/` is a `package:`
   /// URI, whose `..` stops at `lib/`.
@@ -88,6 +90,9 @@ class LocalPackage {
   final String name;
   final String root;
   final Resolution resolution;
+
+  /// The packages inside the test directory of this one.
+  final nested = <LocalPackage>[];
 
   /// Dart files in the library and test directories.
   late final sources = {
@@ -172,14 +177,34 @@ Future<List<LocalPackage>> readPackages(
       _unresolved(root);
     }
   }
-  for (final outer in packages) {
-    for (final nested in packages) {
-      if (outer.hasTestFile(nested.root)) {
-        outer.tests.removeWhere(nested.hasTestFile);
+  packages.sort((a, b) => a.root.compareTo(b.root));
+  final byRoot = PackagesByRoot(packages);
+  for (final package in packages) {
+    for (final outer in byRoot.around(package.root)) {
+      if (outer.hasTestFile(package.root)) {
+        outer.nested.add(package);
+        outer.tests.removeWhere(package.hasTestFile);
       }
     }
   }
-  return packages..sort((a, b) => a.root.compareTo(b.root));
+  return packages;
+}
+
+class PackagesByRoot {
+  PackagesByRoot(List<LocalPackage> packages)
+    : _packages = p.PathMap.of({
+        for (final package in packages) package.root: package,
+      });
+
+  final Map<String?, LocalPackage> _packages;
+
+  /// The packages with [path] inside their roots, innermost first.
+  Iterable<LocalPackage> around(String path) sync* {
+    for (var folder = path; folder != p.dirname(folder);) {
+      folder = p.dirname(folder);
+      if (_packages[folder] case final package?) yield package;
+    }
+  }
 }
 
 Never _unresolved(String root) =>
