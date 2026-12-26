@@ -331,8 +331,37 @@ class SourceGraph {
       return root;
     }
 
+    final existing = <Uri, bool>{};
+    bool exists(Uri target) =>
+        existing[target] ??= File.fromUri(target).existsSync();
+    final realPaths = <Uri, String>{};
+    final libraries = [
+      for (final package in sourceConfig.packages)
+        (name: package.name, root: '${package.packageUriRoot}'),
+    ];
+    // Dart resolves a library's relative URIs against the URI it was loaded by:
+    // its file path, or the package: URI, which never climbs above the package,
+    // of any package whose lib/ contains it. Packages can nest.
+    final baseUris = <String, List<Uri>>{};
+    List<Uri> basesOf(String from) => baseUris.putIfAbsent(from, () {
+      final source = files[from]!.absolute.uri;
+      final location = '$source';
+      return [
+        source,
+        for (final library in libraries)
+          if (location.startsWith(library.root))
+            Uri(
+              scheme: 'package',
+              path:
+                  '${library.name}/${location.substring(library.root.length)}',
+            ),
+      ];
+    });
+
     String? include(String from, String value, Uri target) {
-      final resolvedPath = File.fromUri(target).resolveSymbolicLinksSync();
+      final resolvedPath = realPaths[target] ??= File.fromUri(
+        target,
+      ).resolveSymbolicLinksSync();
       if (target.toFilePath() != resolvedPath) {
         graph.sourceProblems
             .putIfAbsent(from, () => [])
@@ -395,7 +424,7 @@ class SourceGraph {
         if (localRoots == null &&
             target != null &&
             uri.pathSegments.first != name) {
-          if (target.scheme != 'file' || !File.fromUri(target).existsSync()) {
+          if (target.scheme != 'file' || !exists(target)) {
             graph.sourceProblems
                 .putIfAbsent(from, () => [])
                 .add('Unresolved import in $from: $value.');
@@ -404,28 +433,15 @@ class SourceGraph {
         }
         if (target != null) targets.add(target);
       } else if (!uri.hasScheme && !uri.path.startsWith('/')) {
-        // Dart resolves a library's relative URIs against the URI it was loaded
-        // by: its file path, or the package: URI, which never climbs above the
-        // package, of any package whose lib/ contains it. Packages can nest.
-        final source = files[from]!.absolute.uri;
+        final [source, ...packageSources] = basesOf(from);
         targets.add(source.resolveUri(uri));
-        for (final package in sourceConfig.packages) {
-          final libraryRoot = package.packageUriRoot.toString();
-          if (!'$source'.startsWith(libraryRoot)) continue;
-          final libraryPath = '$source'.substring(libraryRoot.length);
-          final packageSource = Uri(
-            scheme: 'package',
-            path: '${package.name}/$libraryPath',
-          );
+        for (final packageSource in packageSources) {
           targets.add(sourceConfig.resolve(packageSource.resolveUri(uri))!);
         }
       }
       targets.forEach(recordPackageRoot);
       final missing = targets
-          .where(
-            (target) =>
-                target.scheme != 'file' || !File.fromUri(target).existsSync(),
-          )
+          .where((target) => target.scheme != 'file' || !exists(target))
           .toSet();
       targets.removeAll(missing);
       if (targets.isEmpty) {
@@ -442,24 +458,24 @@ class SourceGraph {
       return {for (final target in targets) ?include(from, value, target)};
     }
 
-    LanguageVersion? languageOf(File file) {
-      final sourcePackage = sourceConfig.packageOf(file.absolute.uri);
-      if (localRoots != null) {
-        final owners =
-            localRoots.values
-                .where((entry) => p.isWithin(entry.path, file.absolute.path))
-                .toList()
-              ..sort((a, b) => b.path.length.compareTo(a.path.length));
-        if (owners.isNotEmpty &&
-            (sourcePackage == null ||
-                p.isWithin(
-                  sourcePackage.root.toFilePath(),
-                  owners.first.path,
-                ))) {
-          return owners.first.languageVersion;
+    final rootsByDepth = [...?localRoots?.values]
+      ..sort((a, b) => b.path.length.compareTo(a.path.length));
+    final languages = <String, LanguageVersion?>{};
+    LanguageVersion? languageOf(String path) {
+      final source = files[path]!.absolute;
+      return languages.putIfAbsent(p.dirname(source.path), () {
+        final package = sourceConfig.packageOf(source.uri);
+        for (final owner
+            in rootsByDepth
+                .where((entry) => p.isWithin(entry.path, source.path))
+                .take(1)) {
+          if (package == null ||
+              p.isWithin(package.root.toFilePath(), owner.path)) {
+            return owner.languageVersion;
+          }
         }
-      }
-      return sourcePackage?.languageVersion;
+        return package?.languageVersion;
+      });
     }
 
     while (pending.isNotEmpty) {
@@ -467,11 +483,7 @@ class SourceGraph {
       pending.clear();
       final sources = await readDirectives([
         for (final path in paths)
-          (
-            name: path,
-            path: files[path]!.path,
-            language: languageOf(files[path]!),
-          ),
+          (name: path, path: files[path]!.path, language: languageOf(path)),
       ]);
       for (final (index, directives) in sources.indexed) {
         final path = paths[index];
