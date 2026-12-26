@@ -38,7 +38,8 @@ and published to pub.dev with
 [automated publishing](https://dart.dev/tools/pub/automated-publishing).
 
 1. Every merge into `main` updates an open release PR that bumps the version in
-   `pubspec.yaml` and `.release-please-manifest.json` and writes `CHANGELOG.md`.
+   `pubspec.yaml`, `.release-please-manifest.json`, and the README's Action example,
+   and writes `CHANGELOG.md`.
 2. Merging the release PR creates the `vX.Y.Z` tag and the GitHub release.
 3. The tag starts [`publish.yml`](.github/workflows/publish.yml), which publishes
    to pub.dev from the `pub.dev` environment. No pub.dev token is stored in the

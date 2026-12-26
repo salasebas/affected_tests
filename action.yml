@@ -1,0 +1,61 @@
+name: Affected Dart and Flutter tests
+description: Select the Dart and Flutter tests a Git change can reach, and optionally run them.
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  base:
+    description: Git ref or commit to compare with HEAD through their merge base.
+    required: true
+  root:
+    description: Package directory, relative to the workspace.
+    default: .
+  options:
+    description: >-
+      More options for both select and run, such as --workspace or
+      --ignore=**.md. Split on whitespace, without quotes.
+    default: ''
+  command:
+    description: >-
+      Test command that runs the plan, such as flutter test --no-pub. Split on
+      whitespace, without quotes or a shell. Without it, the Action only selects.
+    default: ''
+  allow-full:
+    description: Set to true to let a full plan run the whole suite.
+    default: 'false'
+outputs:
+  mode:
+    description: selected or full.
+    value: ${{ steps.affected.outputs.mode }}
+  reason:
+    description: Why the plan has that mode.
+    value: ${{ steps.affected.outputs.reason }}
+  tests:
+    description: JSON array of selected files, relative to root. Empty with --workspace.
+    value: ${{ steps.affected.outputs.tests }}
+  selected-count:
+    description: Number of test files the plan lists.
+    value: ${{ steps.affected.outputs.selected-count }}
+  total-count:
+    description: Number of test files selection considered.
+    value: ${{ steps.affected.outputs.total-count }}
+  plan:
+    description: The complete JSON plan.
+    value: ${{ steps.affected.outputs.plan }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        dart pub get --directory "$GITHUB_ACTION_PATH" --no-example
+        dart compile exe "$GITHUB_ACTION_PATH/bin/affected_tests.dart" -o "$RUNNER_TEMP/affected_tests.exe"
+    - id: affected
+      shell: bash
+      env:
+        AFFECTED_CLI: ${{ runner.temp }}/affected_tests.exe
+        AFFECTED_BASE: ${{ inputs.base }}
+        AFFECTED_ROOT: ${{ inputs.root }}
+        AFFECTED_OPTIONS: ${{ inputs.options }}
+        AFFECTED_COMMAND: ${{ inputs.command }}
+        AFFECTED_ALLOW_FULL: ${{ inputs.allow-full }}
+      run: dart "$GITHUB_ACTION_PATH/tool/github_action.dart"

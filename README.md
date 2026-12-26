@@ -26,6 +26,14 @@ Add the [pub cache's executable directory](https://dart.dev/tools/pub/cmd/pub-gl
 to your `PATH`. Run `dart pub get` or `flutter pub get` in the target package, and
 fetch the base ref, before you use the CLI. Selection never changes your checkout.
 
+To run it on a machine without Dart, compile an executable from a clone of this
+repository. CI tests the compiled CLI on Linux, macOS, and Windows.
+
+```sh
+dart pub get
+dart compile exe bin/affected_tests.dart -o affected_tests
+```
+
 ## Select tests
 
 `select` prints a JSON plan:
@@ -80,6 +88,61 @@ whole suite. Without `--allow-full`, a full plan runs nothing and exits 65.
 | Invalid command or options | 64 |
 | Invalid sources, metadata, or Git history, or a full run that is not allowed | 65 |
 | Executed test command | Its exit status |
+
+## Use the GitHub Action
+
+<!-- x-release-please-start-version -->
+```yaml
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - uses: salasebas/affected_tests@v0.2.0
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+          command: dart test
+```
+<!-- x-release-please-end -->
+
+Before the Action runs, put Dart 3.8 or later on the `PATH` and resolve your package.
+Set `fetch-depth: 0`, because the step fails if the base commit is missing. The Action
+needs no token.
+
+The Action runs the CLI from the tag or commit you pin. Pub picks the versions of the
+CLI's dependencies for your Dart SDK, as it does with `dart pub global activate`.
+
+| Input | Use |
+| --- | --- |
+| `base` | Ref or commit to compare with. Required. |
+| `root` | Package directory, relative to the workspace. Defaults to the workspace. |
+| `options` | Options that both `select` and `run` accept, such as `--workspace` or `--ignore=**.md`. Except `--base` and `--root`, which have their own inputs. |
+| `command` | Test command. Without it, the Action only selects. |
+| `allow-full` | Set to `true` to run the whole suite on a full plan. Otherwise, a full plan fails the step when you set `command`. |
+
+The Action splits `options` and `command` on whitespace, without a shell, and rejects
+quotes. Do not put pull request text, such as a title or a branch name, in either one.
+
+**Windows:** the Action cannot run Flutter tests, because Flutter is a batch file there
+and Windows runs batch files in a shell. Run Flutter tests on Linux or macOS.
+
+| Output | Value |
+| --- | --- |
+| `mode`, `reason` | From the plan. |
+| `tests` | JSON array of the plan's files. Empty with `--workspace`, so read `plan`. |
+| `selected-count`, `total-count` | Files in the plan, and all test files. |
+| `plan` | The whole JSON plan. |
+
+The Action sets the outputs even if the tests fail or it rejects a full plan.
 
 ## Choose the test directory
 
