@@ -61,6 +61,9 @@ Future<void> main(List<String> args) async {
     String after,
     Set<String> required,
     int errors, {
+    Set<String> beforeExtras = const {},
+    String? beforeVia,
+    Set<String>? expectedFailures,
     bool allowLoadFailures = false,
   }) async {
     final file = File(p.join(streams.root, path));
@@ -76,7 +79,7 @@ Future<void> main(List<String> args) async {
       };
       Set<String>? failures = allowLoadFailures
           ? {for (final test in required) '$test: loading $test'}
-          : null;
+          : expectedFailures;
       for (var i = 0; i < repetitions; i++) {
         for (final key
             in i.isEven ? times.keys : times.keys.toList().reversed) {
@@ -87,15 +90,16 @@ Future<void> main(List<String> args) async {
               '--base',
               streams.revision,
               '--explain',
-              if (key == 'selected') '--check-extensions',
+              '--check-extensions',
             ], streams.root);
             final plan = jsonDecode(output) as Map<String, dynamic>;
             final package = (plan['packages'] as List).single as Map;
             final tests = (package['tests'] as List).cast<String>();
-            final expected = key == 'before' && after == streams.after
-                ? barrelUsers
+            final expected = key == 'before'
+                ? {...required, ...beforeExtras}
                 : required;
             if (plan['mode'] != 'selected' ||
+                package['total_tests'] != all.length ||
                 tests.length != expected.length ||
                 !tests.toSet().containsAll(expected)) {
               throw StateError('Expected $expected in $plan');
@@ -107,7 +111,8 @@ Future<void> main(List<String> args) async {
               final wanted = [
                 test,
                 'lib/stream_transform.dart',
-                streams.source,
+                ?beforeVia,
+                path,
               ].map((file) => '${streams.package}/$file').join(' ');
               if (chain != wanted) {
                 throw StateError('Unexpected dependency: $chain');
@@ -158,6 +163,45 @@ Future<void> main(List<String> args) async {
   await replay(streams.source, streams.before, streams.after, {
     streams.test,
   }, 6);
+  for (final (edit, errors) in const [
+    ('currentResults = aggregate(value, null)', 14),
+    ('currentResults ??= aggregate(value, currentResults)', 32),
+  ]) {
+    await replay(
+      'lib/src/aggregate_sample.dart',
+      'currentResults = aggregate(value, currentResults)',
+      edit,
+      {
+        'test/async_map_buffer_test.dart',
+        'test/async_map_sample_test.dart',
+        'test/buffer_test.dart',
+        'test/sample_test.dart',
+      },
+      errors,
+      beforeExtras: {
+        'test/audit_test.dart',
+        'test/concurrent_async_map_test.dart',
+        'test/debounce_test.dart',
+        'test/throttle_test.dart',
+      },
+      beforeVia: 'lib/src/async_map.dart',
+    );
+  }
+  const debounce = 'test/debounce_test.dart';
+  final debounceFailures = {
+    for (final type in ['broadcast', 'single subscription'])
+      '$debounce: Stream type [$type] debounceBuffer Emits all values as a list',
+    '$debounce: Stream type [broadcast] debounceBuffer multiple listeners all get values',
+  };
+  await replay(
+    'lib/src/rate_limit.dart',
+    'soFar = collect(value, soFar)',
+    'soFar = collect(value, null)',
+    {debounce},
+    debounceFailures.length,
+    beforeExtras: barrelUsers.difference({debounce}),
+    expectedFailures: debounceFailures,
+  );
   await replay(
     'test/utils.dart',
     "['single subscription', 'broadcast']",
