@@ -1,6 +1,13 @@
-part of 'cli_test.dart';
+import 'dart:convert';
+import 'dart:io';
 
-void actionCases(Repo Function() currentRepo) {
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import 'harness.dart';
+
+void main() {
+  final currentRepo = useFixture();
   late Repo repo;
   const runner = 'dart .dart_tool/runner.dart';
   File scratch(String name) => File(p.join(repo.path, '.dart_tool', name));
