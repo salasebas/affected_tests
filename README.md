@@ -238,11 +238,13 @@ The plan replaces `tests` with `packages`, sorted by `root`:
 `run` uses the same command in each package, one at a time, and returns the first
 failing status. A full plan runs it in every package, so the command must work in
 packages without tests. With a `--test-dir` other than `test`, packages without
-that directory are skipped, and a package nested inside it requires a full plan.
+that directory are skipped.
 
-If a package is nested inside another package's `test/`, the tests in its own `test/`
-run from the nested package. Its other tests run from the outer package, as they do
-with `dart test`.
+If a package is nested inside another package's test directory, the tests in its own
+directory of that name run from the nested package. Its other tests run from the outer
+package, as they do with `dart test`. If the nested package has tests in its own
+directory but is not in the same Dart workspace as the outer package, every change
+requires a full plan, because each package can load a different copy of a dependency.
 
 ## Run in parallel
 

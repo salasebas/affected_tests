@@ -53,7 +53,7 @@ class TestDirectory {
     );
   }
 
-  bool containsPackage(Iterable<String> packages) => packages.any((package) {
+  bool _containsPackage(Iterable<String> packages) => packages.any((package) {
     final directory = p.join(package, name);
     return packages.any(
       (other) => p.equals(directory, other) || p.isWithin(directory, other),
@@ -64,7 +64,7 @@ class TestDirectory {
   /// one of [packages] could load their tests too, through a link or a nested
   /// package. Changes there then require a full plan.
   Future<TestDirectory> forPackages(Iterable<String> packages) async {
-    var overlaps = containsPackage(packages);
+    var overlaps = _containsPackage(packages);
     for (final package in packages) {
       overlaps =
           overlaps || await FileSystemEntity.isLink(p.join(package, name));

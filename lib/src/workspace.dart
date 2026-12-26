@@ -40,8 +40,6 @@ Future<Map<String, Object>> selectWorkspace(
     }
   }
   final scopedRoots = [for (final package in packages) package.root];
-  final hidesNestedTests =
-      !testDirectory.isStandard && testDirectory.containsPackage(scopedRoots);
   testDirectory = await testDirectory.forPackages(scopedRoots);
   final graphs = <String, SourceGraph>{};
   final consumerGraphs = <String, SourceGraph>{};
@@ -128,14 +126,27 @@ Future<Map<String, Object>> selectWorkspace(
     ),
     resolutionRoots: scope.resolutionRoots,
   );
+  String? separateResolution() {
+    for (final outer in packages) {
+      final directory = p.join(outer.root, testDirectory.name);
+      for (final nested in packages) {
+        if (packageTests[nested.name]!.isNotEmpty &&
+            !identical(outer.config, nested.config) &&
+            (p.equals(directory, nested.root) ||
+                p.isWithin(directory, nested.root))) {
+          return '${nested.name} has tests inside ${testDirectory.name}/ of ${outer.name} but resolves its dependencies separately.';
+        }
+      }
+    }
+    return null;
+  }
+
   final changed = changes.paths;
   final sources = <String>[];
   var reason =
       changes.fullReason(fullOn, ignored) ??
       (scope.problems.isNotEmpty ? scope.problems.first : null) ??
-      (hidesNestedTests
-          ? 'Test directory ${testDirectory.name}/ contains another package.'
-          : null) ??
+      separateResolution() ??
       (packages
           .where((package) => consumerGraphs.containsKey(package.name))
           .expand(
@@ -162,11 +173,16 @@ Future<Map<String, Object>> selectWorkspace(
         !testDirectory.isSource(local) ||
         !local.endsWith('.dart') ||
         p.posix.basename(local) == 'flutter_test_config.dart' ||
-        local
-            .split('/')
-            .any(
-              (part) => const ['assets', 'goldens', 'fixtures'].contains(part),
-            )) {
+        [
+          owner.root,
+          for (final package in packages)
+            if (p.isWithin(p.join(package.root, testDirectory.name), absolute))
+              package.root,
+        ].any(
+          (root) => p
+              .split(p.relative(absolute, from: root))
+              .any(const ['assets', 'goldens', 'fixtures'].contains),
+        )) {
       reason ??=
           'Global input or path outside supported package sources: $path.';
     } else if (affected([absolute]).isEmpty && !reachesOtherTests(absolute)) {
