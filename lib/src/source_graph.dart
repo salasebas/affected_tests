@@ -34,11 +34,23 @@ class SourceGraph {
       (dependents ?? (graph._dependents[to] = {})).add(from);
     }
 
+    final configs = <String, String?>{};
+    String? configFor(String folder) => configs.putIfAbsent(folder, () {
+      final config = p.join(folder, _testConfig);
+      if (File(config).existsSync()) return config;
+      final parent = p.dirname(folder);
+      if (folder == parent ||
+          File(p.join(folder, 'pubspec.yaml')).existsSync()) {
+        return null;
+      }
+      return configFor(parent);
+    });
+
     graph._tests.addAll(tests);
     for (final roots in [tests, otherTests]) {
       for (final test in roots) {
         edge(test, test);
-        if (_testConfigFor(test) case final config?) edge(test, config);
+        if (configFor(p.dirname(test)) case final config?) edge(test, config);
       }
       while (pending.isNotEmpty) {
         final paths = pending;
@@ -115,17 +127,5 @@ class SourceGraph {
       if (visited.add(source)) pending.addAll(_dependents[source] ?? const {});
     }
     return visited;
-  }
-}
-
-/// The configuration that `flutter test` loads implicitly for [test].
-String? _testConfigFor(String test) {
-  for (var folder = p.dirname(test); ; folder = p.dirname(folder)) {
-    final config = p.join(folder, _testConfig);
-    if (File(config).existsSync()) return config;
-    if (folder == p.dirname(folder) ||
-        File(p.join(folder, 'pubspec.yaml')).existsSync()) {
-      return null;
-    }
   }
 }
