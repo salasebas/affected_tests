@@ -1,0 +1,53 @@
+{
+  "revision": "6618c0433f6a5fe5eb7364d4ad7f857625960a19",
+  "baseline_files": 68,
+  "baseline_ms": 45384,
+  "cases": [
+    {
+      "project": "thunder",
+      "case": "lib/src/core/networking/instance_uri.dart",
+      "selected": 38,
+      "total": 68,
+      "mode": "selected",
+      "pairs": 1,
+      "selected_samples_ms": [
+        15872
+      ],
+      "complete_samples_ms": [
+        27983
+      ],
+      "selector_ms": 120,
+      "selected_tests_ms": 15872,
+      "complete_tests_ms": 27983,
+      "failures": [
+        "test/src/core/networking/api_client_factory_test.dart: ApiClientFactory probeLemmySiteVersion uses http for local instance authorities",
+        "test/src/core/networking/base_api_client_test.dart: BaseApiClient.request uses http for local instance authorities",
+        "test/src/core/networking/instance_uri_test.dart: buildInstanceUri keeps query parameters",
+        "test/src/core/networking/instance_uri_test.dart: buildInstanceUri uses http for local instances with ports",
+        "test/src/core/networking/instance_uri_test.dart: buildInstanceUri uses http for private LAN instance authorities",
+        "test/src/core/networking/instance_uri_test.dart: normalizeInstanceAuthority preserves local ports",
+        "test/src/core/services/instance_discovery_service_test.dart: normalizeInstanceHost preserves explicit ports for local instances"
+      ]
+    },
+    {
+      "project": "thunder",
+      "case": "lib/src/features/feed/presentation/widgets/feed_scroll_body.dart",
+      "selected": 32,
+      "total": 68,
+      "mode": "selected",
+      "pairs": 1,
+      "selected_samples_ms": [
+        16850
+      ],
+      "complete_samples_ms": [
+        32565
+      ],
+      "selector_ms": 131,
+      "selected_tests_ms": 16850,
+      "complete_tests_ms": 32565,
+      "failures": [
+        "test/src/features/feed/presentation/widgets/feed_scroll_body_test.dart: feedBodyPhaseForStatus keeps initial and unavailable branches separate"
+      ]
+    }
+  ]
+}
