@@ -217,8 +217,10 @@ Future<({double ms, Set<String> failures})> runTests(
         finished.add(id);
         if (event['result'] != 'success') {
           final identity = tests[id]!;
-          if ((!allowLoadFailures && identity.contains(': loading ')) ||
-              identity.contains(': (setUpAll)') ||
+          if (!allowLoadFailures && identity.contains(': loading ')) {
+            throw StateError('Test suite failed to load: $identity');
+          }
+          if (identity.contains(': (setUpAll)') ||
               identity.contains(': (tearDownAll)')) {
             throw StateError('Suite setup or teardown failed: $identity');
           }
@@ -256,6 +258,8 @@ Future<Map<String, Object?>> compare(
   required int pairs,
   required bool passes,
   required Set<String>? expected,
+  Set<String>? expectedFailures,
+  ({Set<String> keep, int total})? review,
 }) async {
   final file = File(p.join(project.root, path));
   final original = await file.readAsString();
@@ -264,14 +268,21 @@ Future<Map<String, Object?>> compare(
   await file.writeAsString(edited);
   try {
     final (:plan, :ms) = await select(project, project.revision);
-    final selected = (plan['tests'] as List).cast<String>();
     if (plan['mode'] != 'selected') {
-      throw StateError('Unexpected $name plan: $plan');
+      throw StateError(
+        'Cannot compare $name with a ${plan['mode']} plan: ${plan['reason']}',
+      );
     }
+    final selected = (plan['tests'] as List).cast<String>();
     final total = plan['total_tests'] as int;
+    if (review != null && total != review.total) {
+      throw StateError(
+        'Expected ${review.total} test files for $name, got $total.',
+      );
+    }
     final selectedTimes = <double>[];
     final completeTimes = <double>[];
-    Set<String>? failures;
+    var failures = expectedFailures;
     Future<Set<String>> measure(bool full) async {
       if (!full && selected.isEmpty) return {};
       final result = await runTests(
@@ -291,7 +302,10 @@ Future<Map<String, Object?>> compare(
       final (full, subset) = i.isEven ? (first, second) : (second, first);
       if (failures != null &&
           (failures.length != full.length || !failures.containsAll(full))) {
-        throw StateError('Unstable full suite for $name: $failures and $full');
+        throw StateError(
+          'Unexpected full suite failures for $name. '
+          'Missing ${failures.difference(full)}, extra ${full.difference(failures)}',
+        );
       }
       failures = full;
       if (full.length != subset.length || !full.containsAll(subset)) {
@@ -312,6 +326,8 @@ Future<Map<String, Object?>> compare(
       'project': project.name,
       'case': name,
       'selected': selected.length,
+      if (review != null)
+        'extras': actual.difference(review.keep).toList()..sort(),
       'total': total,
       'mode': plan['mode'],
       'pairs': pairs,
@@ -325,6 +341,71 @@ Future<Map<String, Object?>> compare(
   } finally {
     await file.writeAsString(original);
   }
+}
+
+Future<
+  ({
+    Set<String> tests,
+    Set<String> keep,
+    Set<String> regression,
+    Set<String> control,
+  })
+>
+_pathExpectations(Set<String> files) async {
+  final failures =
+      jsonDecode(await File('bench/path_failures.json').readAsString()) as Map;
+  final regression = (failures['regression'] as List).cast<String>().toSet();
+  final control = {
+    ...regression,
+    ...(failures['throw_only'] as List).cast<String>(),
+  };
+  Set<String> failureFiles(Set<String> failures) =>
+      failures.map((identity) => identity.split(': ').first).toSet();
+  final failed = failureFiles(regression);
+  final observed = failureFiles(control);
+  final unreviewed = files.toSet();
+  void record(String file) {
+    if (!unreviewed.remove(file)) {
+      throw StateError('Unknown or repeated AppFlowy test: $file');
+    }
+  }
+
+  for (final file in await File('bench/path_unrelated.txt').readAsLines()) {
+    record(file);
+  }
+  final rows = await File('bench/path_review.tsv').readAsLines();
+  if (rows.first !=
+      'file\tclassification\tthrow\tfirst_edge\tfilter_match\tevidence\treason\tselected') {
+    throw StateError('Unexpected header in bench/path_review.tsv');
+  }
+  final expected = <String>{};
+  for (final row in rows.skip(1)) {
+    final [file, classification, threw, _, _, _, _, selected] = row.split('\t');
+    record(file);
+    final positive = switch ((classification, threw, selected)) {
+      ('required' || 'reaches' || 'uncertain', 'yes', 'yes') => true,
+      ('unrelated', '-', 'yes' || '-') => false,
+      _ => throw StateError(
+        'Invalid review for $file: $classification, $threw, $selected',
+      ),
+    };
+    if (positive != observed.contains(file) ||
+        (classification == 'required') != failed.contains(file)) {
+      throw StateError('Review and observed failures disagree for $file');
+    }
+    if (selected == 'yes') expected.add(file);
+  }
+  if (unreviewed.isNotEmpty || !expected.containsAll(observed)) {
+    throw StateError(
+      'Unreviewed tests: $unreviewed, missing failures: ${observed.difference(expected)}',
+    );
+  }
+  return (
+    tests: expected,
+    keep: observed,
+    regression: regression,
+    control: control,
+  );
 }
 
 Future<List<Map<String, Object?>>> history(Project project) async {
@@ -420,6 +501,8 @@ Future<void> main(List<String> arguments) async {
       passes: true,
     );
     stderr.writeln('${project.name} baseline passed (${files.length} files)');
+    final path = project == editor ? await _pathExpectations(files) : null;
+    final review = path == null ? null : (keep: path.keep, total: files.length);
     tests.addAll([
       {
         'project': project.name,
@@ -443,15 +526,25 @@ Future<void> main(List<String> arguments) async {
         (source) => source.replaceFirst(project.before, project.after),
         pairs: project == streams ? repetitions : 1,
         passes: false,
-        expected: project == streams
-            ? {streams.test}
-            : files.difference({
-                ...await File('bench/path_unrelated.txt').readAsLines(),
-                'test/core/document/attributes_test.dart',
-                'test/service/shortcut_event/keybinding_test.dart',
-              }),
+        expected: path?.tests ?? {streams.test},
+        expectedFailures: path?.regression,
+        review: review,
       ),
-      if (project == editor)
+      if (path != null) ...[
+        await compare(
+          editor,
+          'next throws',
+          editor.source,
+          (source) => source.replaceFirst(
+            RegExp(r'  Path get next \{.*?\n  \}', dotAll: true),
+            "  Path get next {\n    throw StateError('next');\n  }",
+          ),
+          pairs: 1,
+          passes: false,
+          expected: path.tests,
+          expectedFailures: path.control,
+          review: review,
+        ),
         await compare(
           project,
           'leaf',
@@ -464,6 +557,7 @@ Future<void> main(List<String> arguments) async {
           passes: false,
           expected: {'test/render/toolbar/toolbar_item_widget_test.dart'},
         ),
+      ],
     ]);
   }
 
