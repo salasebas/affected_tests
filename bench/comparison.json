@@ -1,0 +1,193 @@
+[
+  {
+    "name": "lib/src/core/networking/instance_uri.dart",
+    "files": [
+      38,
+      38
+    ],
+    "runner_ms": [
+      16175,
+      33214
+    ],
+    "selector_ms": [
+      84,
+      102
+    ],
+    "full_ms": [
+      25725,
+      47230
+    ],
+    "failures": [
+      "test/src/core/networking/api_client_factory_test.dart: ApiClientFactory probeLemmySiteVersion uses http for local instance authorities",
+      "test/src/core/networking/base_api_client_test.dart: BaseApiClient.request uses http for local instance authorities",
+      "test/src/core/networking/instance_uri_test.dart: buildInstanceUri keeps query parameters",
+      "test/src/core/networking/instance_uri_test.dart: buildInstanceUri uses http for local instances with ports",
+      "test/src/core/networking/instance_uri_test.dart: buildInstanceUri uses http for private LAN instance authorities",
+      "test/src/core/networking/instance_uri_test.dart: normalizeInstanceAuthority preserves local ports",
+      "test/src/core/services/instance_discovery_service_test.dart: normalizeInstanceHost preserves explicit ports for local instances"
+    ]
+  },
+  {
+    "name": "lib/src/features/feed/presentation/widgets/feed_scroll_body.dart",
+    "files": [
+      32,
+      32
+    ],
+    "runner_ms": [
+      12717,
+      36927
+    ],
+    "selector_ms": [
+      117,
+      189
+    ],
+    "full_ms": [
+      26773,
+      53529
+    ],
+    "failures": [
+      "test/src/features/feed/presentation/widgets/feed_scroll_body_test.dart: feedBodyPhaseForStatus keeps initial and unavailable branches separate"
+    ]
+  },
+  {
+    "name": "lib/src/widgets/clock.dart",
+    "files": [
+      75,
+      75
+    ],
+    "runner_ms": [
+      163944,
+      165616
+    ],
+    "selector_ms": [
+      113,
+      130
+    ],
+    "full_ms": [
+      223659
+    ],
+    "failures": [
+      "test/widgets/clock_test.dart: Clock dims inactive emergency clocks while preserving normal and flagged colors"
+    ]
+  },
+  {
+    "name": "lib/src/service/notification_service.dart",
+    "files": [
+      151,
+      151
+    ],
+    "runner_ms": [
+      117001,
+      252508
+    ],
+    "selector_ms": [
+      210,
+      122
+    ],
+    "full_ms": [
+      284314
+    ],
+    "failures": [
+      "test/service/notification_service_test.dart: background handler class is an AOT entry point"
+    ]
+  },
+  {
+    "name": "test edit",
+    "files": [
+      1,
+      1
+    ],
+    "runner_ms": [
+      2973,
+      4286
+    ],
+    "selector_ms": [
+      71,
+      130
+    ],
+    "full_ms": [
+      65279,
+      130317
+    ],
+    "failures": []
+  },
+  {
+    "name": "regression",
+    "files": [
+      181,
+      179
+    ],
+    "runner_ms": [
+      84539,
+      49550
+    ],
+    "selector_ms": [
+      97,
+      3694
+    ],
+    "full_ms": [
+      67246,
+      104503
+    ],
+    "failures": [
+      "test/core/document/diff_test.dart: diff.dart continuous delete ",
+      "test/core/document/diff_test.dart: diff.dart continuous insert ",
+      "test/core/document/path_test.dart: path.dart test path next, previous and parent getters",
+      "test/core/transform/transaction_test.dart: transaction.dart test replaceTexts, textNodes.length < texts.length",
+      "test/mobile/toolbar/mobile/toolbar_items/divider_mobile_toolbar_item_test.dart: dividerMobileToolbarItem Insert a divider if nothing is selected(selection is collapsed)",
+      "test/new/block_component/divider_block_component/divider_character_shortcut_test.dart: divider_character_shortcut.dart --- to divider",
+      "test/new/block_component/numbered_list_block_component/numbered_list_block_component_test.dart: numbered list component delete the paragraph between two group of numbered lists, and the number of the following numbered list should keep ascending",
+      "test/new/block_component/table_block_component/table_commands_test.dart: table_shortcut_event.dart enter key on last cell",
+      "test/new/service/shortcuts/command_shortcut_events/backspace_command_test.dart: backspaceCommand - unit test backspaceCommand - collapsed selection Delete the collapsed selection when the index is 0\n          and there is a previous node that contains a delta\n          and the previous node is the parent of the current node",
+      "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in bulleted list",
+      "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in checkbox styled text",
+      "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in empty document",
+      "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in non-empty document",
+      "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in numbered list",
+      "test/new/service/shortcuts/command_shortcut_events/undo_redo_command_test.dart: undo and redo commands - widget test Undo the nested list"
+    ]
+  },
+  {
+    "name": "leaf",
+    "files": [
+      1,
+      1
+    ],
+    "runner_ms": [
+      3170,
+      3880
+    ],
+    "selector_ms": [
+      137,
+      129
+    ],
+    "full_ms": [
+      89968,
+      112662
+    ],
+    "failures": [
+      "test/render/toolbar/toolbar_item_widget_test.dart: toolbar_item_widget.dart test single toolbar item widget"
+    ]
+  },
+  {
+    "name": "FicListExtension.toggle",
+    "files": [
+      101,
+      95
+    ],
+    "selector_ms": [
+      83,
+      2899
+    ],
+    "runner_ms": [
+      10329,
+      10757
+    ],
+    "full_ms": [
+      9803
+    ],
+    "failures": [
+      "test/ilist/list_extension_test.dart: toggle"
+    ]
+  }
+]

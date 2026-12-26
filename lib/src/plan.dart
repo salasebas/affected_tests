@@ -4,6 +4,7 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'directives.dart';
+import 'extension_impact.dart';
 import 'git_changes.dart';
 import 'packages.dart';
 import 'source_graph.dart';
@@ -21,6 +22,8 @@ Future<Plan> selectTests(
   required bool explain,
   required List<Glob> fullOn,
   required List<Glob> ignore,
+  bool checkExtensions = false,
+  bool isolatedPackages = false,
 }) async {
   root = await Directory(root).resolveSymbolicLinks();
   bool ignored(String path) => ignore.any((glob) => glob.matches(path));
@@ -48,6 +51,18 @@ Future<Plan> selectTests(
       for (final path in changes.paths)
         if (!ignored(path)) path: p.normalize(p.join(repository, path)),
     };
+    final isolated = <String>[];
+    if (isolatedPackages) {
+      final isolation = PackageIsolation(
+        repository,
+        packages,
+        graphs.expand((graph) => graph.files),
+      );
+      isolated.addAll(
+        changed.keys.where((path) => isolation.excludes(changed[path]!)),
+      );
+      isolated.forEach(changed.remove);
+    }
     final fullReason =
         _forced(changes.paths, fullOn) ??
         _workspaceProblem(packages) ??
@@ -67,12 +82,19 @@ Future<Plan> selectTests(
       else if (fullReason == null)
         for (final graph in graphs) ...graph.affected(changed.values),
     };
+    final member = checkExtensions
+        ? await narrowExtensionTests(changes, changed, graphs, selected)
+        : null;
     return {
       'mode': fullReason == null ? 'selected' : 'full',
       'reason':
           fullReason ??
           switch ((changes.paths.isEmpty, changed.isEmpty, selected.isEmpty)) {
+            _ when member != null =>
+              'Tests that can use the changed extension member $member.',
             (true, _, _) => 'No changed files; no tests to run.',
+            (_, true, _) when isolated.isNotEmpty =>
+              'No inputs remain after package isolation and ignores.',
             (_, true, _) => 'Every changed file is ignored; no tests to run.',
             (_, _, true) =>
               'Only tests outside ${testDirectory.name}/ depend on the changed Dart sources; no tests to run.',
@@ -81,6 +103,7 @@ Future<Plan> selectTests(
       'base': changes.base,
       'head': changes.head,
       'changed_files': changes.paths,
+      if (isolated.isNotEmpty) 'isolated_files': isolated,
       'packages': [
         for (final package in packages)
           {
@@ -94,7 +117,7 @@ Future<Plan> selectTests(
             if (explain && fullReason == null)
               'explanations': {
                 for (final test in package.tests)
-                  if (chains.containsKey(test))
+                  if (selected.contains(test))
                     _slash(p.relative(test, from: package.root)): chains[test],
               },
             'total_tests': package.tests.length,

@@ -10,6 +10,141 @@ void main() {
   late Repo repo;
   setUp(() => repo = currentRepo());
 
+  test('separates extension callers from libraries that only load it', () async {
+    const source = '''
+extension Filter on Stream<int> {
+  Stream<int> matching(Future<bool> Function(int) predicate) async* {
+    await for (final value in this) {
+      if (await predicate(value)) yield value;
+    }
+  }
+
+  Stream<int> positive() => where((n) => n > 0);
+}
+''';
+    const barrel = "import 'package:fixture/barrel.dart';";
+    await repo.baseline({
+      'lib/leaf.dart': source,
+      'test/helper.dart':
+          '$barrel\nObject filter(Stream<int> s) => s.matching;',
+      'test/leaf_test.dart':
+          "import 'helper.dart'; void main() { filter(Stream<int>.empty()); }",
+      'test/other_test.dart':
+          '$barrel void main() { Stream<int>.empty().positive(); }',
+      'test/launch.dart':
+          "import 'dart:io'; Future<ProcessResult> launch() => Process.run('dart', ['server.dart']);",
+      'test/launch_test.dart':
+          "$barrel import 'launch.dart'; void main() { launch(); }",
+      'test/direct_test.dart':
+          '$barrel void main() { Stream<int>.empty().matching((_) async => true); }',
+    });
+    await repo.write(
+      'lib/leaf.dart',
+      source.replaceFirst('await predicate', '!await predicate'),
+    );
+    const callers = [
+      'test/direct_test.dart',
+      'test/launch_test.dart',
+      'test/leaf_test.dart',
+    ];
+    expect(await repo.selected(), {
+      '.': [...callers, 'test/other_test.dart'],
+    });
+    expect(await repo.selected(['--check-extensions']), {'.': callers});
+    final plan = await repo.plan(['--explain', '--check-extensions']);
+    final package = (plan['packages'] as List).single as Map;
+    expect(package['tests'], callers);
+    expect((package['explanations'] as Map).keys, unorderedEquals(callers));
+
+    await repo.write(
+      'lib/leaf.dart',
+      source.replaceFirst('await predicate', 'predicate'),
+    );
+    expect(await repo.selected(['--check-extensions']), {
+      '.': [...callers, 'test/other_test.dart'],
+    });
+
+    await repo.baseline({
+      'lib/leaf.dart': source,
+      'test/helper.dart':
+          '$barrel class const Patch(final Stream<int> s) { Object get apply => s.matching; }',
+      'test/leaf_test.dart':
+          "import 'helper.dart'; void main() { Patch(Stream<int>.empty()).apply; }",
+    });
+    await repo.write(
+      'lib/leaf.dart',
+      source.replaceFirst('yield value;', 'yield value + 1;'),
+    );
+    expect(
+      (await repo.selected(['--check-extensions']))['.'],
+      contains('test/leaf_test.dart'),
+    );
+
+    await repo.baseline({
+      'lib/leaf.dart': source,
+      'test/leaf_test.dart':
+          "import 'helper.dart'; void main() { filter(Stream<int>.empty()); }",
+      'test/helper.dart': "$barrel part 'filter.dart';",
+      'test/filter.dart':
+          "part of 'helper.dart'; Object filter(Stream<int> s) => s.matching;",
+    });
+    await repo.write(
+      'lib/leaf.dart',
+      source.replaceFirst('await predicate', '!await predicate'),
+    );
+    expect(
+      (await repo.selected(['--check-extensions']))['.'],
+      contains('test/leaf_test.dart'),
+    );
+  });
+
+  test('retains tests that export their entry point', () async {
+    const source = 'extension Step on int { int increment() => this + 1; }';
+    const barrel = "import 'package:fixture/barrel.dart';";
+    await repo.baseline({
+      'lib/leaf.dart': source,
+      'test/leaf_test.dart': "export 'cases.dart';",
+      'test/cases.dart': '$barrel void main() { 1.increment(); }',
+      'test/other_test.dart': '$barrel void main() {}',
+    });
+    await repo.write('lib/leaf.dart', source.replaceFirst('+ 1', '+ 2'));
+    expect(
+      (await repo.selected(['--check-extensions']))['.'],
+      contains('test/leaf_test.dart'),
+    );
+  });
+
+  test(
+    'keeps indirect callers through a barrel that the extension imports',
+    () async {
+      const source = '''
+import 'barrel.dart';
+extension Step on List<int> {
+  List<int> get incremented {
+    final lastValue = last;
+    return toList()..add(lastValue + 1);
+  }
+  List<int> get twice => increment(this);
+}
+''';
+      const barrel = "import 'package:fixture/barrel.dart';";
+      await repo.baseline({
+        'lib/leaf.dart': source,
+        'lib/barrel.dart':
+            "export 'leaf.dart'; export 'increment.dart'; export 'label.dart';",
+        'lib/increment.dart':
+            "import 'barrel.dart'; List<int> increment(List<int> x) => x.incremented;",
+        'lib/label.dart': "String label() => 'label';",
+        'test/leaf_test.dart': '$barrel void main() { [1].twice; }',
+        'test/other_test.dart': '$barrel void main() { label(); }',
+      });
+      await repo.write('lib/leaf.dart', source.replaceFirst('+ 1', '+ 2'));
+      expect(await repo.selected(['--check-extensions']), {
+        '.': ['test/leaf_test.dart'],
+      });
+    },
+  );
+
   test('selects tests through exports and helpers, and only reads', () async {
     await repo.write('lib/leaf.dart', 'int value = 2;\n');
     final before = await repo.git(['status', '--porcelain']);

@@ -3,29 +3,24 @@
     "edit": "if (!await test(element))",
     "mode": "selected",
     "required": 1,
-    "selected": 21,
-    "extra": [
-      "test/async_expand_test.dart",
-      "test/async_map_buffer_test.dart",
-      "test/async_map_sample_test.dart",
-      "test/audit_test.dart",
-      "test/buffer_test.dart",
-      "test/combine_latest_all_test.dart",
-      "test/combine_latest_test.dart",
-      "test/concurrent_async_map_test.dart",
-      "test/debounce_test.dart",
-      "test/followd_by_test.dart",
-      "test/merge_test.dart",
-      "test/sample_test.dart",
-      "test/scan_test.dart",
-      "test/start_with_test.dart",
-      "test/switch_test.dart",
-      "test/take_until_test.dart",
-      "test/tap_test.dart",
-      "test/throttle_test.dart",
-      "test/where_not_null_test.dart",
-      "test/where_type_test.dart"
-    ],
+    "selected": 1,
+    "before": 21,
+    "total_ms": {
+      "before": [
+        1049,
+        1053,
+        1034,
+        1061,
+        1037
+      ],
+      "selected": [
+        950,
+        895,
+        870,
+        878,
+        894
+      ]
+    },
     "failures": [
       "test/async_where_test.dart: allows predicates that go through event loop",
       "test/async_where_test.dart: allows synchronous predicate",
@@ -35,26 +30,26 @@
       "test/async_where_test.dart: forwards values to multiple listeners"
     ],
     "runner_ms": {
-      "selected": [
-        2180,
-        1976,
-        2404,
-        2255,
-        1863
-      ],
       "full": [
-        1946,
-        1971,
-        2090,
-        2329,
-        2006
-      ],
-      "required": [
-        887,
-        863,
-        918,
-        893,
+        1071,
+        1066,
+        1063,
+        1046,
         1052
+      ],
+      "before": [
+        993,
+        994,
+        981,
+        1002,
+        980
+      ],
+      "selected": [
+        600,
+        567,
+        576,
+        563,
+        592
       ]
     }
   },
@@ -63,22 +58,45 @@
     "mode": "selected",
     "required": 13,
     "selected": 13,
-    "extra": [],
+    "before": 13,
+    "total_ms": {
+      "before": [
+        932,
+        948,
+        954,
+        939,
+        949
+      ],
+      "selected": [
+        937,
+        953,
+        936,
+        948,
+        1031
+      ]
+    },
     "failures": [],
     "runner_ms": {
-      "selected": [
-        1409,
-        1965,
-        1869,
-        1929,
-        2111
-      ],
       "full": [
-        1891,
-        2000,
-        2434,
-        2465,
-        2415
+        1039,
+        1064,
+        1056,
+        1091,
+        1054
+      ],
+      "before": [
+        879,
+        897,
+        902,
+        886,
+        897
+      ],
+      "selected": [
+        886,
+        901,
+        884,
+        896,
+        979
       ]
     }
   },
@@ -87,22 +105,45 @@
     "mode": "selected",
     "required": 1,
     "selected": 1,
-    "extra": [],
+    "before": 1,
+    "total_ms": {
+      "before": [
+        605,
+        624,
+        628,
+        618,
+        655
+      ],
+      "selected": [
+        612,
+        614,
+        613,
+        630,
+        675
+      ]
+    },
     "failures": [],
     "runner_ms": {
-      "selected": [
-        1241,
-        870,
-        985,
-        1162,
-        931
-      ],
       "full": [
-        2170,
-        2060,
-        1803,
-        1893,
-        1977
+        1127,
+        1101,
+        1107,
+        1124,
+        1246
+      ],
+      "before": [
+        554,
+        572,
+        574,
+        564,
+        595
+      ],
+      "selected": [
+        559,
+        563,
+        561,
+        577,
+        614
       ]
     }
   },
@@ -111,7 +152,23 @@
     "mode": "selected",
     "required": 21,
     "selected": 21,
-    "extra": [],
+    "before": 21,
+    "total_ms": {
+      "before": [
+        822,
+        816,
+        902,
+        963,
+        883
+      ],
+      "selected": [
+        1129,
+        1046,
+        1249,
+        1414,
+        1261
+      ]
+    },
     "failures": [
       "test/async_expand_test.dart: loading test/async_expand_test.dart",
       "test/async_map_buffer_test.dart: loading test/async_map_buffer_test.dart",
@@ -136,19 +193,26 @@
       "test/where_type_test.dart: loading test/where_type_test.dart"
     ],
     "runner_ms": {
-      "selected": [
-        1439,
-        2078,
-        1457,
-        2081,
-        2179
-      ],
       "full": [
-        1775,
-        2224,
-        1696,
-        2366,
-        2026
+        782,
+        1031,
+        918,
+        925,
+        839
+      ],
+      "before": [
+        761,
+        756,
+        835,
+        889,
+        819
+      ],
+      "selected": [
+        759,
+        713,
+        878,
+        891,
+        732
       ]
     }
   }

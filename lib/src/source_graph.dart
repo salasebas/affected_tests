@@ -13,6 +13,8 @@ class SourceGraph {
   final _tests = <String>{};
   final _dependents = <String, Set<String>>{};
 
+  Iterable<String> get files => _dependents.keys;
+
   /// An import that the graph cannot follow, if there is one.
   String? problem;
 
@@ -98,14 +100,21 @@ class SourceGraph {
   bool contains(String path) => _dependents.containsKey(path);
 
   /// The tests that load any of [changed].
-  Set<String> affected(Iterable<String> changed) {
+  Set<String> affected(Iterable<String> changed) =>
+      _dependentsOf(changed).intersection(_tests);
+
+  Iterable<String> importersOf(String file) => _dependentsOf(
+    _dependents[file] ?? const {},
+  ).where((path) => _dependents[path]!.any((from) => from != path));
+
+  Set<String> _dependentsOf(Iterable<String> changed) {
     final visited = <String>{};
     final pending = changed.toList();
     while (pending.isNotEmpty) {
       final source = pending.removeLast();
       if (visited.add(source)) pending.addAll(_dependents[source] ?? const {});
     }
-    return visited.intersection(_tests);
+    return visited;
   }
 }
 

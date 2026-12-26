@@ -192,6 +192,50 @@ Future<List<LocalPackage>> readPackages(
   return packages;
 }
 
+class PackageIsolation {
+  PackageIsolation(this._repository, this._targets, Iterable<String> loaded) {
+    final resolutions = {for (final target in _targets) target.resolution};
+    for (final path in [
+      for (final resolution in resolutions) ...resolution._names.keys.nonNulls,
+      ...loaded.map(p.dirname),
+    ]) {
+      for (var dir = path; p.isWithin(_repository, dir); dir = p.dirname(dir)) {
+        if (!_protected.add(dir)) break;
+      }
+    }
+  }
+
+  final String _repository;
+  final List<LocalPackage> _targets;
+  final _protected = p.PathSet();
+
+  String? _owner(String path) {
+    for (var dir = p.dirname(path); _isWithin(_repository, dir);) {
+      if (File(p.join(dir, 'pubspec.yaml')).existsSync()) return dir;
+      if (p.equals(dir, _repository)) break;
+      dir = p.dirname(dir);
+    }
+    return null;
+  }
+
+  bool excludes(String file) {
+    if (_targets.any((target) => p.isWithin(target.root, file))) return false;
+    final root = _owner(file);
+    if (root == null ||
+        p.equals(root, _repository) ||
+        _protected.contains(root)) {
+      return false;
+    }
+    if (p.equals(p.dirname(file), root)) {
+      return file.endsWith('.md') ||
+          (p.basename(file) == 'pubspec.yaml' && _owner(root) == null);
+    }
+    const sources = ['lib', 'test', 'bin'];
+    return file.endsWith('.dart') &&
+        sources.any((dir) => p.isWithin(p.join(root, dir), file));
+  }
+}
+
 class PackagesByRoot {
   PackagesByRoot(List<LocalPackage> packages)
     : _packages = p.PathMap.of({
