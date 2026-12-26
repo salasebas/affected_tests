@@ -254,7 +254,7 @@ Future<Map<String, Object?>> compare(
   String Function(String) edit, {
   required int pairs,
   required bool passes,
-  required Set<String> expected,
+  required Set<String>? expected,
 }) async {
   final file = File(p.join(project.root, path));
   final original = await file.readAsString();
@@ -300,8 +300,9 @@ Future<Map<String, Object?>> compare(
       }
     }
     final actual = selected.toSet();
-    if (actual.difference(expected).isNotEmpty ||
-        expected.difference(actual).isNotEmpty) {
+    if (expected != null &&
+        (actual.difference(expected).isNotEmpty ||
+            expected.difference(actual).isNotEmpty)) {
       throw StateError(
         'Unexpected files: ${actual.difference(expected)}; missing: ${expected.difference(actual)}',
       );

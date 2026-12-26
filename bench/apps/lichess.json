@@ -1,0 +1,47 @@
+{
+  "revision": "272c59a58284cb3646a6259669f8724af4ec3f67",
+  "baseline_files": 201,
+  "baseline_ms": 191211,
+  "cases": [
+    {
+      "project": "lichess",
+      "case": "lib/src/widgets/clock.dart",
+      "selected": 75,
+      "total": 201,
+      "mode": "selected",
+      "pairs": 1,
+      "selected_samples_ms": [
+        70924
+      ],
+      "complete_samples_ms": [
+        131561
+      ],
+      "selector_ms": 103,
+      "selected_tests_ms": 70924,
+      "complete_tests_ms": 131561,
+      "failures": [
+        "test/widgets/clock_test.dart: Clock dims inactive emergency clocks while preserving normal and flagged colors"
+      ]
+    },
+    {
+      "project": "lichess",
+      "case": "lib/src/service/notification_service.dart",
+      "selected": 151,
+      "total": 201,
+      "mode": "selected",
+      "pairs": 1,
+      "selected_samples_ms": [
+        124595
+      ],
+      "complete_samples_ms": [
+        125712
+      ],
+      "selector_ms": 94,
+      "selected_tests_ms": 124595,
+      "complete_tests_ms": 125712,
+      "failures": [
+        "test/service/notification_service_test.dart: background handler class is an AOT entry point"
+      ]
+    }
+  ]
+}

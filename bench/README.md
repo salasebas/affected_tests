@@ -8,6 +8,7 @@ invalidates a defect case. A full plan tells us nothing about selection.
 | Question | Evidence |
 | --- | --- |
 | Did selection miss a failure? | [Dart and Flutter defects](results.json) and [a cross-package change to a Dart part](workspace/README.md) |
+| Do the same checks work on real apps? | [Thunder and Lichess, including two limits of automatic discovery](apps/README.md) |
 | Which files could we skip? | [One method with 20 extra files](streams/README.md) and [AppFlowy Editor](#why-appflowy-editor-selects-181-files) |
 | When does a sibling force a full run? | [Real commits in bloc, test, and tools](monorepo/README.md) |
 | What happens above 5,000 Dart files? | [Flutter SDK, 5,067 scanned](large_flutter/README.md) and [Dart SDK, 5,555 scanned](large_dart/README.md) |
