@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/salasebas/affected_tests/compare/v0.2.0...v0.3.0) (2026-12-26)
+
+
+### Features
+
+* narrow test selection for extension edits and isolated packages ([#83](https://github.com/salasebas/affected_tests/issues/83)) ([f62fa2b](https://github.com/salasebas/affected_tests/commit/f62fa2b5c738ce3552f3dd42d05134832f159381))
+
 ## [0.2.0](https://github.com/salasebas/affected_tests/compare/v0.1.0...v0.2.0) (2026-12-26)
 
 
