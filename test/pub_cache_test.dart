@@ -179,7 +179,7 @@ void main() {
   });
 
   test(
-    'a cache above --root is protected and a package around it stays local',
+    'a cache above --root is a boundary and a package around it stays local',
     () async {
       await resolve(at: hosted, source: 'hosted', ignored: '.dart_tool/\n');
       final root = p.join(repo.path, 'app');
@@ -203,19 +203,6 @@ void main() {
       await repo.git(['tag', '-f', 'baseline']);
       await repo.write('$hosted/lib/cached.dart', 'int cached = 2;\n');
       expect((await repo.plan(['--root', root]))['mode'], 'full');
-      final result = await repo.call([
-        'select',
-        '--base',
-        'baseline',
-        '--root',
-        root,
-        '--ignore',
-        '.pub-cache/**',
-      ]);
-      expect(result.exitCode, 65);
-      expect(result.stdout, isEmpty);
-      expect(result.stderr, contains('protected input'));
-
       await repo.git(['mv', '$hosted/lib', 'lib']);
       await repo.git(['mv', '$hosted/pubspec.yaml', 'pubspec.yaml']);
       (config['packages'] as List).cast<Map<String, dynamic>>().singleWhere(

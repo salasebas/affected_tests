@@ -45,8 +45,9 @@ that Git doesn't ignore.
   `--full-on 'lib/server.dart'` to require the whole suite when it changes.
   Write paths from the repository root, with `/` and exact case.
 - Documentation changes also need the whole suite unless you add
-  `--ignore '**.md'`. Ignore only files that can't affect tests. The CLI can't
-  check what tests read at runtime, so ignoring a file can skip a needed test.
+  `--ignore '**.md'`. Ignore only files that can't affect tests. The CLI skips
+  every file you name, even a Dart source, so a wide pattern can skip a needed
+  test.
 - Plans list only `*_test.dart` files. If a custom `filename` in
   `dart_test.yaml` includes other names, run the whole suite.
 - Each run covers one directory. To cover both `test/` and `integration_test/`,

@@ -811,15 +811,6 @@ export 'package:indirect/value.dart';
       expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
       expect(packages(result).first['tests'], ['test/leaf_test.dart']);
 
-      final ignored = await call([
-        '--package',
-        '.',
-        '--ignore',
-        'vendor/indirect/**',
-      ]);
-      expect(ignored.exitCode, 65);
-      expect(ignored.stderr, contains('protected input'));
-
       await repo.write(
         'vendor/indirect/pubspec.yaml',
         'name: indirect\ndependencies:\n  c: any\n',
@@ -1037,29 +1028,34 @@ export 'package:indirect/value.dart';
     },
   );
 
-  test(
-    'workspace subsets protect imported siblings and shared resolution',
-    () async {
-      await workspace();
-      Future<ProcessResult> scoped(String pattern) => call([
-        '--root',
-        'packages/b package',
-        '--package',
-        'packages/b package',
-        '--ignore',
-        pattern,
-      ]);
-      for (final pattern in ['packages/c/**', 'pubspec.yaml']) {
-        final result = await scoped(pattern);
-        expect(result.exitCode, 65, reason: pattern);
-        expect(result.stdout, isEmpty);
-        expect(result.stderr, contains('protected input'));
-      }
-      await repo.write('test/other_test.dart', 'void main() { print(1); }');
-      expect(
-        (jsonDecode((await scoped('test/**')).stdout as String) as Map)['mode'],
-        'selected',
-      );
-    },
-  );
+  test('workspace ignores paths outside every resolved package', () async {
+    await workspace();
+    await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+    await repo.write('apps/api/main.go', 'package main');
+    expect(
+      (jsonDecode((await call()).stdout as String) as Map)['mode'],
+      'full',
+    );
+    final result = await call(['--ignore', 'apps/api/**']);
+    expect(packages(result).map((p) => p['tests']), [
+      ['test/leaf_test.dart'],
+      ['test/value_test.dart'],
+      ['test/value_test.dart'],
+    ]);
+    final plan = jsonDecode(result.stdout as String) as Map;
+    expect(plan['mode'], 'selected');
+    expect(plan['changed_files'], [
+      'apps/api/main.go',
+      'packages/c/lib/value.dart',
+    ]);
+    expect(plan['ignored_files'], ['apps/api/main.go']);
+
+    await repo.git(['checkout', '--', 'packages/c/lib/value.dart']);
+    final ignored = await call(['--ignore', 'apps/api/**']);
+    expect(packages(ignored).map((p) => p['tests']), everyElement(isEmpty));
+    expect(
+      (jsonDecode(ignored.stdout as String) as Map)['reason'],
+      contains('Every changed file is ignored'),
+    );
+  });
 }
