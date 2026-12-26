@@ -142,10 +142,8 @@ String? _workspaceProblem(List<LocalPackage> packages) {
     if (FileSystemEntity.isLinkSync(directory)) {
       return 'Linked test directory: $directory.';
     }
-    for (final nested in packages) {
-      if (outer.hasTestFile(nested.root) &&
-          nested.tests.isNotEmpty &&
-          nested.resolution != outer.resolution) {
+    for (final nested in outer.nested) {
+      if (nested.tests.isNotEmpty && nested.resolution != outer.resolution) {
         return '${nested.name} resolves its dependencies separately inside ${outer.directory.name}/.';
       }
     }
@@ -160,15 +158,17 @@ String? _untraceable(
   List<LocalPackage> packages,
   List<SourceGraph> graphs,
 ) {
+  final byRoot = PackagesByRoot(packages);
+  final resolutions = {for (final package in packages) package.resolution};
   for (final MapEntry(key: path, value: file) in changed.entries) {
+    final around = byRoot.around(file);
+    final uri = p.toUri(file);
     final isSource =
-        packages.any(
-          (package) =>
-              package.hasTestFile(file) ||
-              package.isOther(file) ||
-              package.resolution.isLibrary(file),
-        ) &&
-        !packages.any((package) => package.nestsPackageOf(file));
+        (around.any(
+              (package) => package.hasTestFile(file) || package.isOther(file),
+            ) ||
+            resolutions.any((resolution) => resolution.isLibrary(uri))) &&
+        !around.any((package) => package.nestsPackageOf(file));
     if (!isSource || p.basename(file) == 'flutter_test_config.dart') {
       return 'Global input or path outside supported package sources: $path.';
     }
