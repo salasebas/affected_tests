@@ -1,55 +1,44 @@
 # Benchmark
 
-See what the selector would run on real commits, and check that a selected run
-catches the same failures as the complete suite.
+Install Git, Dart, and Flutter. The first run needs network access.
 
 ```sh
 dart pub get
-dart run bench/run.dart            # about 30 s, or 50 s the first time
-dart run bench/run.dart --suites   # about 2 min, adds the large Flutter suite
+dart run bench/run.dart
 ```
 
-You need Git, Dart, Flutter and, the first time, network access. Checkouts stay in
-the ignored `build/bench/.cache/`.
-
-The runner plans the last ten changes of AppFlowy Editor up to a pinned commit. It
-then runs a test edit and an injected bug in `stream_transform`, and with `--suites`
-in AppFlowy Editor. It stops if the selected and complete runs fail on different
-tests.
+The benchmark plans ten AppFlowy Editor changes, then runs a test edit and an
+injected bug in `stream_transform`. Add `--suites` to run both cases in AppFlowy
+Editor too. It stops if the selected tests and full suite report different
+failures.
 
 ## Results
 
-Measured on 2026-12-23 on an Apple M5 Pro with Dart 3.14.0 and Flutter 3.50.0.
-[results.json](results.json) has every plan and failing test.
+Of ten AppFlowy Editor changes, four required the full suite. Six selected
+about 92% of test files. Selection took 258 to 292 ms.
 
-Of the ten AppFlowy Editor changes, four need the complete suite and six select about
-92% of the test files. The selector takes 258 to 292 ms.
+The table shows [one AppFlowy Editor run per case](results.json) on an Apple M5
+Pro. In five separate runs, the test edit took between 2.4 s and 10.8 s.
 
-| Case | Files | Selector + tests | Complete suite |
+| Change | Files | Selection + tests | Full suite |
 | --- | ---: | ---: | ---: |
-| stream_transform, test edit | 1/22 | 0.9 s | 1.4 s |
-| stream_transform, injected bug | 21/22 | 1.3 s | 1.3 s |
-| AppFlowy Editor, test edit | 1/196 | 3.0 s | 30.7 s |
-| AppFlowy Editor, injected bug | 181/196 | 31.8 s | 33.5 s |
+| Test edit | 1/196 | 3.0 s | 30.7 s |
+| Injected bug | 181/196 | 31.8 s | 33.5 s |
 
-The AppFlowy Editor rows are single runs. Its test edit took between 2.4 s and 10.8 s
-in five runs.
-
-To publish a new result, commit any selector change and run with `--suites` on an
-idle machine. Copy `build/bench/results.json` over `bench/results.json` and update
-this section.
+To publish results, commit your selector changes. Run with `--suites` on an
+idle machine. Copy `build/bench/results.json` to `bench/results.json` and
+update this section.
 
 ## Already tried
 
-- **Coverage instead of imports.** It missed tests that start a process, read a file,
-  or take a branch that did not run in training.
-- **A parser cache.** Parsing took 56 ms of 303 ms in AppFlowy Editor, and a cache
-  cannot make a plan smaller.
-- **Timing history and extra processes.** They showed no repeatable gain, so they stay
-  opt in. Two Flutter processes in one checkout can fail on shared build files.
-- **Selecting integration tests.** In five public projects, 164 of 170 changes would
-  run every `integration_test/` file or all but one.
+See the [experiment reports](https://github.com/salasebas/affected_tests/blob/00d411412f21e7160f5e7219e1f948a8a5e1ef13/bench/findings.md)
+for the measurements.
 
-The [reports of the first three](https://github.com/salasebas/affected_tests/blob/00d411412f21e7160f5e7219e1f948a8a5e1ef13/bench/findings.md)
-are in the Git history. [#34](https://github.com/salasebas/affected_tests/pull/34)
-describes the last one.
+- Coverage missed tests that start processes, read files, or take branches
+  unseen during training.
+- A parser cache can't reduce the test count. Parsing took 56 ms of 303 ms
+  in AppFlowy Editor.
+- Timing history and extra processes gave no repeatable gain. Concurrent
+  Flutter processes can fail on shared build files.
+- Across five public projects, [164 of 170 changes](https://github.com/salasebas/affected_tests/pull/34)
+  would run every integration test file or all but one.
