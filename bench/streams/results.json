@@ -4,21 +4,21 @@
     "mode": "selected",
     "required": 1,
     "selected": 1,
-    "before": 21,
+    "before": 1,
     "total_ms": {
       "before": [
-        1049,
-        1053,
-        1034,
-        1061,
-        1037
+        594,
+        584,
+        573,
+        583,
+        576
       ],
       "selected": [
-        950,
-        895,
-        870,
-        878,
-        894
+        807,
+        807,
+        809,
+        821,
+        802
       ]
     },
     "failures": [
@@ -31,25 +31,218 @@
     ],
     "runner_ms": {
       "full": [
-        1071,
-        1066,
-        1063,
-        1046,
-        1052
+        997,
+        973,
+        976,
+        984,
+        982
       ],
       "before": [
-        993,
-        994,
-        981,
-        1002,
-        980
+        433,
+        424,
+        427,
+        426,
+        432
       ],
       "selected": [
-        600,
-        567,
-        576,
-        563,
-        592
+        429,
+        428,
+        434,
+        431,
+        430
+      ]
+    }
+  },
+  {
+    "edit": "currentResults = aggregate(value, null)",
+    "mode": "selected",
+    "required": 4,
+    "selected": 4,
+    "before": 8,
+    "total_ms": {
+      "before": [
+        838,
+        827,
+        858,
+        863,
+        836
+      ],
+      "selected": [
+        996,
+        980,
+        1017,
+        1025,
+        1005
+      ]
+    },
+    "failures": [
+      "test/async_map_buffer_test.dart: asyncMapBuffer for stream type: [broadcast] buffers values while work is ongoing",
+      "test/async_map_buffer_test.dart: asyncMapBuffer for stream type: [single subscription] buffers values while work is ongoing",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [broadcast] general behavior groups values between trigger",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [broadcast] immediate polling emits empty list after emitting values",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [broadcast] long polling two triggers in a row - emit buffere then emit next value",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [single subscription] general behavior groups values between trigger",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [single subscription] immediate polling emits empty list after emitting values",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [single subscription] long polling two triggers in a row - emit buffere then emit next value",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [broadcast] general behavior groups values between trigger",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [broadcast] immediate polling emits empty list after emitting values",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [broadcast] long polling two triggers in a row - emit buffere then emit next value",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [single subscription] general behavior groups values between trigger",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [single subscription] immediate polling emits empty list after emitting values",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [single subscription] long polling two triggers in a row - emit buffere then emit next value"
+    ],
+    "runner_ms": {
+      "full": [
+        1050,
+        1028,
+        977,
+        1012,
+        1041
+      ],
+      "before": [
+        674,
+        669,
+        706,
+        699,
+        682
+      ],
+      "selected": [
+        627,
+        610,
+        637,
+        643,
+        624
+      ]
+    }
+  },
+  {
+    "edit": "currentResults ??= aggregate(value, currentResults)",
+    "mode": "selected",
+    "required": 4,
+    "selected": 4,
+    "before": 8,
+    "total_ms": {
+      "before": [
+        871,
+        849,
+        860,
+        851,
+        826
+      ],
+      "selected": [
+        1015,
+        1018,
+        1004,
+        1011,
+        1002
+      ]
+    },
+    "failures": [
+      "test/async_map_buffer_test.dart: asyncMapBuffer for stream type: [broadcast] buffers values while work is ongoing",
+      "test/async_map_buffer_test.dart: asyncMapBuffer for stream type: [single subscription] buffers values while work is ongoing",
+      "test/async_map_sample_test.dart: asyncMapSample for stream type: [broadcast] buffers values while work is ongoing",
+      "test/async_map_sample_test.dart: asyncMapSample for stream type: [single subscription] buffers values while work is ongoing",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [broadcast] general behavior groups values between trigger",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [broadcast] immediate polling emits empty list after emitting values",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [broadcast] long polling two triggers in a row - emit buffere then emit next value",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [single subscription] general behavior groups values between trigger",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [single subscription] immediate polling emits empty list after emitting values",
+      "test/buffer_test.dart: Trigger type: [broadcast], Values type: [single subscription] long polling two triggers in a row - emit buffere then emit next value",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [broadcast] general behavior groups values between trigger",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [broadcast] immediate polling emits empty list after emitting values",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [broadcast] long polling two triggers in a row - emit buffere then emit next value",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [single subscription] general behavior groups values between trigger",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [single subscription] immediate polling emits empty list after emitting values",
+      "test/buffer_test.dart: Trigger type: [single subscription], Values type: [single subscription] long polling two triggers in a row - emit buffere then emit next value",
+      "test/sample_test.dart: Trigger type: [broadcast], Values type: [broadcast] general behavior keeps most recent event between triggers",
+      "test/sample_test.dart: Trigger type: [broadcast], Values type: [broadcast] immediate polling ignores trigger before values",
+      "test/sample_test.dart: Trigger type: [broadcast], Values type: [broadcast] immediate polling ignores trigger if no pending values",
+      "test/sample_test.dart: Trigger type: [broadcast], Values type: [broadcast] long polling two triggers in a row - emit buffere then emit next value",
+      "test/sample_test.dart: Trigger type: [broadcast], Values type: [single subscription] general behavior keeps most recent event between triggers",
+      "test/sample_test.dart: Trigger type: [broadcast], Values type: [single subscription] immediate polling ignores trigger before values",
+      "test/sample_test.dart: Trigger type: [broadcast], Values type: [single subscription] immediate polling ignores trigger if no pending values",
+      "test/sample_test.dart: Trigger type: [broadcast], Values type: [single subscription] long polling two triggers in a row - emit buffere then emit next value",
+      "test/sample_test.dart: Trigger type: [single subscription], Values type: [broadcast] general behavior keeps most recent event between triggers",
+      "test/sample_test.dart: Trigger type: [single subscription], Values type: [broadcast] immediate polling ignores trigger before values",
+      "test/sample_test.dart: Trigger type: [single subscription], Values type: [broadcast] immediate polling ignores trigger if no pending values",
+      "test/sample_test.dart: Trigger type: [single subscription], Values type: [broadcast] long polling two triggers in a row - emit buffere then emit next value",
+      "test/sample_test.dart: Trigger type: [single subscription], Values type: [single subscription] general behavior keeps most recent event between triggers",
+      "test/sample_test.dart: Trigger type: [single subscription], Values type: [single subscription] immediate polling ignores trigger before values",
+      "test/sample_test.dart: Trigger type: [single subscription], Values type: [single subscription] immediate polling ignores trigger if no pending values",
+      "test/sample_test.dart: Trigger type: [single subscription], Values type: [single subscription] long polling two triggers in a row - emit buffere then emit next value"
+    ],
+    "runner_ms": {
+      "full": [
+        1014,
+        1006,
+        1040,
+        1021,
+        996
+      ],
+      "before": [
+        713,
+        689,
+        703,
+        699,
+        678
+      ],
+      "selected": [
+        636,
+        638,
+        630,
+        640,
+        633
+      ]
+    }
+  },
+  {
+    "edit": "soFar = collect(value, null)",
+    "mode": "selected",
+    "required": 1,
+    "selected": 1,
+    "before": 21,
+    "total_ms": {
+      "before": [
+        1003,
+        986,
+        983,
+        983,
+        971
+      ],
+      "selected": [
+        882,
+        876,
+        893,
+        886,
+        869
+      ]
+    },
+    "failures": [
+      "test/debounce_test.dart: Stream type [broadcast] debounceBuffer Emits all values as a list",
+      "test/debounce_test.dart: Stream type [broadcast] debounceBuffer multiple listeners all get values",
+      "test/debounce_test.dart: Stream type [single subscription] debounceBuffer Emits all values as a list"
+    ],
+    "runner_ms": {
+      "full": [
+        1006,
+        973,
+        1007,
+        973,
+        973
+      ],
+      "before": [
+        932,
+        909,
+        913,
+        902,
+        901
+      ],
+      "selected": [
+        509,
+        500,
+        515,
+        507,
+        501
       ]
     }
   },
@@ -61,42 +254,42 @@
     "before": 13,
     "total_ms": {
       "before": [
-        932,
-        948,
-        954,
-        939,
-        949
+        909,
+        847,
+        871,
+        858,
+        883
       ],
       "selected": [
-        937,
-        953,
-        936,
-        948,
-        1031
+        856,
+        834,
+        860,
+        851,
+        905
       ]
     },
     "failures": [],
     "runner_ms": {
       "full": [
-        1039,
-        1064,
-        1056,
-        1091,
-        1054
+        992,
+        972,
+        984,
+        977,
+        1007
       ],
       "before": [
-        879,
-        897,
-        902,
-        886,
-        897
+        852,
+        792,
+        815,
+        803,
+        825
       ],
       "selected": [
-        886,
-        901,
-        884,
-        896,
-        979
+        811,
+        789,
+        814,
+        803,
+        857
       ]
     }
   },
@@ -108,42 +301,42 @@
     "before": 1,
     "total_ms": {
       "before": [
-        605,
-        624,
-        628,
-        618,
-        655
+        487,
+        488,
+        494,
+        497,
+        480
       ],
       "selected": [
-        612,
-        614,
-        613,
-        630,
-        675
+        476,
+        484,
+        483,
+        496,
+        481
       ]
     },
     "failures": [],
     "runner_ms": {
       "full": [
-        1127,
-        1101,
-        1107,
-        1124,
-        1246
+        1031,
+        997,
+        1009,
+        1053,
+        1061
       ],
       "before": [
-        554,
-        572,
-        574,
-        564,
-        595
+        430,
+        426,
+        437,
+        432,
+        427
       ],
       "selected": [
-        559,
-        563,
-        561,
-        577,
-        614
+        427,
+        434,
+        433,
+        446,
+        431
       ]
     }
   },
@@ -155,18 +348,18 @@
     "before": 21,
     "total_ms": {
       "before": [
-        822,
-        816,
-        902,
-        963,
-        883
+        748,
+        733,
+        699,
+        743,
+        724
       ],
       "selected": [
-        1129,
-        1046,
-        1249,
-        1414,
-        1261
+        775,
+        785,
+        764,
+        760,
+        755
       ]
     },
     "failures": [
@@ -194,25 +387,25 @@
     ],
     "runner_ms": {
       "full": [
-        782,
-        1031,
-        918,
-        925,
-        839
+        649,
+        673,
+        643,
+        640,
+        644
       ],
       "before": [
-        761,
-        756,
-        835,
-        889,
-        819
+        566,
+        571,
+        546,
+        581,
+        561
       ],
       "selected": [
-        759,
-        713,
-        878,
-        891,
-        732
+        576,
+        586,
+        562,
+        558,
+        553
       ]
     }
   }
