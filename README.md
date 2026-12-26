@@ -141,7 +141,7 @@ jobs:
           fetch-depth: 0
       - uses: dart-lang/setup-dart@v1
       - run: dart pub get
-      - uses: salasebas/affected_tests@v0.2.0
+      - uses: salasebas/affected_tests@v0.3.0
         with:
           base: ${{ github.event.pull_request.base.sha }}
           command: dart test
