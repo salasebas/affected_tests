@@ -11,12 +11,12 @@ for the whole suite.
 
 ## Quick start
 
-You need Git and Dart 3.8 or later. Install the CLI and add the
-[pub cache's `bin` directory](https://dart.dev/tools/pub/cmd/pub-global#running-a-script-from-your-path)
+You need Git and Dart 3.10 or later. Install the CLI and add
+[Dart's install directory](https://dart.dev/tools/dart-install#add-installed-tools-to-your-path)
 to your `PATH`.
 
 ```sh
-dart pub global activate affected_tests
+dart install affected_tests
 ```
 
 In your package, fetch the base ref and resolve dependencies. For Flutter, use
