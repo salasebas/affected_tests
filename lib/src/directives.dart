@@ -2,16 +2,13 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
-import 'package:analyzer/dart/analysis/utilities.dart';
-import 'package:analyzer/dart/ast/ast.dart';
-
 const _maxWorkers = 4;
 const _minBytesPerWorker = 128 * 1024;
 
 /// The URIs in the directives of each of [paths], in the same order and with
-/// every conditional branch. A URI is null when it is not a constant string.
+/// every conditional branch. A null means that the rest could not be read.
 ///
-/// Parses on several isolates when there is enough source to gain from it.
+/// Reads on several isolates when there is enough source to gain from it.
 Future<List<List<String?>>> readDirectives(List<String> paths) async {
   final sizes = [for (final path in paths) File(path).lengthSync()];
   final workers = min(
@@ -43,14 +40,176 @@ Future<List<List<String?>>> readDirectives(List<String> paths) async {
 Future<List<List<String?>>> _parseBatch(List<String> paths) =>
     Isolate.run(() => paths.map(_parse).toList());
 
-List<String?> _parse(String path) => [
-  for (final directive in parseString(
-    content: File(path).readAsStringSync(),
-    throwIfDiagnostics: false,
-  ).unit.directives.whereType<UriBasedDirective>()) ...[
-    directive.uri.stringValue,
-    if (directive is NamespaceDirective)
-      for (final configuration in directive.configurations)
-        configuration.uri.stringValue,
-  ],
-];
+List<String?> _parse(String path) =>
+    _DirectiveReader(File(path).readAsStringSync()).read();
+
+/// Reads directives up to the first declaration, because Dart allows none after
+/// it.
+class _DirectiveReader {
+  _DirectiveReader(this._source);
+
+  static const _comment = r'//[^\r\n]*|/\*';
+  static const _quote = '(?:\\br)?(?:\'\'\'|"""|\'|")';
+  static final _trivia = RegExp('[ \\t\\r\\n]+|$_comment');
+  static final _string = RegExp(_quote);
+  static final _word = RegExp(r'[\w$]+');
+  static final _escape = RegExp(
+    r'\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4})|u\{([\da-fA-F]{1,6})\}|([^xu]))|[\\$]',
+  );
+
+  /// For each opening token, the tokens that matter up to its closing one.
+  static final _spans = {
+    '/*': (RegExp(r'/\*|\*/'), '*/'),
+    '<': (RegExp('$_comment|$_quote|[()\\[\\]{}<>]'), '>'),
+    for (final (open, close) in [
+      ('(', ')'),
+      ('[', ']'),
+      ('{', '}'),
+      (r'${', '}'),
+    ])
+      open: (RegExp('$_comment|$_quote|[()\\[\\]{}]'), close),
+    for (final quote in ["'", '"']) ...{
+      quote: (RegExp('\\\\[^]|\\\$\\{|[$quote\\r\\n]'), quote),
+      'r$quote': (RegExp('[$quote\\r\\n]'), quote),
+      quote * 3: (RegExp('\\\\[^]|\\\$\\{|${quote * 3}'), quote * 3),
+      'r${quote * 3}': (RegExp(quote * 3), quote * 3),
+    },
+  };
+
+  final String _source;
+  var _offset = 0;
+
+  List<String?> read() {
+    final uris = <String?>[];
+    try {
+      if (_source.startsWith('#!')) _take(RegExp(r'[^\r\n]*'));
+      while (_readDirective(uris)) {}
+    } on FormatException {
+      uris.add(null);
+    }
+    return uris;
+  }
+
+  /// Returns false at the first declaration or the end of the file.
+  bool _readDirective(List<String?> uris) {
+    while (_take('@') != null) {
+      do {
+        _take(_word);
+        _skipSpan('<');
+      } while (_take('.') != null);
+      _skipSpan('(');
+    }
+    switch (_take(_word)) {
+      // A declaration can start with a record type.
+      case null when _offset == _source.length || _at('('):
+        return false;
+      // A function can have the name of a directive.
+      case 'import' || 'export' || 'part' || 'library' when _at(RegExp('[(<]')):
+        return false;
+      case 'library':
+        break;
+      case 'part' when _take(RegExp(r'of\b')) != null:
+        if (_at(_string)) _readString();
+      case 'import' || 'export' || 'part':
+        uris.add(_readString());
+        while (_take(RegExp(r'if\b')) != null) {
+          if (!_skipSpan('(')) throw const FormatException();
+          uris.add(_readString());
+        }
+      case null:
+        throw const FormatException();
+      case _:
+        return false;
+    }
+    while (_take(RegExp(r'[\w$.,]+')) != null) {}
+    if (_take(';') == null) throw const FormatException();
+    return true;
+  }
+
+  /// The value of adjacent string literals.
+  String _readString() {
+    final value = StringBuffer();
+    do {
+      final open = _take(_string);
+      if (open == null) throw const FormatException();
+      final body = _offset;
+      final close = _skipTo(open);
+      var text = _source
+          .substring(body, _offset - close.length)
+          .replaceAll(RegExp(r'\r\n?'), '\n');
+      if (close.length == 3) {
+        text = text.replaceFirst(RegExp(r'^(?!.*\\\\)[\\ \t]*\n'), '');
+      }
+      value.write(
+        open.startsWith('r') ? text : text.replaceAllMapped(_escape, _unescape),
+      );
+    } while (_at(_string));
+    return value.toString();
+  }
+
+  static String _unescape(Match escape) {
+    if (escape[1] ?? escape[2] ?? escape[3] case final digits?) {
+      final code = int.parse(digits, radix: 16);
+      if (code <= 0x10FFFF) return String.fromCharCode(code);
+    }
+    return switch (escape[4]) {
+      null => throw const FormatException(),
+      'n' => '\n',
+      'r' => '\r',
+      't' => '\t',
+      'b' => '\b',
+      'v' => '\v',
+      'f' => '\f',
+      final other => other,
+    };
+  }
+
+  /// Skips the span that starts with [open], if it is next.
+  bool _skipSpan(String open) {
+    if (_take(open) == null) return false;
+    _skipTo(open);
+    return true;
+  }
+
+  /// Moves past the token that closes [open], and returns it.
+  String _skipTo(String open) {
+    final spans = [_spans[open]!];
+    while (true) {
+      final (tokens, close) = spans.last;
+      final match = tokens.allMatches(_source, _offset).firstOrNull;
+      if (match == null) throw const FormatException();
+      _offset = match.end;
+      final token = match[0]!;
+      if (token == close) {
+        spans.removeLast();
+        if (spans.isEmpty) return close;
+      } else if (_spans[token] case final span?) {
+        spans.add(span);
+      } else if (const {')', ']', '}', '\r', '\n'}.contains(token)) {
+        throw const FormatException();
+      }
+    }
+  }
+
+  bool _at(Pattern token) {
+    _skipTrivia();
+    return _source.startsWith(token, _offset);
+  }
+
+  String? _take(Pattern token) {
+    _skipTrivia();
+    final match = token.matchAsPrefix(_source, _offset);
+    if (match == null) return null;
+    _offset = match.end;
+    return match[0];
+  }
+
+  void _skipTrivia() {
+    var match = _trivia.matchAsPrefix(_source, _offset);
+    while (match != null) {
+      _offset = match.end;
+      if (match[0] == '/*') _skipTo('/*');
+      match = _trivia.matchAsPrefix(_source, _offset);
+    }
+  }
+}
