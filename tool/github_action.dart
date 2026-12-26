@@ -50,12 +50,8 @@ Future<void> _run(ExtensionCheck? checkExtensions) async {
   await runCli(
     ['select', '--base=$base', '--root=$root', ...extra],
     checkExtensions: checkExtensions,
-    onSelected: (plan) async {
-      await _writeOutputs(
-        File(output),
-        plan,
-        workspace: extra.contains('--workspace'),
-      );
+    onSelected: (plan, workspace) async {
+      await _writeOutputs(File(output), plan, workspace: workspace);
       return (command: command, allowFull: allowFull);
     },
   );

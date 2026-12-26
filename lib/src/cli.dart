@@ -13,7 +13,7 @@ typedef TestRun = ({List<String> command, bool allowFull});
 Future<void> runCli(
   List<String> arguments, {
   required ExtensionCheck? checkExtensions,
-  Future<TestRun> Function(Plan plan)? onSelected,
+  Future<TestRun> Function(Plan plan, bool workspace)? onSelected,
 }) async {
   final parser = ArgParser(allowTrailingOptions: false)
     ..addOption(
@@ -187,7 +187,7 @@ Future<void> runCli(
     }
     final run = onSelected == null
         ? cliRun
-        : validateRun(await onSelected(plan));
+        : validateRun(await onSelected(plan, workspace));
     if (run == null) {
       stdout.writeln(jsonEncode(plan));
       return;
