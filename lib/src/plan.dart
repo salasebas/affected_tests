@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
+import 'directives.dart';
 import 'git_changes.dart';
 import 'packages.dart';
 import 'source_graph.dart';
@@ -104,7 +105,14 @@ Future<Plan> selectTests(
 }
 
 /// One graph for each resolution, because packages of a workspace share theirs.
+/// They share the directives, because a file has the same ones in all of them.
+/// Reads every source first and together, because that is faster than reading
+/// each file when an import leads to it.
 Future<List<SourceGraph>> _buildGraphs(List<LocalPackage> packages) async {
+  final directives = <String, List<String?>>{};
+  await readDirectives(directives, {
+    for (final package in packages) ...package.sources,
+  });
   return [
     for (final resolution in {
       for (final package in packages) package.resolution,
@@ -118,10 +126,7 @@ Future<List<SourceGraph>> _buildGraphs(List<LocalPackage> packages) async {
           for (final package in packages)
             if (package.resolution == resolution) ...package.otherTests,
         },
-        {
-          for (final package in packages)
-            if (package.resolution == resolution) ...package.sources,
-        },
+        directives,
         resolution,
       ),
   ];
