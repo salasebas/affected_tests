@@ -65,7 +65,7 @@ class SourceGraph {
           for (final uri in directives[path]!) {
             final target = uri == null ? null : resolution.locate(base, uri);
             if (target == null) {
-              if (roots == tests && resolution.isLocal(path)) {
+              if (roots == tests) {
                 graph.problem ??= 'Unresolved import in $path: $uri.';
               }
             } else if (target.scheme == 'file') {

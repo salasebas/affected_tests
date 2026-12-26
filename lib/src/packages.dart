@@ -3,17 +3,17 @@ import 'dart:io';
 
 import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
 
 import 'git_changes.dart';
 import 'test_directory.dart';
 
 /// The packages that one `pub get` resolved.
 class Resolution {
-  Resolution(this._config, this._repository, this._traced);
+  Resolution(this._config, this._traced);
   final PackageConfig _config;
-  final String _repository;
 
-  /// Repository and path packages, plus the packages that depend on them.
+  /// Packages that can supply a Git input and their dependents.
   final Set<String> _traced;
   final _files = <Uri, Uri?>{};
 
@@ -22,22 +22,16 @@ class Resolution {
     // Dart 3.8 and later write this file next to the package configuration. One
     // written by hand lacks it: https://github.com/dart-lang/build has some.
     final graph = File(p.join(file.parent.path, 'package_graph.json'));
-    final fixedRoots = [
-      if (config.extraData case Map<String, Object?> data)
-        for (final key in const ['pubCache', 'flutterRoot'])
-          if (data[key] case String uri) p.fromUri(uri),
-    ];
-    final hasGraph = graph.existsSync();
-    final traced = <String>{};
-    for (final package in config.packages) {
-      final root = p.fromUri(package.root);
-      if (!hasGraph ||
-          _isWithin(repository, root) ||
-          !fixedRoots.any((dir) => p.isWithin(dir, root))) {
-        traced.add(package.name);
-      }
-    }
-    if (!hasGraph) return Resolution(config, repository, traced);
+    final fixed = graph.existsSync()
+        ? await _fixedPackages(file.parent.parent)
+        : const <String>{};
+    final traced = {
+      for (final package in config.packages)
+        if (!fixed.contains(package.name) ||
+            _isWithin(repository, p.fromUri(package.root)))
+          package.name,
+    };
+    if (fixed.isEmpty) return Resolution(config, traced);
     final dependents = <String, List<String>>{};
     final content = jsonDecode(await graph.readAsString()) as Map;
     for (final {'name': String name, 'dependencies': List<dynamic> dependencies}
@@ -52,10 +46,24 @@ class Resolution {
         if (traced.add(name)) pending.add(name);
       }
     }
-    return Resolution(config, repository, traced);
+    return Resolution(config, traced);
   }
 
-  bool isLocal(String path) => p.isWithin(_repository, path);
+  static Future<Set<String>> _fixedPackages(Directory root) async {
+    final lock = File(p.join(root.path, 'pubspec.lock'));
+    if (!lock.existsSync()) return const {};
+    try {
+      final data = loadYaml(await lock.readAsString());
+      return {
+        if (data case {'packages': YamlMap packages})
+          for (final name in packages.keys.whereType<String>())
+            if (packages[name] case {'source': 'hosted' || 'git' || 'sdk'})
+              name,
+      };
+    } on FormatException {
+      return const {};
+    }
+  }
 
   /// Whether [file] is in the `lib/` directory of a package.
   bool isLibrary(Uri file) => _config.toPackageUri(file) != null;

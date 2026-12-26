@@ -448,6 +448,10 @@ final insertDivider = MenuItem.divider().action;
         p.join(cache, 'indirect/lib/indirect.dart'),
       ).writeAsString("export 'package:fixture/leaf.dart';");
       await repo.baseline({
+        'pubspec.lock':
+            'packages:\n'
+            '  direct:\n    source: hosted\n'
+            '  indirect:\n    source: hosted\n',
         'test/other_test.dart':
             "import 'package:direct/direct.dart'; void main() {}",
       });
@@ -455,15 +459,11 @@ final insertDivider = MenuItem.divider().action;
     });
 
     Future<void> resolve(Map<String, List<String>> dependencies) =>
-        repo.resolve(
-          {
-            'fixture': '.',
-            'direct': p.join(cache, 'direct'),
-            'indirect': p.join(cache, 'indirect'),
-          },
-          pubCache: cache,
-          dependencies: dependencies,
-        );
+        repo.resolve({
+          'fixture': '.',
+          'direct': p.join(cache, 'direct'),
+          'indirect': p.join(cache, 'indirect'),
+        }, dependencies: dependencies);
 
     // package:test imports package:async, which its own tests change.
     test('leads back to the package if it depends on it', () async {

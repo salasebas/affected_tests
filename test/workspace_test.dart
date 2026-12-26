@@ -152,12 +152,19 @@ void main() {
       });
       await Future.wait(['packages/b', 'packages/c'].map(pubGet));
       await repo.write(file, 'int value = 2;');
-      final plan = await repo.plan([
-        '--workspace',
-        if (isolate) '--isolated-packages',
-      ]);
+      final flags = ['--workspace', if (isolate) '--isolated-packages'];
+      final plan = await repo.plan(flags);
       expect(testsByRoot(plan)['packages/b'], contains('test/value_test.dart'));
       expect(plan['isolated_files'], isNull);
+
+      if (isolate) {
+        await repo.reset();
+        await repo.git(['mv', file, 'packages/c/lib/renamed.dart']);
+        final renamed = await repo.plan(flags);
+        expect(testsByRoot(renamed)['packages/b'], all['packages/b']);
+        expect(renamed['mode'], 'full');
+        expect(renamed['reason'], contains('Unresolved import'));
+      }
     }, testOn: '!windows');
   }
 
