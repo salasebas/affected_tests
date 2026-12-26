@@ -71,8 +71,10 @@ class SourceGraph {
   /// Breadth-first search gives the shortest chain. Break ties by display path.
   Map<String, List<String>> shortestChains(
     Iterable<String> changed,
-    String Function(String) display,
+    String Function(String) displayPath,
   ) {
+    final displayed = <String, String>{};
+    String display(String path) => displayed[path] ??= displayPath(path);
     final distances = {for (final source in changed) source: 0};
     final pending = Queue.of(distances.keys);
     final towardsChange = <String, String>{};

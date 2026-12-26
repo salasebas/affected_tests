@@ -59,8 +59,10 @@ class Resolution {
 
   /// The URI that a program loads [path] by. A library in `lib/` is a `package:`
   /// URI, whose `..` stops at `lib/`.
-  Uri uriOf(String path) =>
-      _config.toPackageUri(p.toUri(path)) ?? p.toUri(path);
+  Uri uriOf(String path) {
+    final file = Uri.file(path);
+    return _config.toPackageUri(file) ?? file;
+  }
 
   /// The file that [uri] loads from [base], or null if it does not exist. The
   /// result keeps its `dart:` or `package:` scheme when no file that Git reports
