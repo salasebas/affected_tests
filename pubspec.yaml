@@ -2,7 +2,7 @@ name: affected_tests
 description: >-
   Select and run the Dart and Flutter tests that import the files a Git change
   touches, in one package or a whole repository.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/salasebas/affected_tests
 issue_tracker: https://github.com/salasebas/affected_tests/issues
 topics:
