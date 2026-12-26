@@ -44,7 +44,11 @@ Future<int> _run(Map<String, String> environment) async {
   };
   final cli = environment['AFFECTED_CLI']!;
 
-  final selection = await Process.start(cli, ['select', ...options]);
+  final selection = await Process.start(Platform.resolvedExecutable, [
+    cli,
+    'select',
+    ...options,
+  ]);
   final (json, _) = await (
     selection.stdout.transform(utf8.decoder).join(),
     stderr.addStream(selection.stderr),
@@ -63,7 +67,8 @@ Future<int> _run(Map<String, String> environment) async {
     return 0;
   }
 
-  final run = await Process.start(cli, [
+  final run = await Process.start(Platform.resolvedExecutable, [
+    cli,
     'run',
     ...options,
     if (!allowFull) '--no-allow-full',

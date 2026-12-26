@@ -41,7 +41,7 @@ void main(List<String> arguments) {
       workingDirectory: Directory.systemTemp.path,
       environment: {
         'GITHUB_OUTPUT': output.path,
-        'AFFECTED_CLI': cli,
+        'AFFECTED_CLI': p.join(project, 'bin/affected_tests.dart'),
         'AFFECTED_BASE': base,
         'AFFECTED_ROOT': repo.path,
         'AFFECTED_OPTIONS': options,
