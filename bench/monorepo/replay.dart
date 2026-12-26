@@ -4,42 +4,24 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
-import '../run.dart' show benchmarkEnvironment;
+import '../run.dart' show benchmarkEnvironment, repetitions;
 
-const bloc = 'felangel/bloc';
 const test = 'dart-lang/test';
 const tools = 'dart-lang/tools';
+const keysFix = '23cb6c3dc0c6ab6199b12f989ed804cd4341e96d';
+const bloc = (repo: 'felangel/bloc', target: 'packages/bloc_test');
+const checks = (repo: test, target: 'pkgs/checks');
+const targets = {
+  '57a02264a155b6146deffbce7c0f19a4d8b2bbb5': bloc,
+  '99700429111dadd642c11853031aa0f606a379be': bloc,
+  '078e69bb6d8aa215c5f77734732b3e46fcf15182': bloc,
+  '5dd63dd4cdaaf57039a264c751ab0a7f40a8c27e': checks,
+  'cd776c8b24fb2856782490dac69bbb0381095687': checks,
+  keysFix: (repo: tools, target: 'pkgs/cli_util'),
+};
 const siblingApp = 'packages/hydrated_bloc/example/lib/main.dart';
 const oldDocs = 'docs/src/content/docs/linting/*.mdx';
 const newDocs = 'docs/src/content/docs/lint/*.mdx';
-const cases = [
-  (bloc, '57a02264a155b6146deffbce7c0f19a4d8b2bbb5', [siblingApp]),
-  (
-    bloc,
-    '99700429111dadd642c11853031aa0f606a379be',
-    ['docs/astro.config.mjs', oldDocs, newDocs],
-  ),
-  (
-    bloc,
-    '078e69bb6d8aa215c5f77734732b3e46fcf15182',
-    ['examples/flutter_counter/README.md'],
-  ),
-  (
-    test,
-    '5dd63dd4cdaaf57039a264c751ab0a7f40a8c27e',
-    ['pkgs/matcher/CHANGELOG.md'],
-  ),
-  (
-    test,
-    'cd776c8b24fb2856782490dac69bbb0381095687',
-    ['pkgs/checks/CHANGELOG.md'],
-  ),
-  (
-    tools,
-    '23cb6c3dc0c6ab6199b12f989ed804cd4341e96d',
-    ['pkgs/cli_util/CHANGELOG.md'],
-  ),
-];
 final selector = p.absolute('build/mono77/selector');
 typedef Json = Map<String, dynamic>;
 
@@ -136,18 +118,22 @@ Map<String, List<String>> variants(
   'combined': [isolated, ...exclusions(combinedIgnore ?? ignore)],
 };
 
+Iterable<String> _sampleOrder(Iterable<String> modes) sync* {
+  final order = modes.toList();
+  for (var i = 0; i < repetitions; i++) {
+    yield* i.isEven ? order : order.reversed;
+  }
+}
+
 Map<String, Json> compare(String root, Map<String, List<String>> options) {
   final plans = <String, Json>{};
   final times = {for (final key in options.keys) key: <int>[]};
-  for (var i = 0; i < 5; i++) {
-    final order = options.keys.toList();
-    for (final key in i.isEven ? order : order.reversed) {
-      final watch = Stopwatch()..start();
-      final data = plan(root, options[key]!);
-      times[key]!.add(watch.elapsedMilliseconds);
-      if (jsonEncode(plans.putIfAbsent(key, () => data)) != jsonEncode(data)) {
-        throw StateError('Unstable $key plan at $root');
-      }
+  for (final key in _sampleOrder(options.keys)) {
+    final watch = Stopwatch()..start();
+    final data = plan(root, options[key]!);
+    times[key]!.add(watch.elapsedMilliseconds);
+    if (jsonEncode(plans.putIfAbsent(key, () => data)) != jsonEncode(data)) {
+      throw StateError('Unstable $key plan at $root');
     }
   }
   for (final key in plans.keys) {
@@ -156,9 +142,122 @@ Map<String, Json> compare(String root, Map<String, List<String>> options) {
   return plans;
 }
 
+Map<String, List<int>> measureRuns(
+  String root,
+  Map<String, List<String>> options,
+  Map<String, Json> plans,
+  Map<String, int> counts,
+) {
+  final times = {for (final key in options.keys) key: <int>[]};
+  for (final key in _sampleOrder(options.keys)) {
+    final watch = Stopwatch()..start();
+    final result = execute(root, selector, [
+      'run',
+      '--base',
+      'HEAD^',
+      ...options[key]!,
+      '--',
+      Platform.resolvedExecutable,
+      'test',
+      '-r',
+      'json',
+    ]);
+    watch.stop();
+    final ms = watch.elapsedMilliseconds;
+    final actual =
+        jsonDecode((result.stderr as String).split('\n').first) as Json;
+    final expected = Map.of(plans[key]!)..remove('planMs');
+    if (result.exitCode != 0 || jsonEncode(actual) != jsonEncode(expected)) {
+      throw StateError('Unexpected $key run at $root: ${result.stderr}');
+    }
+    final tests = files(expected);
+    if (tests.isEmpty) {
+      if (result.stdout != '') throw StateError('${result.stdout}');
+    } else {
+      final suite = suiteResult(result, ms);
+      if (suite['passed'] != counts[expected['mode']] ||
+          jsonEncode(suite['files']) != jsonEncode(tests)) {
+        throw StateError('Unexpected $key suite at $root: $suite');
+      }
+    }
+    times[key]!.add(ms);
+  }
+  return times;
+}
+
+class Revision {
+  Revision(
+    this.head,
+    this.target,
+    this.total,
+    String Function(List<String>) git,
+  ) : base = git(['rev-parse', 'HEAD^']),
+      changed = git(_diff).split('\x00')
+        ..removeLast()
+        ..sort();
+
+  static const _diff = [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '-z',
+    'HEAD^',
+    '--',
+  ];
+  final String head, base, target;
+  final int total;
+  final List<String> changed;
+
+  void checkInputs(Json plan) {
+    final package = (plan['packages'] as List<dynamic>).single as Json;
+    if (plan['head'] != head ||
+        plan['base'] != base ||
+        jsonEncode(plan['changed_files']) != jsonEncode(changed) ||
+        package['root'] != target ||
+        package['name'] != p.posix.basename(target) ||
+        package['total_tests'] != total) {
+      throw StateError('Unexpected inputs for $target at $head: $plan');
+    }
+  }
+
+  void verify(
+    Json actual,
+    Json expected,
+    List<String> tests, {
+    List<dynamic>? isolatedFiles,
+  }) {
+    checkInputs(actual);
+    if (actual['mode'] != expected['mode'] ||
+        actual['reason'] != expected['reason'] ||
+        jsonEncode(actual['isolated_files']) != jsonEncode(isolatedFiles) ||
+        jsonEncode(files(actual)) != jsonEncode(tests)) {
+      throw StateError(
+        "Expected ${expected['mode']} with $tests (${expected['reason']}), isolated $isolatedFiles. Got $actual",
+      );
+    }
+  }
+}
+
 void main() {
+  final cases =
+      jsonDecode(File('bench/monorepo/results.json').readAsStringSync())
+          as List<dynamic>;
+  final byHead = {
+    for (final row in cases.cast<Json>())
+      (row['default'] as Json)['head'] as String: row,
+  };
+  if (cases.length != targets.length ||
+      targets.entries.any((e) => byHead[e.key]?['repo'] != e.value.repo) ||
+      byHead[keysFix]?['regression'] is! Json) {
+    throw StateError(
+      'Expected the six pinned commits and the keys regression.',
+    );
+  }
   final results = <Json>[];
-  for (final (repo, sha, ignore) in cases) {
+  for (final MapEntry(key: sha, value: (:repo, :target)) in targets.entries) {
+    final fixture = byHead[sha]!;
+    final reference = fixture['default'] as Json;
+    final ignore = (fixture['ignore'] as List<dynamic>).cast<String>();
     final dir = 'build/mono77/${sha.substring(0, 7)}';
     stderr.writeln(dir);
     String git(List<String> args) => run(dir, 'git', args);
@@ -168,11 +267,6 @@ void main() {
       git(['fetch', '-q', '--depth=2', 'https://github.com/$repo.git', sha]);
       git(['checkout', '-q', '--detach', sha]);
     }
-    final target = switch (repo) {
-      bloc => 'packages/bloc_test',
-      test => 'pkgs/checks',
-      _ => 'pkgs/cli_util',
-    };
     final root = '$dir/$target';
     run(root, Platform.resolvedExecutable, ['pub', 'get', '--no-example']);
     final lock = File(
@@ -191,27 +285,24 @@ void main() {
     }
 
     check();
-    final plans = compare(root, variants(ignore));
+    final all = files(reference);
+    final revision = Revision(sha, target, all.length, git);
+    revision.checkInputs(reference);
+    final options = variants(ignore);
+    final plans = compare(root, options);
     final baseline = plans['default']!;
-    final scoped = plans['scoped']!;
-    final all = files(baseline);
-    final some = files(scoped);
-    final sibling = ignore.contains(siblingApp);
-    void verify(Json actual, Json expected) {
-      if (actual['mode'] != expected['mode'] ||
-          jsonEncode(files(actual)) != jsonEncode(files(expected))) {
-        throw StateError('$actual != $expected');
-      }
+    for (final MapEntry(:key, :value) in plans.entries) {
+      final pinned = fixture[key] as Json;
+      revision.verify(
+        value,
+        pinned,
+        key == 'default'
+            ? all
+            : (pinned['files'] as List<dynamic>).cast<String>(),
+        isolatedFiles: pinned['isolated_files'] as List<dynamic>?,
+      );
     }
-
-    if (baseline['head'] != sha || baseline['mode'] != 'full') {
-      throw StateError('$baseline');
-    }
-    verify(plans['isolated']!, sibling ? scoped : baseline);
-    verify(plans['combined']!, scoped);
-    if ((sibling || ignore.contains(oldDocs)) && some.isNotEmpty) {
-      throw StateError('$scoped');
-    }
+    final some = files(plans['scoped']!);
     final extra = <String, String>{};
     void probe(String label, List<String> patterns, [String? force]) {
       final args = [
@@ -220,17 +311,20 @@ void main() {
       ];
       final original = plan(root, args);
       final current = plan(root, [isolated, ...args]);
-      verify(original, baseline);
-      verify(current, baseline);
-      final reason = current['reason'] as String;
-      if (reason != original['reason'] ||
-          (force != null && !reason.contains("--full-on '$force'"))) {
-        throw StateError('$original $current');
-      }
-      extra[label] = reason;
+      final reason = (fixture['probes'] as Json)[label] as String;
+      final expected = {'mode': 'full', 'reason': reason};
+      revision.verify(original, expected, all);
+      revision.verify(
+        current,
+        expected,
+        all,
+        isolatedFiles:
+            (fixture['isolated'] as Json)['isolated_files'] as List<dynamic>?,
+      );
+      extra[label] = current['reason'] as String;
     }
 
-    if (sibling) probe('force sibling', [], siblingApp);
+    if (ignore.contains(siblingApp)) probe('force sibling', [], siblingApp);
     if (ignore.contains(oldDocs)) {
       for (final glob in [oldDocs, newDocs]) {
         probe('omit $glob', ignore.where((g) => g != glob).toList());
@@ -250,24 +344,26 @@ void main() {
       final name = subset ? 'selected' : 'full';
       final count = result['passed'] as int;
       if (jsonEncode(result['files']) != jsonEncode(subset ? some : all) ||
-          counts.putIfAbsent(name, () => count) != count) {
+          (fixture['passed'] as Json)[name] != count) {
         throw StateError('$result');
       }
+      counts[name] = count;
       (subset ? selectedMs : fullMs).add(result['ms'] as int);
     }
 
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < repetitions; i++) {
       final subset = some.isNotEmpty && some.length < all.length;
       if (subset && i.isOdd) measure(true);
       measure(false);
       if (subset && i.isEven) measure(true);
     }
+    final times = measureRuns(root, options, plans, counts);
     final row = <String, dynamic>{
       'repo': repo,
       'lock': p.relative(lock.path, from: dir),
       'sha256': hash,
       'ignore': ignore,
-      'default': baseline,
+      'default': {...baseline, 'runMs': times['default']!},
       for (final key in ['scoped', 'isolated', 'combined'])
         key: {
           'mode': plans[key]!['mode'],
@@ -275,6 +371,7 @@ void main() {
           'files': files(plans[key]!),
           'isolated_files': ?plans[key]!['isolated_files'],
           'planMs': plans[key]!['planMs'],
+          'runMs': times[key]!,
         },
       'probes': extra,
       'passed': counts,
@@ -282,27 +379,24 @@ void main() {
       'selectedMs': selectedMs,
     };
     results.add(row);
-    if (repo == tools) {
+    if (sha == keysFix) {
       const path = 'pkgs/cli_util/lib/src/components/keys.dart';
       git(['restore', '--source=HEAD^', '--worktree', path]);
       try {
         final broken = plan(root, [isolated, ...exclusions(ignore)]);
-        verify(broken, plan(root, exclusions(ignore)));
-        verify(plan(root, [isolated]), baseline);
+        final regression = fixture['regression'] as Json;
+        final pinned = regression['plan'] as Json;
         final selected = files(broken);
-        if (broken['mode'] != 'selected' ||
-            selected.length != 1 ||
-            selected.single != 'test/keys_test.dart') {
-          throw StateError('$broken');
-        }
+        final defect = Revision(sha, target, all.length, git);
+        defect.checkInputs(pinned);
+        defect.verify(broken, pinned, files(pinned));
+        defect.verify(plan(root, exclusions(ignore)), pinned, files(pinned));
+        defect.verify(plan(root, [isolated]), reference, all);
         final full = suite(root, [], broken: true);
         final subset = suite(root, selected, broken: true);
-        final failures = full['failed'] as List<String>;
-        if (failures.length != 5 ||
-            failures.any(
-              (name) => !name.startsWith('test/keys_test.dart: keys '),
-            ) ||
-            jsonEncode(failures) != jsonEncode(subset['failed']) ||
+        final failures = (regression['full'] as Json)['failed'];
+        if (jsonEncode(full['failed']) != jsonEncode(failures) ||
+            jsonEncode(subset['failed']) != jsonEncode(failures) ||
             jsonEncode(full['files']) != jsonEncode(all) ||
             jsonEncode(subset['files']) != jsonEncode(selected)) {
           throw StateError('$full $subset');
