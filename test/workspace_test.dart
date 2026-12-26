@@ -10,12 +10,13 @@ void main() {
   late Repo repo;
   setUp(() => repo = currentRepo());
 
-  Future<void> pubGet(String root) async {
-    final result = await Process.run(Platform.resolvedExecutable, [
-      'pub',
-      'get',
-      '--offline',
-    ], workingDirectory: p.join(repo.path, root));
+  Future<void> pubGet(String root, {String? pubCache}) async {
+    final result = await Process.run(
+      Platform.resolvedExecutable,
+      ['pub', 'get', '--offline'],
+      workingDirectory: p.join(repo.path, root),
+      environment: {'PUB_CACHE': ?pubCache},
+    );
     expect(result.exitCode, 0, reason: '${result.stderr}');
   }
 
@@ -121,12 +122,17 @@ void main() {
   }
 
   // https://dart.dev/tools/pub/dependencies#path-packages
+  // https://github.com/alifarahani1998/flutter-vpn-v2ray/blob/82edcb1abeb974a109ce27560d3a3f80a1ec191c/pubspec.lock#L198-L204
   for (final isolate in [false, true]) {
     final scenario = isolate ? 'with package isolation' : 'with a local alias';
     test('follows a link in an external path dependency $scenario', () async {
       const file = 'packages/c/lib/value.dart';
-      final outside = Repo(await Directory.systemTemp.createTemp('outside_'));
-      addTearDown(() => outside.directory.delete(recursive: true));
+      final temp = await Directory.systemTemp.createTemp('outside_');
+      addTearDown(() => temp.delete(recursive: true));
+      final cache = p.join(temp.path, 'pub-cache');
+      final outside = Repo(
+        Directory(p.join(isolate ? temp.path : cache, 'outside')),
+      );
       await outside.write('pubspec.yaml', 'name: outside\n$environment');
       await outside.write('lib/shared.dart', "export 'linked.dart';");
       final target = p.join(repo.path, file);
@@ -150,7 +156,10 @@ void main() {
         'packages/c/pubspec.yaml': 'name: c\n$environment',
         file: 'int value = 1;',
       });
-      await Future.wait(['packages/b', 'packages/c'].map(pubGet));
+      await Future.wait([
+        for (final root in ['packages/b', 'packages/c'])
+          pubGet(root, pubCache: cache),
+      ]);
       await repo.write(file, 'int value = 2;');
       final flags = ['--workspace', if (isolate) '--isolated-packages'];
       final plan = await repo.plan(flags);
