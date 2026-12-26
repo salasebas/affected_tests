@@ -57,6 +57,18 @@ Future<({String repository, Plan plan})> selectTests(
       for (final path in changes.paths)
         if (!ignored(path)) path: p.normalize(p.join(repository, path)),
     };
+    var fullReason =
+        _forced(changes.paths, fullOn) ??
+        _workspaceProblem(packages) ??
+        graphs.map((graph) => graph.problem).nonNulls.firstOrNull;
+    var hasAliases = false;
+    if (fullReason == null) {
+      try {
+        hasAliases = SourceGraph.linkAliases(graphs, changed.values);
+      } on FileSystemException catch (error) {
+        fullReason = 'Cannot identify source file: ${error.path}.';
+      }
+    }
     final isolated = <String>[];
     if (isolatedPackages) {
       final isolation = PackageIsolation(
@@ -69,11 +81,7 @@ Future<({String repository, Plan plan})> selectTests(
       );
       isolated.forEach(changed.remove);
     }
-    final fullReason =
-        _forced(changes.paths, fullOn) ??
-        _workspaceProblem(packages) ??
-        graphs.map((graph) => graph.problem).nonNulls.firstOrNull ??
-        _untraceable(changed, packages, graphs);
+    fullReason ??= _untraceable(changed, packages, graphs);
     final chains = {
       if (explain && fullReason == null)
         for (final graph in graphs)
@@ -88,7 +96,7 @@ Future<({String repository, Plan plan})> selectTests(
       else if (fullReason == null)
         for (final graph in graphs) ...graph.affected(changed.values),
     };
-    final member = checkExtensions == null
+    final member = checkExtensions == null || hasAliases
         ? null
         : await checkExtensions(changes, changed, graphs, selected);
     final Plan plan = {
@@ -140,7 +148,8 @@ Future<({String repository, Plan plan})> selectTests(
 /// each file when an import leads to it.
 Future<List<SourceGraph>> _buildGraphs(List<LocalPackage> packages) async {
   final directives = <String, List<String?>>{};
-  await readDirectives(directives, {
+  final lengths = <String, int>{};
+  await readDirectives(directives, lengths: lengths, {
     for (final package in packages) ...package.sources,
   });
   return [
@@ -158,6 +167,7 @@ Future<List<SourceGraph>> _buildGraphs(List<LocalPackage> packages) async {
         },
         directives,
         resolution,
+        lengths,
       ),
   ];
 }

@@ -10,6 +10,9 @@ const _testConfig = 'flutter_test_config.dart';
 
 /// The files that a set of tests loads, by absolute path.
 class SourceGraph {
+  SourceGraph([this._lengths = const {}]);
+
+  final Map<String, int> _lengths;
   final _tests = <String>{};
   final _dependents = <String, Set<String>>{};
 
@@ -25,8 +28,9 @@ class SourceGraph {
     Set<String> otherTests,
     Map<String, List<String?>> directives,
     Resolution resolution,
+    Map<String, int> lengths,
   ) async {
-    final graph = SourceGraph();
+    final graph = SourceGraph(lengths);
     var pending = <String>[];
     void edge(String from, String to) {
       final dependents = graph._dependents[to];
@@ -55,7 +59,7 @@ class SourceGraph {
       while (pending.isNotEmpty) {
         final paths = pending;
         pending = [];
-        await readDirectives(directives, paths);
+        await readDirectives(directives, paths, lengths: lengths);
         for (final path in paths) {
           final base = resolution.uriOf(path);
           for (final uri in directives[path]!) {
@@ -72,6 +76,42 @@ class SourceGraph {
       }
     }
     return graph;
+  }
+
+  /// Connects each loaded spelling of a changed file to its Git path. Resolve
+  /// relative imports first, since they depend on the spelling Dart loads.
+  static bool linkAliases(List<SourceGraph> graphs, Iterable<String> changed) {
+    if (changed.isEmpty) return false;
+    final loaded = {
+      for (final graph in graphs)
+        for (final path in graph.files)
+          path: graph._lengths[path] ?? File(path).lengthSync(),
+    };
+    final bySize = <int, List<String>>{};
+    for (final file in changed) {
+      final size = loaded.remove(file) ?? FileStat.statSync(file).size;
+      (bySize[size] ??= []).add(file);
+    }
+    final targets = <String, String>{};
+    var linked = false;
+    for (final MapEntry(key: path, value: size) in loaded.entries) {
+      final candidates = bySize[size];
+      if (candidates == null) continue;
+      final source = File(path).resolveSymbolicLinksSync();
+      for (final file in candidates) {
+        final target = targets.putIfAbsent(
+          file,
+          () => File(file).resolveSymbolicLinksSync(),
+        );
+        if (!FileSystemEntity.identicalSync(source, target)) continue;
+        for (final graph in graphs) {
+          if (graph.contains(path)) (graph._dependents[file] ??= {}).add(path);
+        }
+        linked = true;
+        break;
+      }
+    }
+    return linked;
   }
 
   /// Breadth-first search gives the shortest chain. Break ties by display path.

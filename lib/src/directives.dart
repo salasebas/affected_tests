@@ -10,14 +10,17 @@ const _minBytesPerWorker = 128 * 1024;
 /// read.
 ///
 /// Reads on several isolates when there is enough source to gain from it.
+/// Saves the byte lengths used to balance the batches in [lengths].
 Future<void> readDirectives(
   Map<String, List<String?>> directives,
-  Iterable<String> paths,
-) async {
+  Iterable<String> paths, {
+  Map<String, int>? lengths,
+}) async {
   final sizes = {
     for (final path in paths)
       if (!directives.containsKey(path)) path: File(path).lengthSync(),
   };
+  lengths?.addAll(sizes);
   final workers = min(
     min(Platform.numberOfProcessors, _maxWorkers),
     sizes.values.fold(0, (total, size) => total + size) ~/ _minBytesPerWorker,
