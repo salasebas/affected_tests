@@ -9,6 +9,27 @@ import 'harness.dart';
 void main() {
   final currentRepo = useFixture();
   late Repo repo;
+  late String kernel;
+  late String extensionsKernel;
+  setUpAll(() async {
+    final temp = await Directory.systemTemp.createTemp('affected action ');
+    addTearDown(() => temp.delete(recursive: true));
+    Future<String> compile(String name) async {
+      final output = p.join(temp.path, '$name.dill');
+      final build = await Process.run(Platform.resolvedExecutable, [
+        'compile',
+        'kernel',
+        p.join(project, 'tool', '$name.dart'),
+        '-o',
+        output,
+      ], workingDirectory: temp.path);
+      expect(build.exitCode, 0, reason: '${build.stdout}\n${build.stderr}');
+      return output;
+    }
+
+    kernel = await compile('github_action');
+    extensionsKernel = await compile('github_action_extensions');
+  });
   const runner = 'dart .dart_tool/runner.dart';
   File scratch(String name) => File(p.join(repo.path, '.dart_tool', name));
   setUp(() async {
@@ -17,6 +38,8 @@ void main() {
 import 'dart:convert';
 import 'dart:io';
 void main(List<String> arguments) {
+  final output = File.fromUri(Platform.script.resolve('output'));
+  if (!output.readAsStringSync().contains('plan<<')) exit(1);
   File.fromUri(Platform.script.resolve('launched.json'))
       .writeAsStringSync(jsonEncode(arguments));
   exitCode = 7;
@@ -37,11 +60,10 @@ void main(List<String> arguments) {
     await output.writeAsString('');
     final result = await Process.run(
       Platform.resolvedExecutable,
-      [p.join(project, 'tool/github_action.dart')],
+      [options.contains('--check-extensions') ? extensionsKernel : kernel],
       workingDirectory: Directory.systemTemp.path,
       environment: {
         'GITHUB_OUTPUT': output.path,
-        'AFFECTED_CLI': p.join(project, 'bin/affected_tests.dart'),
         'AFFECTED_BASE': base,
         'AFFECTED_ROOT': repo.path,
         'AFFECTED_OPTIONS': options,
@@ -74,6 +96,7 @@ void main(List<String> arguments) {
     expect(run.result.exitCode, 7, reason: '${run.result.stderr}');
     expect(run.launched, ['--no-pub', 'test/leaf_test.dart']);
     expect(jsonDecode(run.outputs['plan']!), plan);
+    expect(run.result.stderr, '${run.outputs['plan']}\n');
     expect(run.outputs, {
       'mode': 'selected',
       'reason': plan['reason'],
@@ -90,6 +113,27 @@ void main(List<String> arguments) {
     expect(run.launched, isNull);
     expect(run.outputs['mode'], 'selected');
     expect(run.outputs['tests'], '[]');
+  });
+
+  test('checks extensions before reporting and running the plan', () async {
+    const source = '''
+extension Arithmetic on int {
+  int increment() => this + 1;
+  int doubleValue() => this * 2;
+}
+''';
+    const leaf = "import 'package:fixture/leaf.dart';";
+    await repo.baseline({
+      'lib/leaf.dart': source,
+      'test/leaf_test.dart': '$leaf void main() { 1.increment(); }',
+      'test/other_test.dart': '$leaf void main() { 1.doubleValue(); }',
+    });
+    await repo.write('lib/leaf.dart', source.replaceFirst('+ 1', '+ 2'));
+    final run = await action(options: '--check-extensions');
+    expect(run.result.exitCode, 7, reason: '${run.result.stderr}');
+    expect(run.launched, ['test/leaf_test.dart']);
+    expect(run.outputs['tests'], jsonEncode(run.launched));
+    expect(run.result.stderr, '${run.outputs['plan']}\n');
   });
 
   test('only selects without a command', () async {
@@ -133,7 +177,23 @@ void main(List<String> arguments) {
     expect(run.outputs['total-count'], '2');
   });
 
+  test(
+    'reports the selection before rejecting --explain with a command',
+    () async {
+      await repo.write('lib/leaf.dart', 'int value = 2;\n');
+      final run = await action(options: '--explain');
+      expect(run.result.exitCode, 64);
+      expect(run.result.stderr, contains('--explain requires select.'));
+      expect(run.outputs['plan'], jsonEncode(await repo.plan(['--explain'])));
+      expect(run.launched, isNull);
+    },
+  );
+
   for (final (name, invalid) in [
+    ('a command in options', () => action(options: '-- dart test')),
+    ('help in options', () => action(options: '--help')),
+    ('--allow-full in options', () => action(options: '--allow-full')),
+    ('timings in options', () => action(options: '--timings=history.json')),
     ('quoted options', () => action(options: "--full-on='lib/**'")),
     ('quoted commands', () => action(command: '$runner "a b"')),
     ('a base in options', () => action(options: '--base=HEAD')),

@@ -4,13 +4,19 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'directives.dart';
-import 'extension_impact.dart';
 import 'git_changes.dart';
 import 'packages.dart';
 import 'source_graph.dart';
 import 'test_directory.dart';
 
 typedef Plan = Map<String, Object>;
+typedef ExtensionCheck =
+    Future<String?> Function(
+      GitChanges changes,
+      Map<String, String> changed,
+      List<SourceGraph> graphs,
+      Set<String> selected,
+    );
 
 /// Selects tests for the package at [root], or for every package in the
 /// repository that contains it with [workspace].
@@ -22,7 +28,7 @@ Future<({String repository, Plan plan})> selectTests(
   required bool explain,
   required List<Glob> fullOn,
   required List<Glob> ignore,
-  bool checkExtensions = false,
+  ExtensionCheck? checkExtensions,
   bool isolatedPackages = false,
 }) async {
   root = await Directory(root).resolveSymbolicLinks();
@@ -82,9 +88,9 @@ Future<({String repository, Plan plan})> selectTests(
       else if (fullReason == null)
         for (final graph in graphs) ...graph.affected(changed.values),
     };
-    final member = checkExtensions
-        ? await narrowExtensionTests(changes, changed, graphs, selected)
-        : null;
+    final member = checkExtensions == null
+        ? null
+        : await checkExtensions(changes, changed, graphs, selected);
     final Plan plan = {
       'mode': fullReason == null ? 'selected' : 'full',
       'reason':

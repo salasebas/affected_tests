@@ -113,6 +113,7 @@ jobs:
         with:
           base: HEAD
           root: fixture
+          options: --check-extensions
           command: a-command-that-does-not-exist
       - id: missing-history
         continue-on-error: true
