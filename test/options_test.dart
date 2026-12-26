@@ -61,6 +61,9 @@ void main() {
       ['select', '--base', 'baseline', '--head', 'HEAD'],
       ['select', '--base', 'baseline', '--', 'dart'],
       ['run', '--base', 'baseline'],
+      ['run', '--base', 'baseline', '--jobs', '2', '--', 'dart'],
+      for (final jobs in ['0', '-1', 'abc'])
+        ['run', '--base', 'baseline', '--workspace', '--jobs', jobs, '--', 'a'],
       for (final option in ['--full-on', '--ignore'])
         for (final pattern in ['lib/[', '/lib/**', './lib/**', 'lib/'])
           ['select', '--base', 'baseline', option, pattern],

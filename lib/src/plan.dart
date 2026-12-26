@@ -181,18 +181,20 @@ String? _untraceable(
 
 String _slash(String path) => p.split(path).join('/');
 
-/// Runs [command] once in each package with something to run, and returns the
-/// first exit code that is not 0. A full plan adds no files to the command.
+/// Runs [command] once in each package with something to run, in up to [jobs]
+/// packages at a time, and returns the first exit code that is not 0, in plan
+/// order. A full plan adds no files to the command.
 Future<int> runTests(
   String root,
   Plan plan,
   List<String> command,
-  TestDirectory testDirectory,
-) async {
+  TestDirectory testDirectory, {
+  required int jobs,
+}) async {
   final repository = await runGit(root, ['rev-parse', '--show-toplevel']);
   final full = plan['mode'] == 'full';
   final packages = plan['packages'] as List<Plan>;
-  var status = 0;
+  final runs = <(String, List<String>)>[];
   for (final package in packages) {
     final tests = package['tests'] as List<String>;
     final directory = p.join(repository.trim(), package['root'] as String);
@@ -202,19 +204,59 @@ Future<int> runTests(
         : tests.isEmpty) {
       continue;
     }
-    try {
-      final process = await Process.start(
-        command.first,
-        [...command.skip(1), ...full ? testDirectory.fullRunArguments : tests],
-        workingDirectory: directory,
-        mode: ProcessStartMode.inheritStdio,
-      );
-      final result = await process.exitCode;
-      if (status == 0) status = result;
-    } on ProcessException catch (error) {
-      stderr.writeln('affected_tests: $error');
-      if (status == 0) status = 65;
+    runs.add((
+      directory,
+      [...command.skip(1), ...full ? testDirectory.fullRunArguments : tests],
+    ));
+  }
+  final launch = jobs == 1 || runs.length == 1 ? _runLive : _runGrouped;
+  final statuses = List.filled(runs.length, 0);
+  final pending = runs.indexed.iterator;
+  Future<void> work() async {
+    while (pending.moveNext()) {
+      final (index, (directory, arguments)) = pending.current;
+      try {
+        statuses[index] = await launch(command.first, arguments, directory);
+      } on ProcessException catch (error) {
+        stderr.writeln('affected_tests: $error');
+        statuses[index] = 65;
+      }
     }
   }
-  return status;
+
+  await [for (final _ in runs.take(jobs)) work()].wait;
+  return statuses.firstWhere((status) => status != 0, orElse: () => 0);
+}
+
+Future<int> _runLive(
+  String executable,
+  List<String> arguments,
+  String directory,
+) async {
+  final process = await Process.start(
+    executable,
+    arguments,
+    workingDirectory: directory,
+    mode: ProcessStartMode.inheritStdio,
+  );
+  return process.exitCode;
+}
+
+/// Prints the output when the command ends, so that packages that run together
+/// do not mix their lines.
+Future<int> _runGrouped(
+  String executable,
+  List<String> arguments,
+  String directory,
+) async {
+  final result = await Process.run(
+    executable,
+    arguments,
+    workingDirectory: directory,
+    stdoutEncoding: null,
+    stderrEncoding: null,
+  );
+  stdout.add(result.stdout as List<int>);
+  stderr.add(result.stderr as List<int>);
+  return result.exitCode;
 }

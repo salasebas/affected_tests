@@ -60,7 +60,9 @@ untracked files that Git doesn't ignore.
 
 The CLI follows imports into path dependencies and Dart workspace members. Add
 `--workspace` to select tests in every package of the repository. Resolve them
-all first, or skip one with `--ignore 'fixtures/app/**'`.
+all first, or skip one with `--ignore 'fixtures/app/**'`. `run` tests one package
+at a time. Add `--jobs 4` to test four at once if their tests share no ports,
+files, or other state. Each package then prints its output when it ends.
 
 Run `affected_tests --help` for all options.
 
