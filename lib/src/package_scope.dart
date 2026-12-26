@@ -6,6 +6,10 @@ import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+/// Whether `lib/` or `test/` contains the package-relative [path].
+bool isPackageSource(String path) =>
+    path.startsWith('lib/') || path.startsWith('test/');
+
 String slash(String path) => path.split(p.separator).join('/');
 
 class LocalPackage {

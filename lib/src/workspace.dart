@@ -8,7 +8,6 @@ import 'git_changes.dart';
 import 'ignored_files.dart';
 import 'package_scope.dart';
 import 'source_graph.dart';
-import 'test_directory.dart';
 
 Future<Map<String, Object>> selectWorkspace(
   String root,
@@ -16,7 +15,6 @@ Future<Map<String, Object>> selectWorkspace(
   List<String> packageRoots,
   List<Glob> fullOn,
   List<Glob> ignorePatterns,
-  TestDirectory testDirectory,
 ) async {
   root = await Directory(root).resolveSymbolicLinks();
   return GitChanges.readDuring(
@@ -29,7 +27,6 @@ Future<Map<String, Object>> selectWorkspace(
       packageRoots,
       fullOn,
       ignorePatterns,
-      testDirectory,
     ),
   );
 }
@@ -41,7 +38,6 @@ Future<Map<String, Object>> _selectWorkspace(
   List<String> packageRoots,
   List<Glob> fullOn,
   List<Glob> ignorePatterns,
-  TestDirectory testDirectory,
 ) async {
   final scope = await PackageScope.read(root, repository, packageRoots);
   final packages = scope.packages.values.toList()
@@ -50,23 +46,9 @@ Future<Map<String, Object>> _selectWorkspace(
         p.relative(a.root, from: repository),
       ).compareTo(slash(p.relative(b.root, from: repository))),
     );
-  if (!testDirectory.isStandard) {
-    final roots = [
-      for (final package in packages)
-        if (await testDirectory.existsIn(package.root)) package.root,
-    ];
-    if (roots.isEmpty) {
-      throw FormatException(
-        'No package in the scope has the test directory ${testDirectory.name}/.',
-      );
-    }
-  }
-  final scopedRoots = [for (final package in packages) package.root];
-  testDirectory = await testDirectory.forPackages(scopedRoots);
   final graphs = <String, SourceGraph>{};
   final consumerGraphs = <String, SourceGraph>{};
   final packageTests = <String, Set<String>>{};
-  final packageOtherTests = <String, Set<String>>{};
   final allTests = <String>{};
   SourceGraph? inventory;
   for (final package in packages) {
@@ -75,7 +57,6 @@ Future<Map<String, Object>> _selectWorkspace(
           (root) => p.equals(root, package.root),
         )) {
       packageTests[package.name] = {};
-      packageOtherTests[package.name] = {};
       continue;
     }
     final entries = package.config.packages.toList()
@@ -94,7 +75,6 @@ Future<Map<String, Object>> _selectWorkspace(
         await SourceGraph.build(
           package.root,
           repository,
-          testDirectory,
           localRoots: {
             for (final entry in packages)
               entry.name: (
@@ -111,19 +91,11 @@ Future<Map<String, Object>> _selectWorkspace(
       for (final test in graph.tests)
         if (p.equals(graph.testRoots[test]!, package.root)) test,
     };
-    packageOtherTests[package.name] = {
-      for (final test in graph.otherTests)
-        if (p.equals(graph.testRoots[test]!, package.root)) test,
-    };
     allTests.addAll(packageTests[package.name]!);
   }
   final graphTests = <SourceGraph, Set<String>>{};
-  final graphOtherTests = <SourceGraph, Set<String>>{};
   for (final MapEntry(key: name, value: graph) in consumerGraphs.entries) {
     graphTests.putIfAbsent(graph, () => {}).addAll(packageTests[name]!);
-    graphOtherTests
-        .putIfAbsent(graph, () => {})
-        .addAll(packageOtherTests[name]!);
   }
   final changes = await pendingChanges;
   final ignored = await ignoredFiles(
@@ -149,13 +121,13 @@ Future<Map<String, Object>> _selectWorkspace(
   );
   String? separateResolution() {
     for (final outer in packages) {
-      final directory = p.join(outer.root, testDirectory.name);
+      final directory = p.join(outer.root, 'test');
       for (final nested in packages) {
         if (packageTests[nested.name]!.isNotEmpty &&
             !identical(outer.config, nested.config) &&
             (p.equals(directory, nested.root) ||
                 p.isWithin(directory, nested.root))) {
-          return '${nested.name} has tests inside ${testDirectory.name}/ of ${outer.name} but resolves its dependencies separately.';
+          return '${nested.name} has tests inside test/ of ${outer.name} but resolves its dependencies separately.';
         }
       }
     }
@@ -178,7 +150,7 @@ Future<Map<String, Object>> _selectWorkspace(
           .firstOrNull);
   late final reachingTests = {
     for (final MapEntry(key: graph, value: tests) in graphTests.entries)
-      ...graph.sourcesReaching(tests.union(graphOtherTests[graph]!)),
+      ...graph.sourcesReaching(tests),
   };
   for (final path in changed.where((path) => !ignored.contains(path))) {
     final absolute = p.normalize(
@@ -195,13 +167,13 @@ Future<Map<String, Object>> _selectWorkspace(
         ? ''
         : slash(p.relative(absolute, from: owner.root));
     if (owner == null ||
-        !testDirectory.isSource(local) ||
+        !isPackageSource(local) ||
         !local.endsWith('.dart') ||
         p.posix.basename(local) == 'flutter_test_config.dart' ||
         [
           owner.root,
           for (final package in packages)
-            if (p.isWithin(p.join(package.root, testDirectory.name), absolute))
+            if (p.isWithin(p.join(package.root, 'test'), absolute))
               package.root,
         ].any(
           (root) => p
@@ -235,8 +207,7 @@ Future<Map<String, Object>> _selectWorkspace(
 
   return {
     'mode': reason == null ? 'selected' : 'full',
-    'reason':
-        reason ?? selectedReason(changed, ignored, selected, testDirectory),
+    'reason': reason ?? selectedReason(changed, ignored),
     'base': changes.base,
     'head': changes.head,
     'changed_files': changed,
@@ -246,26 +217,18 @@ Future<Map<String, Object>> _selectWorkspace(
   };
 }
 
-Future<int> runWorkspace(
-  Map<String, Object> plan,
-  List<String> command,
-  TestDirectory testDirectory,
-) async {
+Future<int> runWorkspace(Map<String, Object> plan, List<String> command) async {
   final full = plan['mode'] == 'full';
   var status = 0;
   for (final package
       in (plan['packages']! as List).cast<Map<String, Object>>()) {
     final tests = package['tests']! as List<String>;
     final directory = package['working_directory']! as String;
-    if (full
-        ? !testDirectory.isStandard && !await testDirectory.existsIn(directory)
-        : tests.isEmpty) {
-      continue;
-    }
+    if (!full && tests.isEmpty) continue;
     try {
       final process = await Process.start(
         command.first,
-        [...command.skip(1), ...full ? testDirectory.fullRunArguments : tests],
+        [...command.skip(1), if (!full) ...tests],
         workingDirectory: directory,
         mode: ProcessStartMode.inheritStdio,
       );

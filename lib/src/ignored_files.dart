@@ -4,7 +4,6 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
-import 'test_directory.dart';
 
 const _packageMetadata = {
   'pubspec.yaml',
@@ -13,18 +12,10 @@ const _packageMetadata = {
   'dart_test.yaml',
 };
 
-String selectedReason(
-  List<String> changed,
-  Set<String> ignored,
-  Set<String> selected,
-  TestDirectory testDirectory,
-) {
+String selectedReason(List<String> changed, Set<String> ignored) {
   if (changed.isEmpty) return 'No changed files; no tests to run.';
   if (changed.length == ignored.length) {
     return 'Every changed file is ignored; no tests to run.';
-  }
-  if (selected.isEmpty) {
-    return 'Only tests outside ${testDirectory.name}/ depend on the changed Dart sources; no tests to run.';
   }
   return 'Tests transitively depend on the changed Dart sources.';
 }

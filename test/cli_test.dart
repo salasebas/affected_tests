@@ -137,6 +137,7 @@ void main() {
         'assets/icon.png',
         'test/goldens/image.png',
         'lib/unmapped.dart',
+        'integration_test/app_test.dart',
       ]) {
         await repo.write(
           name,

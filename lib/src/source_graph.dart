@@ -7,14 +7,12 @@ import 'package:yaml/yaml.dart';
 import 'directives.dart';
 import 'external_packages.dart';
 import 'package_scope.dart' show manifestDependencies, readManifest;
-import 'test_directory.dart';
 
 class SourceGraph {
   final dependents = <String, Set<String>>{};
   final dependencies = <String, Set<String>>{};
   final sourceProblems = <String, List<String>>{};
   final tests = <String>{};
-  final otherTests = <String>{};
   final testRoots = <String, String>{};
   final dependencyRoots = <String>{};
   final dependencyManifests = <String>{};
@@ -66,8 +64,7 @@ class SourceGraph {
 
   static Future<SourceGraph> build(
     String root,
-    String repository,
-    TestDirectory testDirectory, {
+    String repository, {
     Map<String, ({String path, LanguageVersion? languageVersion})>? localRoots,
     PackageConfig? resolution,
   }) async {
@@ -161,7 +158,7 @@ class SourceGraph {
             contains(repository, packageRoot)) {
           if (!cached.contains(package.name) ||
               contains(packageRoot, root) ||
-              testDirectory.sources.any(
+              const ['lib', 'test'].any(
                 (directory) => contains(p.join(root, directory), packageRoot),
               )) {
             graph.problems.add(
@@ -225,22 +222,15 @@ class SourceGraph {
           graph.problems.add('Unsupported symbolic link: ${rootConfig.path}.');
         }
       }
-      for (final directory in testDirectory.sources) {
-        final other = testDirectory.unselected.contains(directory);
+      for (final directory in const ['lib', 'test']) {
         final folder = Directory(p.join(sourceRoot, directory));
-        if (other
-            ? !await hasRealDirectory(sourceRoot, directory)
-            : !await folder.exists()) {
-          continue;
-        }
+        if (!await folder.exists()) continue;
         // The test runner loads every test below its directory, including those
         // of nested packages.
         final scannedElsewhere = [
           for (final nested in roots)
             if (p.isWithin(sourceRoot, nested))
-              directory == testDirectory.name
-                  ? p.join(nested, directory)
-                  : nested,
+              directory == 'test' ? p.join(nested, directory) : nested,
         ];
         await for (final entity in folder.list(
           recursive: true,
@@ -254,13 +244,12 @@ class SourceGraph {
           }
           final path = key(entity.path);
           if (entity is Link) {
-            if (other) continue;
             graph.problems.add('Unsupported symbolic link: $path.');
           } else if (entity is File && path.endsWith('.dart')) {
             files[path] = entity;
             graph.dependents[path] = {};
             if (directory != 'lib' && path.endsWith('_test.dart')) {
-              (other ? graph.otherTests : graph.tests).add(path);
+              graph.tests.add(path);
               graph.testRoots[path] = sourceRoot;
             }
           }
@@ -469,14 +458,7 @@ class SourceGraph {
     }
     graph.validateParts();
     if (localRoots == null) {
-      final reachable = graph._reachableFrom(graph.tests);
-      for (final MapEntry(key: source, value: problems)
-          in graph.sourceProblems.entries) {
-        if (testDirectory.isOther(source) && !reachable.contains(source)) {
-          continue;
-        }
-        graph.problems.addAll(problems);
-      }
+      graph.sourceProblems.values.forEach(graph.problems.addAll);
     }
     return graph;
   }

@@ -49,8 +49,7 @@ that Git doesn't ignore.
   check what tests read at runtime, so ignoring a file can skip a needed test.
 - Plans list only `*_test.dart` files. If a custom `filename` in
   `dart_test.yaml` includes other names, run the whole suite.
-- Each run covers one directory. To cover both `test/` and `integration_test/`,
-  run once with the defaults and again with `--test-dir integration_test`.
+- Plans cover only `test/`. Run `integration_test/` separately.
 - If a dependency imports your package, it must declare it in its
   `pubspec.yaml`. Otherwise, the CLI can miss the tests that reach your code
   through that dependency.

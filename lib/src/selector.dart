@@ -5,28 +5,21 @@ import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
 import 'ignored_files.dart';
+import 'package_scope.dart' show isPackageSource;
 import 'source_graph.dart';
-import 'test_directory.dart';
 
 Future<Map<String, Object>> selectPlan(
   String root,
   String base,
   List<Glob> fullOn,
   List<Glob> ignorePatterns,
-  TestDirectory testDirectory,
 ) async {
   final directory = await Directory(root).resolveSymbolicLinks();
   return GitChanges.readDuring(
     directory,
     base,
-    (repository, changes) => _selectPlan(
-      directory,
-      repository,
-      changes,
-      fullOn,
-      ignorePatterns,
-      testDirectory,
-    ),
+    (repository, changes) =>
+        _selectPlan(directory, repository, changes, fullOn, ignorePatterns),
   );
 }
 
@@ -36,15 +29,8 @@ Future<Map<String, Object>> _selectPlan(
   Future<GitChanges> pendingChanges,
   List<Glob> fullOn,
   List<Glob> ignorePatterns,
-  TestDirectory testDirectory,
 ) async {
-  if (!testDirectory.isStandard && !await testDirectory.existsIn(directory)) {
-    throw FormatException(
-      'Missing test directory: ${p.join(directory, testDirectory.name)}.',
-    );
-  }
-  testDirectory = await testDirectory.forPackages([directory]);
-  final graph = await SourceGraph.build(directory, repository, testDirectory);
+  final graph = await SourceGraph.build(directory, repository);
   final changes = await pendingChanges;
   final ignored = await ignoredFiles(
     patterns: ignorePatterns,
@@ -79,9 +65,7 @@ Future<Map<String, Object>> _selectPlan(
     return plan('full', graph.problems.first, allTests);
   }
   final sources = <String>[];
-  late final reachingTests = graph.sourcesReaching(
-    graph.tests.union(graph.otherTests),
-  );
+  late final reachingTests = graph.sourcesReaching(graph.tests);
   for (final path in changed.where((path) => !ignored.contains(path))) {
     final absolute = p.joinAll([changes.repository, ...p.posix.split(path)]);
     final local = p
@@ -89,7 +73,7 @@ Future<Map<String, Object>> _selectPlan(
         .split(p.separator)
         .join('/');
     if (!p.isWithin(directory, absolute) ||
-        !testDirectory.isSource(local) ||
+        !isPackageSource(local) ||
         p.posix.basename(local) == 'flutter_test_config.dart' ||
         local
             .split('/')
@@ -117,9 +101,5 @@ Future<Map<String, Object>> _selectPlan(
   }
   final affected = graph.affected(sources);
   final selected = affected.toList()..sort();
-  return plan(
-    'selected',
-    selectedReason(changed, ignored, affected, testDirectory),
-    selected,
-  );
+  return plan('selected', selectedReason(changed, ignored), selected);
 }
