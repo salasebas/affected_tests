@@ -95,20 +95,14 @@ Future<Map<String, Object>> selectWorkspace(
     };
     allTests.addAll(packageTests[package.name]!);
   }
-  Set<String> affected(Iterable<String> sources) => {
-    for (final package in packages)
-      if (packageTests[package.name]!.isNotEmpty)
-        ...consumerGraphs[package.name]!
-            .affected(sources)
-            .intersection(packageTests[package.name]!),
-  };
-  bool reachesOtherTests(String source) => packages.any(
-    (package) =>
-        packageOtherTests[package.name]!.isNotEmpty &&
-        consumerGraphs[package.name]!
-            .affectedOtherTests([source])
-            .any(packageOtherTests[package.name]!.contains),
-  );
+  final graphTests = <SourceGraph, Set<String>>{};
+  final graphOtherTests = <SourceGraph, Set<String>>{};
+  for (final MapEntry(key: name, value: graph) in consumerGraphs.entries) {
+    graphTests.putIfAbsent(graph, () => {}).addAll(packageTests[name]!);
+    graphOtherTests
+        .putIfAbsent(graph, () => {})
+        .addAll(packageOtherTests[name]!);
+  }
   final ignored = await ignoredFiles(
     patterns: ignorePatterns,
     changes: changes,
@@ -159,6 +153,10 @@ Future<Map<String, Object>> selectWorkspace(
             ),
           )
           .firstOrNull);
+  late final reachingTests = {
+    for (final MapEntry(key: graph, value: tests) in graphTests.entries)
+      ...graph.sourcesReaching(tests.union(graphOtherTests[graph]!)),
+  };
   for (final path in changed.where((path) => !ignored.contains(path))) {
     final absolute = p.normalize(
       p.joinAll([changes.repository, ...p.posix.split(path)]),
@@ -189,12 +187,17 @@ Future<Map<String, Object>> selectWorkspace(
         )) {
       reason ??=
           'Global input or path outside supported package sources: $path.';
-    } else if (affected([absolute]).isEmpty && !reachesOtherTests(absolute)) {
+    } else if (!reachingTests.contains(absolute)) {
       reason ??= 'Unmapped source change: $path.';
     }
     sources.add(absolute);
   }
-  final selected = reason == null ? affected(sources) : allTests;
+  final selected = reason == null
+      ? {
+          for (final MapEntry(key: graph, value: tests) in graphTests.entries)
+            ...graph.affected(sources).intersection(tests),
+        }
+      : allTests;
   Map<String, Object> packagePlan(LocalPackage package) {
     final tests = selected.intersection(packageTests[package.name]!);
     String local(String test) => slash(p.relative(test, from: package.root));

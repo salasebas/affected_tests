@@ -50,8 +50,7 @@ class SourceGraph {
   Set<String> affected(Iterable<String> changed) =>
       _distancesFrom(changed).keys.toSet().intersection(tests);
 
-  Set<String> affectedOtherTests(Iterable<String> changed) =>
-      _distancesFrom(changed).keys.toSet().intersection(otherTests);
+  Set<String> sourcesReaching(Iterable<String> tests) => _reachableFrom(tests);
 
   /// Maps each of [affectedTests] to its shortest dependency chain, from the
   /// test to a [changed] source, as [display] paths. Between equal lengths, the
