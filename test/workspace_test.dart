@@ -838,19 +838,31 @@ export 'package:indirect/value.dart';
     },
   );
 
-  test('--package requires --workspace', () async {
-    final result = await repo.call([
-      'select',
-      '--base',
-      'baseline',
-      '--package',
-      '.',
-    ]);
-    expect(result.exitCode, 64);
-    expect(result.stdout, isEmpty);
-    final help = await repo.call(['--help']);
-    expect(help.stdout, contains('disables repository discovery'));
-  });
+  test(
+    'workspace rejects ambiguous package scope and timed execution usage',
+    () async {
+      for (final args in [
+        ['select', '--base', 'baseline', '--package', '.'],
+        [
+          'run',
+          '--base',
+          'baseline',
+          '--workspace',
+          '--timings',
+          't',
+          '--',
+          'dart',
+          'test',
+        ],
+      ]) {
+        final result = await repo.call(args);
+        expect(result.exitCode, 64);
+        expect(result.stdout, isEmpty);
+      }
+      final help = await repo.call(['--help']);
+      expect(help.stdout, contains('disables repository discovery'));
+    },
+  );
   test(
     'filesystem workspace globs reject members absent from resolution',
     () async {
