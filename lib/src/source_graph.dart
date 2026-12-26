@@ -44,9 +44,10 @@ class SourceGraph {
   }
 
   Set<String> affected(Iterable<String> changed) =>
-      _distancesFrom(changed).keys.toSet().intersection(tests);
+      _closure(changed, dependents).intersection(tests);
 
-  Set<String> sourcesReaching(Iterable<String> tests) => _reachableFrom(tests);
+  Set<String> sourcesReaching(Iterable<String> tests) =>
+      _closure(tests, dependencies);
 
   /// Maps each of [affectedTests] to its shortest dependency chain, from the
   /// test to a [changed] source, as [display] paths. Between equal lengths, the
@@ -74,16 +75,18 @@ class SourceGraph {
 
   Iterable<String> problemsForTests(Iterable<String> tests) => [
     ...problems,
-    for (final source in _reachableFrom(tests)) ...?sourceProblems[source],
+    for (final source in sourcesReaching(tests)) ...?sourceProblems[source],
   ];
 
-  Set<String> _reachableFrom(Iterable<String> tests) {
+  static Set<String> _closure(
+    Iterable<String> sources,
+    Map<String, Set<String>> edges,
+  ) {
     final visited = <String>{};
-    final pending = tests.toList();
+    final pending = sources.toList();
     while (pending.isNotEmpty) {
       final source = pending.removeLast();
-      if (!visited.add(source)) continue;
-      pending.addAll(dependencies[source] ?? <String>{});
+      if (visited.add(source)) pending.addAll(edges[source] ?? const {});
     }
     return visited;
   }
@@ -503,7 +506,7 @@ class SourceGraph {
     }
     graph.validateParts();
     if (localRoots == null) {
-      final reachable = graph._reachableFrom(graph.tests);
+      final reachable = graph.sourcesReaching(graph.tests);
       for (final MapEntry(key: source, value: problems)
           in graph.sourceProblems.entries) {
         if (testDirectory.isOther(source) && !reachable.contains(source)) {
