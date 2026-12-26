@@ -53,7 +53,11 @@ Future<int> _run(Map<String, String> environment) async {
   if (status != 0) return status;
 
   final plan = jsonDecode(json) as Map<String, dynamic>;
-  await _writeOutputs(File(environment['GITHUB_OUTPUT']!), plan);
+  await _writeOutputs(
+    File(environment['GITHUB_OUTPUT']!),
+    plan,
+    workspace: options.contains('--workspace'),
+  );
   if (command.isEmpty) {
     stdout.writeln(jsonEncode(plan));
     return 0;
@@ -78,19 +82,20 @@ List<String> _words(String input, String value) {
   return value.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
 }
 
-Future<void> _writeOutputs(File file, Map<String, dynamic> plan) async {
-  final packages =
-      (plan['packages'] as List?)?.cast<Map<String, dynamic>>() ?? [plan];
-  final tests = plan['tests'] as List?;
+Future<void> _writeOutputs(
+  File file,
+  Map<String, dynamic> plan, {
+  required bool workspace,
+}) async {
+  final packages = (plan['packages'] as List).cast<Map<String, dynamic>>();
+  int count(int Function(Map<String, dynamic> package) of) =>
+      packages.fold(0, (total, package) => total + of(package));
   final outputs = {
     'mode': plan['mode'] as String,
     'reason': plan['reason'] as String,
-    'tests': tests == null ? '' : jsonEncode(tests),
-    'selected-count': packages.fold(
-      0,
-      (count, package) => count + (package['tests'] as List).length,
-    ),
-    'total-count': plan['total_tests'],
+    'tests': workspace ? '' : jsonEncode(packages.single['tests']),
+    'selected-count': count((package) => (package['tests'] as List).length),
+    'total-count': count((package) => package['total_tests'] as int),
     'plan': jsonEncode(plan),
   };
   final random = Random.secure();

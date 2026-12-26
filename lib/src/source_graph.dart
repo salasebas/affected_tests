@@ -1,502 +1,128 @@
 import 'dart:collection';
 import 'dart:io';
 
-import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
 
 import 'directives.dart';
-import 'external_packages.dart';
-import 'package_scope.dart' show manifestDependencies, readManifest;
-import 'test_directory.dart';
+import 'packages.dart';
 
+const _testConfig = 'flutter_test_config.dart';
+
+/// The files that a set of tests loads, by absolute path.
 class SourceGraph {
-  final dependents = <String, Set<String>>{};
-  final dependencies = <String, Set<String>>{};
-  final sourceProblems = <String, List<String>>{};
-  final tests = <String>{};
-  final otherTests = <String>{};
-  final testRoots = <String, String>{};
-  final problems = <String>[];
-  final parts = <String>{};
-  final partOwners = <String, Set<String>>{};
+  final _tests = <String>{};
+  final _dependents = <String, Set<String>>{};
 
-  void edge(String from, String to) {
-    dependents.putIfAbsent(to, () => {}).add(from);
-    dependencies.putIfAbsent(from, () => {}).add(to);
-  }
+  /// An import that the graph cannot follow, if there is one.
+  String? problem;
 
-  Map<String, int> _distancesFrom(Iterable<String> changed) {
-    final distances = {for (final source in changed) source: 0};
-    final pending = Queue.of(distances.keys);
-    while (pending.isNotEmpty) {
-      final source = pending.removeFirst();
-      for (final next in dependents[source] ?? <String>{}) {
-        if (distances.containsKey(next)) continue;
-        distances[next] = distances[source]! + 1;
-        pending.add(next);
-      }
-    }
-    return distances;
-  }
-
-  Set<String> affected(Iterable<String> changed) =>
-      _closure(changed, dependents).intersection(tests);
-
-  Set<String> sourcesReaching(Iterable<String> tests) =>
-      _closure(tests, dependencies);
-
-  /// Maps each of [affectedTests] to its shortest dependency chain, from the
-  /// test to a [changed] source, as [display] paths. Between equal lengths, the
-  /// first path wins at the first entry that differs.
-  Map<String, List<String>> shortestChains(
-    Iterable<String> changed,
-    Iterable<String> affectedTests,
-    String Function(String) display,
-  ) {
-    final distances = _distancesFrom(changed);
-    List<String> chain(String test) {
-      final sources = [test];
-      for (var distance = distances[test]! - 1; distance >= 0; distance--) {
-        sources.add(
-          dependencies[sources.last]!
-              .where((source) => distances[source] == distance)
-              .reduce((a, b) => display(a).compareTo(display(b)) < 0 ? a : b),
-        );
-      }
-      return sources.map(display).toList();
-    }
-
-    return {for (final test in affectedTests) test: chain(test)};
-  }
-
-  Iterable<String> problemsForTests(Iterable<String> tests) => [
-    ...problems,
-    for (final source in sourcesReaching(tests)) ...?sourceProblems[source],
-  ];
-
-  static Set<String> _closure(
-    Iterable<String> sources,
-    Map<String, Set<String>> edges,
-  ) {
-    final visited = <String>{};
-    final pending = sources.toList();
-    while (pending.isNotEmpty) {
-      final source = pending.removeLast();
-      if (visited.add(source)) pending.addAll(edges[source] ?? const {});
-    }
-    return visited;
-  }
-
-  void validateParts() {
-    for (final part in parts) {
-      if (partOwners[part]?.length != 1) {
-        sourceProblems
-            .putIfAbsent(part, () => [])
-            .add('Unresolved or ambiguous part owner: $part.');
-      }
-    }
-  }
-
+  /// Builds the graph of [tests]. Reads [sources] first and together, because
+  /// that is faster than reading each file when an import leads to it.
   static Future<SourceGraph> build(
-    String root,
-    String repository,
-    TestDirectory testDirectory, {
-    Map<String, ({String path, LanguageVersion? languageVersion})>? localRoots,
-    PackageConfig? resolution,
-  }) async {
+    Set<String> tests,
+    Set<String> otherTests,
+    Set<String> sources,
+    Resolution resolution,
+  ) async {
+    final directives = <String, List<String?>>{};
+    Future<void> read(List<String> paths) async => directives.addAll(
+      Map.fromIterables(paths, await readDirectives(paths)),
+    );
+    await read(sources.toList());
     final graph = SourceGraph();
-    final manifest = loadYaml(
-      await File(p.join(root, 'pubspec.yaml')).readAsString(),
-    );
-    if (manifest is! YamlMap || manifest['name'] is! String) {
-      throw const FormatException('pubspec.yaml must contain a package name.');
-    }
-    final name = manifest['name'] as String;
-    final config = resolution ?? await findPackageConfig(Directory(root));
-    if (config == null) {
-      throw const FormatException(
-        'Missing package configuration. Run pub get.',
-      );
-    }
-    final sourceConfig = PackageConfig(
-      config.packages.map((package) {
-        if (package.root.scheme != 'file') return package;
-        final directory = Directory.fromUri(package.root);
-        if (!directory.existsSync()) return package;
-        final packageRoot = directory.resolveSymbolicLinksSync();
-        final libraryRoot = p.relative(
-          package.packageUriRoot.toFilePath(),
-          from: directory.path,
-        );
-        return Package(
-          package.name,
-          Directory(packageRoot).uri,
-          packageUriRoot: Directory(
-            p.normalize(p.join(packageRoot, libraryRoot)),
-          ).uri,
-          languageVersion: package.languageVersion,
-        );
-      }),
-    );
-    final own = config[name];
-    if (own == null ||
-        own.root.scheme != 'file' ||
-        !p.equals(
-          await Directory.fromUri(own.root).resolveSymbolicLinks(),
-          root,
-        )) {
-      throw const FormatException(
-        'Package configuration does not match --root. Run pub get.',
-      );
-    }
-    if (localRoots == null) {
-      for (final section in [
-        'dependencies',
-        'dev_dependencies',
-        'dependency_overrides',
-      ]) {
-        final dependencies = manifest[section];
-        if (dependencies is YamlMap &&
-            dependencies.values.any(
-              (value) => value is YamlMap && value.containsKey('path'),
-            )) {
-          graph.problems.add('Unsupported local dependency in $section.');
-        }
-      }
-      if (manifest.containsKey('workspace') ||
-          manifest['resolution'] == 'workspace') {
-        graph.problems.add(
-          'Unsupported local dependencies in a Dart workspace.',
-        );
-      }
-      final cached = <Object?>{};
-      final lock = File(p.join(root, 'pubspec.lock'));
-      if (await lock.exists()) {
-        final content = loadYaml(await lock.readAsString());
-        if (content is! YamlMap || content['packages'] is! YamlMap) {
-          throw const FormatException('Invalid pubspec.lock. Run pub get.');
-        }
-        for (final entry in (content['packages'] as YamlMap).entries) {
-          final source = entry.value is YamlMap ? entry.value['source'] : null;
-          if (source == 'path') {
-            graph.problems.add('Unsupported local dependency in pubspec.lock.');
-          } else if (const ['hosted', 'git'].contains(source)) {
-            cached.add(entry.key);
-          }
-        }
-      }
-      bool contains(String directory, String path) =>
-          p.equals(directory, path) || p.isWithin(directory, path);
-      for (final package in config.packages) {
-        if (package.name == name || package.root.scheme != 'file') continue;
-        final packageRoot = sourceConfig[package.name]!.root.toFilePath();
-        if (contains(repository, package.root.toFilePath()) ||
-            contains(repository, packageRoot)) {
-          if (!cached.contains(package.name) ||
-              contains(packageRoot, root) ||
-              testDirectory.sources.any(
-                (directory) => contains(p.join(root, directory), packageRoot),
-              )) {
-            graph.problems.add(
-              'Unsupported local dependency: ${package.name}.',
-            );
-            continue;
-          }
-          final library = Directory.fromUri(
-            sourceConfig[package.name]!.packageUriRoot,
-          );
-          if (await library.exists() &&
-              (!p.equals(await library.resolveSymbolicLinks(), library.path) ||
-                  await library
-                      .list(recursive: true, followLinks: false)
-                      .any((entity) => entity is Link))) {
-            graph.problems.add(
-              'Unsupported symbolic link in dependency: ${package.name}.',
-            );
-          }
-        }
-        final dependency = await readManifest(packageRoot);
-        if (dependency['name'] != package.name) {
-          throw FormatException(
-            'Package configuration does not match $packageRoot. Run pub get.',
-          );
-        }
-        final dependencies = manifestDependencies(
-          dependency['dependencies'],
-          'dependencies',
-          packageRoot,
-        );
-        if (dependencies.containsKey(package.name)) {
-          throw FormatException('Package depends on itself: $packageRoot.');
-        }
-        if (dependencies.containsKey(name)) {
-          graph.problems.add(
-            'Dependency ${package.name} depends on $name. '
-            'Use --workspace to follow its imports.',
-          );
-        }
-      }
-    }
-    final files = <String, File>{};
-    final roots =
-        localRoots?.values.map((entry) => entry.path).toList() ?? [root];
-    final external = localRoots == null
-        ? null
-        : await ExternalPackages.read(sourceConfig, roots);
-    String key(String path) => localRoots == null
-        ? p.relative(path, from: root).split(p.separator).join('/')
-        : path;
-    for (final sourceRoot in roots) {
-      final rootConfig = File(p.join(sourceRoot, 'flutter_test_config.dart'));
-      if (await rootConfig.exists()) {
-        files[key(rootConfig.path)] = rootConfig;
-        graph.dependents[key(rootConfig.path)] = {};
-        if (await FileSystemEntity.isLink(rootConfig.path)) {
-          graph.problems.add('Unsupported symbolic link: ${rootConfig.path}.');
-        }
-      }
-      for (final directory in testDirectory.sources) {
-        final other = testDirectory.unselected.contains(directory);
-        final folder = Directory(p.join(sourceRoot, directory));
-        if (other
-            ? !await hasRealDirectory(sourceRoot, directory)
-            : !await folder.exists()) {
-          continue;
-        }
-        // The test runner loads every test below its directory, including those
-        // of nested packages.
-        final scannedElsewhere = [
-          for (final nested in roots)
-            if (p.isWithin(sourceRoot, nested))
-              directory == testDirectory.name
-                  ? p.join(nested, directory)
-                  : nested,
-        ];
-        await for (final entity in folder.list(
-          recursive: true,
-          followLinks: false,
-        )) {
-          if (scannedElsewhere.any(
-            (path) =>
-                p.equals(path, entity.path) || p.isWithin(path, entity.path),
-          )) {
-            continue;
-          }
-          final path = key(entity.path);
-          if (entity is Link) {
-            if (other) continue;
-            graph.problems.add('Unsupported symbolic link: $path.');
-          } else if (entity is File && path.endsWith('.dart')) {
-            files[path] = entity;
-            graph.dependents[path] = {};
-            if (directory != 'lib' && path.endsWith('_test.dart')) {
-              (other ? graph.otherTests : graph.tests).add(path);
-              graph.testRoots[path] = sourceRoot;
-            }
-          }
-        }
-      }
-    }
-    for (final test in graph.testRoots.keys) {
-      var directory = p.dirname(files[test]!.path);
-      while (true) {
-        final candidate = key(p.join(directory, 'flutter_test_config.dart'));
-        if (files.containsKey(candidate)) {
-          graph.edge(test, candidate);
-          break;
-        }
-        if (p.equals(directory, graph.testRoots[test]!) ||
-            File(p.join(directory, 'pubspec.yaml')).existsSync()) {
-          break;
-        }
-        directory = p.dirname(directory);
-      }
-    }
-    final pending = files.keys.toList();
-    final packageRoots = <String, String>{};
-    String? packageRootOf(Uri target) {
-      final package = sourceConfig.packageOf(target);
-      if (package == null || package.root.scheme != 'file') return null;
-      return packageRoots[package.name] ??= Directory.fromUri(
-        package.root,
-      ).resolveSymbolicLinksSync();
+    var pending = <String>[];
+    void edge(String from, String to) {
+      final dependents = graph._dependents[to];
+      if (dependents == null) pending.add(to);
+      (dependents ?? (graph._dependents[to] = {})).add(from);
     }
 
-    final existing = <Uri, bool>{};
-    bool exists(Uri target) =>
-        existing[target] ??= File.fromUri(target).existsSync();
-    final realPaths = <Uri, String>{};
-    final libraries = [
-      for (final package in sourceConfig.packages)
-        (name: package.name, root: '${package.packageUriRoot}'),
-    ];
-    // Dart resolves a library's relative URIs against the URI it was loaded by:
-    // its file path, or the package: URI, which never climbs above the package,
-    // of any package whose lib/ contains it. Packages can nest.
-    final baseUris = <String, List<Uri>>{};
-    List<Uri> basesOf(String from) => baseUris.putIfAbsent(from, () {
-      final source = files[from]!.absolute.uri;
-      final location = '$source';
-      return [
-        source,
-        for (final library in libraries)
-          if (location.startsWith(library.root))
-            Uri(
-              scheme: 'package',
-              path:
-                  '${library.name}/${location.substring(library.root.length)}',
-            ),
-      ];
-    });
-
-    String? include(String from, String value, Uri target) {
-      final resolvedPath = realPaths[target] ??= File.fromUri(
-        target,
-      ).resolveSymbolicLinksSync();
-      if (target.toFilePath() != resolvedPath) {
-        graph.sourceProblems
-            .putIfAbsent(from, () => [])
-            .add('Import path is not the real file path in $from: $value.');
-        return null;
+    graph._tests.addAll(tests);
+    for (final roots in [tests, otherTests]) {
+      for (final test in roots) {
+        edge(test, test);
+        if (_testConfigFor(test) case final config?) edge(test, config);
       }
-      final path = key(resolvedPath);
-      if (files.containsKey(path)) return path;
-      final targetRoot = packageRootOf(target);
-      if (localRoots != null &&
-          targetRoot != null &&
-          !roots.any((root) => p.equals(root, targetRoot)) &&
-          resolvedPath.endsWith('.dart')) {
-        if (external!.isUnrelated(sourceConfig.packageOf(target)!.name)) {
-          return null;
-        }
-        files[path] = File(resolvedPath);
-        graph.dependents[path] = {};
-        pending.add(path);
-        return path;
-      }
-      graph.sourceProblems
-          .putIfAbsent(from, () => [])
-          .add('Unresolved or unsupported import in $from: $value.');
-      return null;
-    }
-
-    Set<String> resolve(String from, String? value) {
-      if (value == null) {
-        graph.sourceProblems
-            .putIfAbsent(from, () => [])
-            .add('Unresolved directive in $from.');
-        return {};
-      }
-      final uri = Uri.tryParse(value);
-      // Dart counts an empty path segment when resolving `../`, but the file
-      // system does not, so the file's path cannot stand in for its URI.
-      if (uri == null ||
-          uri.hasQuery ||
-          uri.hasFragment ||
-          uri.hasAuthority ||
-          uri.path.contains('//')) {
-        graph.sourceProblems
-            .putIfAbsent(from, () => [])
-            .add('Unresolved URI in $from: $value.');
-        return {};
-      }
-      if (uri.scheme == 'dart') return {};
-      final targets = <Uri>{};
-      if (uri.scheme == 'package') {
-        final Uri? target;
-        try {
-          target = sourceConfig.resolve(uri);
-        } on ArgumentError {
-          graph.sourceProblems
-              .putIfAbsent(from, () => [])
-              .add('Unresolved package URI in $from: $value.');
-          return {};
-        }
-        if (localRoots == null &&
-            target != null &&
-            uri.pathSegments.first != name) {
-          if (target.scheme != 'file' || !exists(target)) {
-            graph.sourceProblems
-                .putIfAbsent(from, () => [])
-                .add('Unresolved import in $from: $value.');
-          }
-          return {};
-        }
-        if (target != null) targets.add(target);
-      } else if (!uri.hasScheme && !uri.path.startsWith('/')) {
-        final [source, ...packageSources] = basesOf(from);
-        targets.add(source.resolveUri(uri));
-        for (final packageSource in packageSources) {
-          targets.add(sourceConfig.resolve(packageSource.resolveUri(uri))!);
-        }
-      }
-      targets.removeWhere(
-        (target) => target.scheme != 'file' || !exists(target),
-      );
-      if (targets.isEmpty) {
-        graph.sourceProblems
-            .putIfAbsent(from, () => [])
-            .add('Unresolved import in $from: $value.');
-        return {};
-      }
-      return {for (final target in targets) ?include(from, value, target)};
-    }
-
-    final rootsByDepth = [...?localRoots?.values]
-      ..sort((a, b) => b.path.length.compareTo(a.path.length));
-    final languages = <String, LanguageVersion?>{};
-    LanguageVersion? languageOf(String path) {
-      final source = files[path]!.absolute;
-      return languages.putIfAbsent(p.dirname(source.path), () {
-        final package = sourceConfig.packageOf(source.uri);
-        for (final owner
-            in rootsByDepth
-                .where((entry) => p.isWithin(entry.path, source.path))
-                .take(1)) {
-          if (package == null ||
-              p.isWithin(package.root.toFilePath(), owner.path)) {
-            return owner.languageVersion;
-          }
-        }
-        return package?.languageVersion;
-      });
-    }
-
-    while (pending.isNotEmpty) {
-      final paths = pending.reversed.toList();
-      pending.clear();
-      final sources = await readDirectives([
-        for (final path in paths)
-          (name: path, path: files[path]!.path, language: languageOf(path)),
-      ]);
-      for (final (index, directives) in sources.indexed) {
-        final path = paths[index];
-        for (final directive in directives) {
-          if (directive.kind == DirectiveKind.partOf) graph.parts.add(path);
-          for (final uri in directive.uris) {
-            for (final dependency in resolve(path, uri)) {
-              graph.edge(path, dependency);
-              if (directive.kind == DirectiveKind.part) {
-                graph.edge(dependency, path);
-                graph.partOwners.putIfAbsent(dependency, () => {}).add(path);
+      while (pending.isNotEmpty) {
+        final paths = pending;
+        pending = [];
+        await read([
+          for (final path in paths)
+            if (!directives.containsKey(path)) path,
+        ]);
+        for (final path in paths) {
+          final base = resolution.uriOf(path);
+          for (final uri in directives[path]!) {
+            final target = uri == null ? null : resolution.locate(base, uri);
+            if (target == null) {
+              if (roots == tests && resolution.isLocal(path)) {
+                graph.problem ??= 'Unresolved import in $path: $uri.';
               }
+            } else if (target.scheme == 'file') {
+              edge(path, p.fromUri(target));
             }
           }
         }
-      }
-    }
-    graph.validateParts();
-    if (localRoots == null) {
-      final reachable = graph.sourcesReaching(graph.tests);
-      for (final MapEntry(key: source, value: problems)
-          in graph.sourceProblems.entries) {
-        if (testDirectory.isOther(source) && !reachable.contains(source)) {
-          continue;
-        }
-        graph.problems.addAll(problems);
       }
     }
     return graph;
+  }
+
+  /// Breadth-first search gives the shortest chain. Break ties by display path.
+  Map<String, List<String>> shortestChains(
+    Iterable<String> changed,
+    String Function(String) display,
+  ) {
+    final distances = {for (final source in changed) source: 0};
+    final pending = Queue.of(distances.keys);
+    final towardsChange = <String, String>{};
+    while (pending.isNotEmpty) {
+      final source = pending.removeFirst();
+      final distance = distances[source]! + 1;
+      for (final next in _dependents[source] ?? const <String>{}) {
+        if (!distances.containsKey(next)) {
+          distances[next] = distance;
+          towardsChange[next] = source;
+          pending.add(next);
+        } else if (distances[next] == distance &&
+            display(source).compareTo(display(towardsChange[next]!)) < 0) {
+          towardsChange[next] = source;
+        }
+      }
+    }
+    return {
+      for (final test in _tests)
+        if (distances.containsKey(test))
+          test: [
+            for (String? path = test; path != null; path = towardsChange[path])
+              display(path),
+          ],
+    };
+  }
+
+  /// Whether a test loads [path].
+  bool contains(String path) => _dependents.containsKey(path);
+
+  /// The tests that load any of [changed].
+  Set<String> affected(Iterable<String> changed) {
+    final visited = <String>{};
+    final pending = changed.toList();
+    while (pending.isNotEmpty) {
+      final source = pending.removeLast();
+      if (visited.add(source)) pending.addAll(_dependents[source] ?? const {});
+    }
+    return visited.intersection(_tests);
+  }
+}
+
+/// The configuration that `flutter test` loads implicitly for [test].
+String? _testConfigFor(String test) {
+  for (var folder = p.dirname(test); ; folder = p.dirname(folder)) {
+    final config = p.join(folder, _testConfig);
+    if (File(config).existsSync()) return config;
+    if (folder == p.dirname(folder) ||
+        File(p.join(folder, 'pubspec.yaml')).existsSync()) {
+      return null;
+    }
   }
 }

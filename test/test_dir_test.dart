@@ -50,11 +50,11 @@ void main() {
     await repo.write('lib/leaf.dart', 'int value = 2;');
     final plan = await repo.plan(['--test-dir', 'tests']);
     expect(plan['mode'], 'selected');
-    expect(plan['tests'], ['tests/leaf_test.dart']);
-    expect(plan['total_tests'], 2);
+    expect(singlePackage(plan)['tests'], ['tests/leaf_test.dart']);
+    expect(singlePackage(plan)['total_tests'], 2);
     await repo.git(['reset', '--hard', 'baseline']);
     await repo.write('tests/other_test.dart', 'void main() { print(1); }');
-    expect((await repo.plan(['--test-dir', 'tests']))['tests'], [
+    expect(singlePackage((await repo.plan(['--test-dir', 'tests'])))['tests'], [
       'tests/other_test.dart',
     ]);
     expect((await repo.plan())['mode'], 'full');
@@ -73,8 +73,8 @@ void main() {
       await file.writeAsString('${await file.readAsString()}\n');
       final plan = await integrationPlan();
       expect(plan['mode'], 'selected', reason: '${plan['reason']}');
-      expect(plan['tests'], [entry.value], reason: entry.key);
-      expect(plan['total_tests'], 2);
+      expect(singlePackage(plan)['tests'], [entry.value], reason: entry.key);
+      expect(singlePackage(plan)['total_tests'], 2);
       await repo.git(['reset', '--hard', 'baseline']);
     }
   });
@@ -90,7 +90,7 @@ void main() {
         await file.writeAsString('${await file.readAsString()}\n');
         final plan = await repo.plan(['--test-dir', directory]);
         expect(plan['mode'], 'selected', reason: '${plan['reason']}');
-        expect(plan['tests'], isEmpty, reason: path);
+        expect(singlePackage(plan)['tests'], isEmpty, reason: path);
         expect(plan['reason'], contains('Only tests outside $directory/'));
         await repo.git(['reset', '--hard', 'baseline']);
       }
@@ -113,11 +113,11 @@ void main() {
         final plan = await repo.plan(['--test-dir', directory]);
         expect(plan['mode'], 'full', reason: '$directory: $path');
         expect(
-          plan['tests'],
+          singlePackage(plan)['tests'],
           everyElement(startsWith('$directory/')),
           reason: path,
         );
-        expect(plan['tests'], hasLength(2));
+        expect(singlePackage(plan)['tests'], hasLength(2));
       }
       await File(p.join(repo.path, path)).delete();
     }
@@ -131,7 +131,7 @@ void main() {
     );
     await baseline();
     await repo.write('lib/other.dart', 'int other = 2;');
-    expect((await integrationPlan())['tests'], [
+    expect(singlePackage((await integrationPlan()))['tests'], [
       'integration_test/feature_test.dart',
       'integration_test/helper_test.dart',
     ]);
@@ -147,7 +147,7 @@ void main() {
     await repo.write('lib/other.dart', 'int other = 2;');
     final standard = await repo.plan();
     expect(standard['mode'], 'selected');
-    expect(standard['tests'], ['test/other_test.dart']);
+    expect(singlePackage(standard)['tests'], ['test/other_test.dart']);
     expect((await integrationPlan())['reason'], contains('Unresolved import'));
     await repo.write(
       'test/helper.dart',
@@ -255,8 +255,8 @@ void main() {
     await repo.write('integration_test/notes.md', '');
     await repo.write('lib/leaf.dart', 'int value = 2;');
     final plan = await integrationPlan(['--ignore', '**.md', '--explain']);
-    expect(plan['ignored_files'], ['integration_test/notes.md']);
-    expect(plan['explanations'], {
+    expect(plan['mode'], 'selected');
+    expect(singlePackage(plan)['explanations'], {
       'integration_test/helper_test.dart': [
         'integration_test/helper_test.dart',
         'test/helper.dart',
@@ -265,7 +265,9 @@ void main() {
       ],
     });
     final ignored = await integrationPlan(['--ignore', 'integration_test/**']);
-    expect(ignored['tests'], ['integration_test/helper_test.dart']);
+    expect(singlePackage(ignored)['tests'], [
+      'integration_test/helper_test.dart',
+    ]);
   });
 
   test('--workspace skips packages without the directory', () async {
@@ -389,20 +391,8 @@ void main() {
       await repo.git(['reset', '--hard', 'baseline']);
     }
 
-    Future<void> expectChildChangeSelects(List<List<String>> tests) async {
-      await repo.write('test/child/lib/child.dart', 'int child = 2;');
-      final plan = await repo.plan(['--workspace']);
-      expect(plan['mode'], 'selected');
-      expect((plan['packages'] as List).map((p) => (p as Map)['tests']), tests);
-      await repo.git(['reset', '--hard', 'baseline']);
-    }
-
-    const outerTests = [
-      'test/child/e2e/b_test.dart',
-      'test/child/integration_test/a_test.dart',
-    ];
     await expectFull('test/child/integration_test/a_test.dart');
-    await expectChildChangeSelects([outerTests, []]);
+    await expectFull('test/child/lib/child.dart');
     await repo.write(
       'test/child/test/consumer_test.dart',
       "import '../integration_test/a_test.dart'; void main() {}",

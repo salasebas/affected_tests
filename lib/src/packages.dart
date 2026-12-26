@@ -1,0 +1,186 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:package_config/package_config.dart';
+import 'package:path/path.dart' as p;
+
+import 'git_changes.dart';
+import 'test_directory.dart';
+
+/// The packages that one `pub get` resolved.
+class Resolution {
+  Resolution(this._config, this._repository, this._traced);
+  final PackageConfig _config;
+  final String _repository;
+
+  /// The names of the packages in the repository, and of those that depend on
+  /// one. No other package can import a file that Git reports.
+  final Set<String> _traced;
+  final _files = <Uri, Uri?>{};
+
+  static Future<Resolution> read(File file, String repository) async {
+    final config = await loadPackageConfig(file);
+    // Dart 3.8 and later write this file next to the package configuration. One
+    // written by hand lacks it: https://github.com/dart-lang/build has some.
+    final graph = File(p.join(file.parent.path, 'package_graph.json'));
+    final traced = {
+      for (final package in config.packages)
+        if (!graph.existsSync() ||
+            _isWithin(repository, p.fromUri(package.root)))
+          package.name,
+    };
+    if (!graph.existsSync()) return Resolution(config, repository, traced);
+    final dependents = <String, List<String>>{};
+    final content = jsonDecode(await graph.readAsString()) as Map;
+    for (final {'name': String name, 'dependencies': List<dynamic> dependencies}
+        in (content['packages'] as List).cast<Map<String, dynamic>>()) {
+      for (final dependency in dependencies.cast<String>()) {
+        dependents.putIfAbsent(dependency, () => []).add(name);
+      }
+    }
+    final pending = traced.toList();
+    while (pending.isNotEmpty) {
+      for (final name in dependents[pending.removeLast()] ?? const <String>[]) {
+        if (traced.add(name)) pending.add(name);
+      }
+    }
+    return Resolution(config, repository, traced);
+  }
+
+  bool isLocal(String path) => p.isWithin(_repository, path);
+
+  /// Whether [path] is in the `lib/` directory of a package.
+  bool isLibrary(String path) => _config.toPackageUri(p.toUri(path)) != null;
+
+  String? nameOf(String root) => _config.packages
+      .where((package) => p.equals(p.fromUri(package.root), root))
+      .firstOrNull
+      ?.name;
+
+  /// The URI that a program loads [path] by. A library in `lib/` is a `package:`
+  /// URI, whose `..` stops at `lib/`.
+  Uri uriOf(String path) =>
+      _config.toPackageUri(p.toUri(path)) ?? p.toUri(path);
+
+  /// The file that [uri] loads from [base], or null if it does not exist. The
+  /// result keeps its `dart:` or `package:` scheme when no file that Git reports
+  /// can be behind it.
+  Uri? locate(Uri base, String uri) {
+    final target = base.resolve(uri);
+    if (target.scheme == 'dart') return target;
+    return _files.putIfAbsent(target, () {
+      final isPackage = target.scheme == 'package';
+      final file = isPackage ? _config.resolve(target) : target;
+      if (file == null || !File.fromUri(file).existsSync()) return null;
+      return isPackage && !_traced.contains(target.pathSegments.first)
+          ? target
+          : file;
+    });
+  }
+}
+
+bool _isWithin(String directory, String path) =>
+    p.equals(directory, path) || p.isWithin(directory, path);
+
+class LocalPackage {
+  LocalPackage(this.name, this.root, this.resolution, this.directory);
+  final TestDirectory directory;
+  final String name;
+  final String root;
+  final Resolution resolution;
+
+  /// Dart files in the library and test directories.
+  late final sources = {
+    for (final name in directory.sources)
+      if (Directory(p.join(root, name)) case final folder
+          when folder.existsSync())
+        for (final entity in folder.listSync(recursive: true))
+          if (entity is File && entity.path.endsWith('.dart')) entity.path,
+  };
+
+  late final tests = {
+    for (final path in sources)
+      if (path.endsWith('_test.dart') && hasTestFile(path)) path,
+  };
+
+  bool isOther(String path) =>
+      directory.unselected.any((name) => p.isWithin(p.join(root, name), path));
+  late final otherTests = {
+    for (final path in sources)
+      if (path.endsWith('_test.dart') && isOther(path)) path,
+  };
+  bool hasTestFile(String path) =>
+      p.isWithin(p.join(root, directory.name), path);
+
+  /// Whether [path] belongs to another package inside the test directory, which a test can
+  /// run as a separate process.
+  bool nestsPackageOf(String path) {
+    if (!hasTestFile(path)) return false;
+    for (var folder = p.dirname(path); hasTestFile(folder);) {
+      if (File(p.join(folder, 'pubspec.yaml')).existsSync()) return true;
+      folder = p.dirname(folder);
+    }
+    return false;
+  }
+}
+
+/// Reads the package at [root], or every package in the repository if it is
+/// null. A package that [ignored] matches can be unresolved.
+Future<List<LocalPackage>> readPackages(
+  String repository,
+  String? root,
+  bool Function(String manifest) ignored,
+  TestDirectory directory,
+) async {
+  final resolutions = <String, Resolution>{};
+  Future<LocalPackage?> read(String root) async {
+    for (var folder = root; ; folder = p.dirname(folder)) {
+      final file = File(p.join(folder, '.dart_tool', 'package_config.json'));
+      if (file.existsSync()) {
+        final resolution = resolutions[folder] ??= await Resolution.read(
+          file,
+          repository,
+        );
+        final name = resolution.nameOf(root);
+        return name == null
+            ? null
+            : LocalPackage(name, root, resolution, directory);
+      }
+      if (folder == p.dirname(folder)) return null;
+    }
+  }
+
+  if (root != null) return [await read(root) ?? _unresolved(root)];
+  final manifests = await runGit(repository, const [
+    'ls-files',
+    '-z',
+    '--cached',
+    '--others',
+    '--exclude-standard',
+    '--',
+    'pubspec.yaml',
+    '**/pubspec.yaml',
+  ]);
+  final packages = <LocalPackage>[];
+  for (final manifest in manifests.split('\x00').toSet()..remove('')) {
+    final root = p.dirname(p.normalize(p.join(repository, manifest)));
+    final package = await read(root);
+    if (package != null) {
+      packages.add(package);
+    } else if (!ignored(manifest) &&
+        Directory(p.join(root, directory.name)).existsSync()) {
+      _unresolved(root);
+    }
+  }
+  for (final outer in packages) {
+    for (final nested in packages) {
+      if (outer.hasTestFile(nested.root)) {
+        outer.tests.removeWhere(nested.hasTestFile);
+      }
+    }
+  }
+  return packages..sort((a, b) => a.root.compareTo(b.root));
+}
+
+Never _unresolved(String root) =>
+    throw FormatException('Unresolved package: $root. Run pub get.');

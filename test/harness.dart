@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -38,48 +37,129 @@ class Repo {
     expect(result.exitCode, 0, reason: '${result.stderr}');
     return jsonDecode(result.stdout as String) as Map<String, dynamic>;
   }
+
+  /// The selected tests of each package, by package root.
+  Future<Map<String, Object?>> selected([List<String> extra = const []]) async {
+    final result = await plan(extra);
+    expect(result['mode'], 'selected', reason: '${result['reason']}');
+    return testsByRoot(result);
+  }
+
+  Future<void> expectFull(
+    Object reason, [
+    List<String> extra = const [],
+  ]) async {
+    final result = await plan(extra);
+    expect(result['mode'], 'full', reason: '$reason');
+    expect(result['reason'], contains(reason));
+    for (final package in result['packages'] as List) {
+      expect((package as Map)['tests'], hasLength(package['total_tests']));
+    }
+  }
+
+  Future<void> baseline([Map<String, String> files = const {}]) async {
+    for (final MapEntry(:key, :value) in files.entries) {
+      await write(key, value);
+    }
+    await commit();
+    await git(['tag', '-f', 'baseline']);
+  }
+
+  Future<void> reset() async {
+    await git(['reset', '-q', '--hard', 'baseline']);
+    await git(['clean', '-qfd']);
+  }
+
+  /// Writes what `pub get` at [at] leaves in `.dart_tool/`. [packages] maps each
+  /// name to its root, and [dependencies] to the packages it declares.
+  Future<void> resolve(
+    Map<String, String> packages, {
+    String at = '.',
+    Map<String, List<String>> dependencies = const {},
+  }) async {
+    await write(
+      '$at/.dart_tool/package_config.json',
+      jsonEncode({
+        'configVersion': 2,
+        'packages': [
+          for (final MapEntry(key: name, value: root) in packages.entries)
+            {
+              'name': name,
+              'rootUri': '${Directory(p.normalize(p.join(path, root))).uri}',
+              'packageUri': 'lib/',
+              'languageVersion': '3.8',
+            },
+        ],
+      }),
+    );
+    await write(
+      '$at/.dart_tool/package_graph.json',
+      jsonEncode({
+        'packages': [
+          for (final name in packages.keys)
+            {'name': name, 'dependencies': dependencies[name] ?? const []},
+        ],
+      }),
+    );
+  }
+
+  /// Writes a script that records its arguments, and returns the command.
+  Future<List<String>> recorder({int exitCode = 0}) async {
+    await write('.dart_tool/record.dart', '''
+import 'dart:convert';
+import 'dart:io';
+void main(List<String> arguments) {
+  File.fromUri(Platform.script.resolve('runs')).writeAsStringSync(
+    '\${jsonEncode([Directory.current.resolveSymbolicLinksSync(), ...arguments])}\\n',
+    mode: FileMode.append,
+  );
+  exitCode = $exitCode;
 }
+''');
+    return [
+      Platform.resolvedExecutable,
+      p.join(path, '.dart_tool', 'record.dart'),
+    ];
+  }
+
+  /// The working directory and arguments of every recorded run.
+  Future<List<Object?>> runs() async {
+    final file = File(p.join(path, '.dart_tool', 'runs'));
+    if (!await file.exists()) return [];
+    return [
+      for (final line in await file.readAsLines())
+        _run(jsonDecode(line) as List),
+    ];
+  }
+
+  List<Object?> _run(List<dynamic> run) => [
+    p.posix.joinAll(p.split(p.relative(run.first as String, from: path))),
+    ...run.skip(1),
+  ];
+}
+
+Map<String, dynamic> singlePackage(Map<String, dynamic> plan) =>
+    (plan['packages'] as List).single as Map<String, dynamic>;
+
+Map<String, Object?> testsByRoot(Map<String, dynamic> plan) => {
+  for (final package in plan['packages'] as List)
+    (package as Map)['root'] as String: package['tests'],
+};
 
 Repo Function() useFixture() {
   late Repo template;
-  late List<Map<String, Object>> packages;
   late Repo repo;
   setUpAll(() async {
     cli = await _compileCli();
     template = Repo(await Directory.systemTemp.createTemp('affected_fixture_'));
     addTearDown(() => template.directory.delete(recursive: true));
     await _createTemplate(template);
-    final config = await loadPackageConfigUri(
-      File(p.join(project, '.dart_tool/package_config.json')).uri,
-    );
-    packages = [
-      for (final package in config.packages)
-        {
-          'name': package.name,
-          'rootUri': package.root.toString(),
-          'packageUri': package.packageUriRoot.toString(),
-          'languageVersion': '3.8',
-        },
-    ];
   });
   setUp(() async {
-    repo = Repo(await Directory.systemTemp.createTemp('affected tests '));
+    final directory = await Directory.systemTemp.createTemp('affected tests ');
+    repo = Repo(Directory(await directory.resolveSymbolicLinks()));
     await _copy(template.directory, repo.directory);
-    await repo.write(
-      '.dart_tool/package_config.json',
-      jsonEncode({
-        'configVersion': 2,
-        'packages': [
-          ...packages,
-          {
-            'name': 'fixture',
-            'rootUri': Directory(repo.path).uri.toString(),
-            'packageUri': 'lib/',
-            'languageVersion': '3.8',
-          },
-        ],
-      }),
-    );
+    await repo.resolve({'fixture': '.'});
   });
   tearDown(() async {
     if (await repo.directory.exists()) {

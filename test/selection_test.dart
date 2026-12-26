@@ -1,0 +1,288 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import 'harness.dart';
+
+void main() {
+  final currentRepo = useFixture();
+  late Repo repo;
+  setUp(() => repo = currentRepo());
+
+  test('selects tests through exports and helpers, and only reads', () async {
+    await repo.write('lib/leaf.dart', 'int value = 2;\n');
+    final before = await repo.git(['status', '--porcelain']);
+    expect(await repo.plan(), {
+      'mode': 'selected',
+      'reason': isNotEmpty,
+      'base': await repo.git(['rev-parse', 'baseline']),
+      'head': await repo.git(['rev-parse', 'HEAD']),
+      'changed_files': ['lib/leaf.dart'],
+      'packages': [
+        {
+          'name': 'fixture',
+          'root': '.',
+          'tests': ['test/leaf_test.dart'],
+          'total_tests': 2,
+        },
+      ],
+    });
+    expect(await repo.git(['status', '--porcelain']), before);
+  });
+
+  test('includes committed, staged, unstaged and untracked changes', () async {
+    await repo.write('lib/leaf.dart', 'int value = 3;\n');
+    await repo.commit();
+    await repo.write('test/staged_test.dart', 'void main() {}');
+    await repo.git(['add', 'test/staged_test.dart']);
+    await repo.write('test/other_test.dart', 'void main() { print(1); }');
+    await repo.write('test/new test_test.dart', 'void main() {}');
+    await repo.write('ignored.dart', 'ignored by Git');
+    expect((await repo.plan())['changed_files'], [
+      'lib/leaf.dart',
+      'test/new test_test.dart',
+      'test/other_test.dart',
+      'test/staged_test.dart',
+    ]);
+    expect(await repo.selected(), {
+      '.': [
+        'test/leaf_test.dart',
+        'test/new test_test.dart',
+        'test/other_test.dart',
+        'test/staged_test.dart',
+      ],
+    });
+  });
+
+  test(
+    'follows parts, conditional branches, deferred imports and cycles',
+    () async {
+      await repo.baseline({
+        'lib/owner.dart': "library owner;\npart 'piece.dart';\n",
+        'lib/piece.dart': 'part of owner;\nint piece = 1;',
+        'lib/io.dart': "import 'cycle.dart';",
+        'lib/cycle.dart': "import 'io.dart';",
+        'lib/web.dart': 'int web = 1;',
+        'lib/conditional.dart':
+            "export 'leaf.dart' if (dart.library.io) 'io.dart' if (dart.library.html) 'web.dart';",
+        'test/parts_test.dart':
+            "import 'package:fixture/owner.dart'; void main() {}",
+        'test/condition_test.dart':
+            "import 'package:fixture/conditional.dart' deferred as c; void main() {}",
+      });
+      for (final MapEntry(key: path, value: test) in {
+        'lib/owner.dart': 'test/parts_test.dart',
+        'lib/piece.dart': 'test/parts_test.dart',
+        'lib/io.dart': 'test/condition_test.dart',
+        'lib/cycle.dart': 'test/condition_test.dart',
+        'lib/web.dart': 'test/condition_test.dart',
+      }.entries) {
+        final source = await File(p.join(repo.path, path)).readAsString();
+        await repo.write(path, '$source\n');
+        expect(await repo.selected(), {
+          '.': [test],
+        }, reason: path);
+        await repo.reset();
+      }
+    },
+  );
+
+  test('a file that no test imports needs the full suite', () async {
+    await repo.baseline({
+      'tool/setup.dart': 'int setup = 1;',
+      'test/tool_test.dart': "import '../tool/setup.dart'; void main() {}",
+    });
+    for (final path in [
+      'pubspec.lock',
+      'assets/icon.png',
+      'test/goldens/image.png',
+      'lib/unmapped.dart',
+      'tool/setup.dart',
+    ]) {
+      await repo.write(path, '');
+      await repo.expectFull(path);
+      await repo.reset();
+    }
+  });
+
+  // package:coverage tests this way:
+  // https://github.com/dart-lang/tools/blob/main/pkgs/coverage/test/test_with_coverage_test.dart
+  test(
+    'a package that tests can run as a process needs the full suite',
+    () async {
+      await repo.baseline({
+        'test/nested/pubspec.yaml': 'name: nested\n',
+        'test/nested/lib/run.dart': 'int run = 1;',
+        'test/nested/test/run_test.dart':
+            "import '../lib/run.dart'; void main() {}",
+      });
+      await repo.resolve({'fixture': '.', 'nested': 'test/nested'});
+      await repo.write('test/nested/lib/run.dart', 'int run = 2;');
+      await repo.expectFull('test/nested/lib/run.dart');
+      await repo.expectFull('test/nested/lib/run.dart', ['--workspace']);
+    },
+  );
+
+  test('deletions and renames need the full suite', () async {
+    await repo.git(['mv', 'lib/leaf.dart', 'lib/renamed.dart']);
+    expect((await repo.plan())['changed_files'], [
+      'lib/leaf.dart',
+      'lib/renamed.dart',
+    ]);
+    await repo.expectFull('');
+    await repo.reset();
+    await repo.git(['rm', '-q', 'test/other_test.dart']);
+    await repo.expectFull('test/other_test.dart');
+  });
+
+  test('an unresolved import needs the full suite', () async {
+    for (final uri in ['missing.dart', 'package:unknown/file.dart']) {
+      await repo.write('lib/leaf.dart', "import '$uri';");
+      await repo.expectFull('Unresolved import');
+    }
+  });
+
+  test('syntax errors do not hide the imports of a file', () async {
+    await repo.write('lib/barrel.dart', "export 'leaf.dart';\nint value = ;");
+    expect(await repo.selected(), {
+      '.': ['test/leaf_test.dart'],
+    });
+  });
+
+  test('flutter_test_config.dart reaches the tests below it', () async {
+    await repo.baseline({
+      'lib/setup.dart': 'int setup = 1;',
+      'lib/nested.dart': 'int nested = 1;',
+      'test/flutter_test_config.dart': "import 'package:fixture/setup.dart';",
+      'test/nested/flutter_test_config.dart':
+          "import 'package:fixture/nested.dart';",
+      'test/nested/isolated_test.dart': 'void main() {}',
+    });
+    await repo.write('lib/setup.dart', 'int setup = 2;');
+    expect(await repo.selected(), {
+      '.': ['test/leaf_test.dart', 'test/other_test.dart'],
+    });
+    await repo.reset();
+    await repo.write('lib/nested.dart', 'int nested = 2;');
+    expect(await repo.selected(), {
+      '.': ['test/nested/isolated_test.dart'],
+    });
+  });
+
+  // https://github.com/singerdmx/flutter-quill/blob/197c6162bef62761b54f62e592fa756ffb34e7f9/lib/src/document/nodes/block.dart
+  test('a relative import in lib/ cannot climb above lib/', () async {
+    await repo.baseline({
+      'lib/src/deep.dart': "export '../../../leaf.dart';",
+      'test/deep_test.dart':
+          "import 'package:fixture/src/deep.dart'; void main() {}",
+    });
+    await repo.write('lib/leaf.dart', 'int value = 2;');
+    expect(await repo.selected(), {
+      '.': ['test/deep_test.dart', 'test/leaf_test.dart'],
+    });
+  });
+
+  group('a dependency outside the repository', () {
+    late String cache;
+    setUp(() async {
+      final directory = await Directory.systemTemp.createTemp('hosted ');
+      addTearDown(() => directory.delete(recursive: true));
+      cache = await directory.resolveSymbolicLinks();
+      for (final name in ['direct', 'indirect']) {
+        await Directory(p.join(cache, name, 'lib')).create(recursive: true);
+      }
+      await File(
+        p.join(cache, 'direct/lib/direct.dart'),
+      ).writeAsString("export 'package:indirect/indirect.dart';");
+      await File(
+        p.join(cache, 'indirect/lib/indirect.dart'),
+      ).writeAsString("export 'package:fixture/leaf.dart';");
+      await repo.baseline({
+        'test/other_test.dart':
+            "import 'package:direct/direct.dart'; void main() {}",
+      });
+      await repo.write('lib/leaf.dart', 'int value = 2;');
+    });
+
+    Future<void> resolve(Map<String, List<String>> dependencies) =>
+        repo.resolve({
+          'fixture': '.',
+          'direct': p.join(cache, 'direct'),
+          'indirect': p.join(cache, 'indirect'),
+        }, dependencies: dependencies);
+
+    // package:test imports package:async, which its own tests change.
+    test('leads back to the package if it depends on it', () async {
+      await resolve({
+        'direct': ['indirect'],
+        'indirect': ['fixture'],
+      });
+      expect(await repo.selected(), {
+        '.': ['test/leaf_test.dart', 'test/other_test.dart'],
+      });
+    });
+
+    test('is read if nothing lists what it depends on', () async {
+      await resolve({});
+      await File(p.join(repo.path, '.dart_tool/package_graph.json')).delete();
+      expect(await repo.selected(), {
+        '.': ['test/leaf_test.dart', 'test/other_test.dart'],
+      });
+    });
+
+    test('is not read otherwise', () async {
+      await resolve({
+        'direct': ['indirect'],
+      });
+      expect(await repo.selected(), {
+        '.': ['test/leaf_test.dart'],
+      });
+    });
+  });
+
+  test('sources large enough to parse in parallel keep their plans', () async {
+    final padding = '// ${'x' * 60 * 1024}\n';
+    await repo.baseline({
+      for (var i = 0; i < 12; i++) ...{
+        'lib/large$i.dart': '${padding}int value$i = 1;\n',
+        'test/large${i}_test.dart':
+            "${padding}import 'package:fixture/large$i.dart';\nvoid main() {}\n",
+      },
+    });
+    await repo.write('lib/large7.dart', 'int value7 = 2;\n');
+    expect(await repo.selected(), {
+      '.': ['test/large7_test.dart'],
+    });
+  });
+
+  test('compares with the merge base of the requested ref', () async {
+    final branch = await repo.git(['branch', '--show-current']);
+    await repo.git(['checkout', '-qb', 'target']);
+    await repo.write('lib/leaf.dart', 'int value = 5;');
+    await repo.commit();
+    await repo.git(['checkout', '-q', branch]);
+    final result = await repo.call(['select', '--base', 'target']);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(result.stdout, contains('"changed_files":[]'));
+  });
+
+  test('missing history or packages exit 65 without a plan', () async {
+    Future<void> expectFailure(String base, String message) async {
+      final result = await repo.call(['select', '--base', base]);
+      expect(result.exitCode, 65);
+      expect(result.stdout, isEmpty);
+      expect(result.stderr, contains(message));
+    }
+
+    await repo.resolve({'another': 'packages/another'});
+    await expectFailure('baseline', 'Run pub get');
+    await File(p.join(repo.path, '.dart_tool/package_config.json')).delete();
+    await expectFailure('baseline', 'Run pub get');
+    // Git reads the changes at the same time, and its failure explains more.
+    await expectFailure('missing-ref', 'Git rev-parse');
+    final tree = await repo.git(['rev-parse', 'HEAD^{tree}']);
+    final orphan = await repo.git(['commit-tree', tree, '-m', 'orphan']);
+    await expectFailure(orphan, 'Git merge-base');
+  });
+}

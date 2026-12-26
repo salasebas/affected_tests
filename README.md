@@ -29,9 +29,9 @@ affected_tests select --base origin/main
 affected_tests run --base origin/main -- dart test
 ```
 
-`select` prints a JSON plan for changes since your branch diverged from
-`origin/main`. It includes staged and unstaged changes, plus untracked files
-that Git doesn't ignore.
+`select` prints a [JSON plan](example/README.md) for changes since your branch
+diverged from `origin/main`. It includes staged and unstaged changes, plus
+untracked files that Git doesn't ignore.
 
 | Plan | What `run` does |
 | --- | --- |
@@ -55,11 +55,12 @@ that Git doesn't ignore.
 - If a dependency imports your package, it must declare it in its
   `pubspec.yaml`. Otherwise, the CLI can miss the tests that reach your code
   through that dependency.
-- If you limit selection with `--package`, include every package you want to
-  test.
+- After you change a dependency to a local path, run `dart pub get` again. The CLI
+  follows the paths that the last resolution wrote.
 
-For path dependencies or Dart workspaces, resolve all packages and use
-`--workspace`. Without it, you get a `full` plan.
+The CLI follows imports into path dependencies and Dart workspace members. Add
+`--workspace` to select tests in every package of the repository. Resolve them
+all first, or skip one with `--ignore 'fixtures/app/**'`.
 
 Run `affected_tests --help` for all options.
 
@@ -109,7 +110,8 @@ jobs:
 Keep pull request text, including titles and branch names, out of `options`
 and `command`. The Action can't run Flutter tests on Windows.
 
-With `--workspace`, read the `plan` output. The `tests` output is empty.
+The `plan` output lists the tests of each package. With `--workspace`, the
+`tests` output is empty.
 See [action.yml](action.yml) for all inputs and outputs.
 
 [Benchmark results](bench/README.md) · [Contributing](CONTRIBUTING.md)

@@ -1,0 +1,220 @@
+import 'dart:io';
+
+import 'package:glob/glob.dart';
+import 'package:path/path.dart' as p;
+
+import 'git_changes.dart';
+import 'packages.dart';
+import 'source_graph.dart';
+import 'test_directory.dart';
+
+typedef Plan = Map<String, Object>;
+
+/// Selects tests for the package at [root], or for every package in the
+/// repository that contains it with [workspace].
+Future<Plan> selectTests(
+  String root,
+  String base, {
+  required bool workspace,
+  required TestDirectory testDirectory,
+  required bool explain,
+  required List<Glob> fullOn,
+  required List<Glob> ignore,
+}) async {
+  root = await Directory(root).resolveSymbolicLinks();
+  bool ignored(String path) => ignore.any((glob) => glob.matches(path));
+  return GitChanges.readDuring(root, base, (repository, pending) async {
+    final packages = await readPackages(
+      repository,
+      workspace ? null : root,
+      ignored,
+      testDirectory,
+    );
+    if (!testDirectory.isStandard) {
+      final roots = [
+        for (final package in packages)
+          if (await testDirectory.existsIn(package.root)) package.root,
+      ];
+      if (roots.isEmpty) {
+        throw FormatException(
+          'Missing test directory: ${testDirectory.name}/.',
+        );
+      }
+    }
+    final graphs = await _buildGraphs(packages);
+    final changes = await pending;
+    final changed = {
+      for (final path in changes.paths)
+        if (!ignored(path)) path: p.normalize(p.join(repository, path)),
+    };
+    final fullReason =
+        _forced(changes.paths, fullOn) ??
+        _workspaceProblem(packages) ??
+        graphs.map((graph) => graph.problem).nonNulls.firstOrNull ??
+        _untraceable(changed, packages, graphs);
+    final chains = {
+      if (explain && fullReason == null)
+        for (final graph in graphs)
+          ...graph.shortestChains(
+            changed.values,
+            (path) => _slash(p.relative(path, from: repository)),
+          ),
+    };
+    final selected = {
+      if (explain)
+        ...chains.keys
+      else if (fullReason == null)
+        for (final graph in graphs) ...graph.affected(changed.values),
+    };
+    return {
+      'mode': fullReason == null ? 'selected' : 'full',
+      'reason':
+          fullReason ??
+          switch ((changes.paths.isEmpty, changed.isEmpty, selected.isEmpty)) {
+            (true, _, _) => 'No changed files; no tests to run.',
+            (_, true, _) => 'Every changed file is ignored; no tests to run.',
+            (_, _, true) =>
+              'Only tests outside ${testDirectory.name}/ depend on the changed Dart sources; no tests to run.',
+            _ => 'Tests that import the changed files.',
+          },
+      'base': changes.base,
+      'head': changes.head,
+      'changed_files': changes.paths,
+      'packages': [
+        for (final package in packages)
+          {
+            'name': package.name,
+            'root': _slash(p.relative(package.root, from: repository)),
+            'tests': [
+              for (final test in package.tests)
+                if (fullReason != null || selected.contains(test))
+                  _slash(p.relative(test, from: package.root)),
+            ]..sort(),
+            if (explain && fullReason == null)
+              'explanations': {
+                for (final test in package.tests)
+                  if (chains.containsKey(test))
+                    _slash(p.relative(test, from: package.root)): chains[test],
+              },
+            'total_tests': package.tests.length,
+          },
+      ],
+    };
+  });
+}
+
+/// One graph for each resolution, because packages of a workspace share theirs.
+Future<List<SourceGraph>> _buildGraphs(List<LocalPackage> packages) async {
+  return [
+    for (final resolution in {
+      for (final package in packages) package.resolution,
+    })
+      await SourceGraph.build(
+        {
+          for (final package in packages)
+            if (package.resolution == resolution) ...package.tests,
+        },
+        {
+          for (final package in packages)
+            if (package.resolution == resolution) ...package.otherTests,
+        },
+        {
+          for (final package in packages)
+            if (package.resolution == resolution) ...package.sources,
+        },
+        resolution,
+      ),
+  ];
+}
+
+String? _forced(List<String> paths, List<Glob> fullOn) {
+  for (final path in paths) {
+    for (final glob in fullOn) {
+      if (glob.matches(path)) return "$path matches --full-on '$glob'.";
+    }
+  }
+  return null;
+}
+
+String? _workspaceProblem(List<LocalPackage> packages) {
+  for (final outer in packages) {
+    final directory = p.join(outer.root, outer.directory.name);
+    if (FileSystemEntity.isLinkSync(directory)) {
+      return 'Linked test directory: $directory.';
+    }
+    for (final nested in packages) {
+      if (outer.hasTestFile(nested.root) &&
+          nested.tests.isNotEmpty &&
+          nested.resolution != outer.resolution) {
+        return '${nested.name} resolves its dependencies separately inside ${outer.directory.name}/.';
+      }
+    }
+  }
+  return null;
+}
+
+/// The general rule: a file that is not a source in `lib/` or `test/`, or that
+/// no test imports, can affect any test.
+String? _untraceable(
+  Map<String, String> changed,
+  List<LocalPackage> packages,
+  List<SourceGraph> graphs,
+) {
+  for (final MapEntry(key: path, value: file) in changed.entries) {
+    final isSource =
+        packages.any(
+          (package) =>
+              package.hasTestFile(file) ||
+              package.isOther(file) ||
+              package.resolution.isLibrary(file),
+        ) &&
+        !packages.any((package) => package.nestsPackageOf(file));
+    if (!isSource || p.basename(file) == 'flutter_test_config.dart') {
+      return 'Global input or path outside supported package sources: $path.';
+    }
+    if (!graphs.any((graph) => graph.contains(file))) {
+      return 'No test imports $path.';
+    }
+  }
+  return null;
+}
+
+String _slash(String path) => p.split(path).join('/');
+
+/// Runs [command] once in each package with something to run, and returns the
+/// first exit code that is not 0. A full plan adds no files to the command.
+Future<int> runTests(
+  String root,
+  Plan plan,
+  List<String> command,
+  TestDirectory testDirectory,
+) async {
+  final repository = await runGit(root, ['rev-parse', '--show-toplevel']);
+  final full = plan['mode'] == 'full';
+  final packages = plan['packages'] as List<Plan>;
+  var status = 0;
+  for (final package in packages) {
+    final tests = package['tests'] as List<String>;
+    final directory = p.join(repository.trim(), package['root'] as String);
+    if (full
+        ? packages.length > 1 &&
+              !Directory(p.join(directory, testDirectory.name)).existsSync()
+        : tests.isEmpty) {
+      continue;
+    }
+    try {
+      final process = await Process.start(
+        command.first,
+        [...command.skip(1), ...full ? testDirectory.fullRunArguments : tests],
+        workingDirectory: directory,
+        mode: ProcessStartMode.inheritStdio,
+      );
+      final result = await process.exitCode;
+      if (status == 0) status = result;
+    } on ProcessException catch (error) {
+      stderr.writeln('affected_tests: $error');
+      if (status == 0) status = 65;
+    }
+  }
+  return status;
+}
