@@ -45,7 +45,13 @@ class GitChanges {
     return (paths: paths, links: links);
   }
 
-  static Future<GitChanges> read(String root, String requestedBase) async {
+  /// Calls [select] while Git still reads the changes. A failure to read them
+  /// wins over any failure of [select].
+  static Future<T> readDuring<T>(
+    String root,
+    String requestedBase,
+    Future<T> Function(String repository, Future<GitChanges> changes) select,
+  ) async {
     final [repository, head, ref] = [
       for (final output in await _gitAll(root, [
         ['rev-parse', '--show-toplevel'],
@@ -59,6 +65,21 @@ class GitChanges {
       ]))
         output.trim(),
     ];
+    final changes = _compare(root, repository, head, ref)..ignore();
+    try {
+      return await select(repository, changes);
+    } catch (_) {
+      await changes;
+      rethrow;
+    }
+  }
+
+  static Future<GitChanges> _compare(
+    String root,
+    String repository,
+    String head,
+    String ref,
+  ) async {
     final bases = (await _git(root, [
       'merge-base',
       '--all',

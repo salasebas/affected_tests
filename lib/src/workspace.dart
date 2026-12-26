@@ -20,13 +20,38 @@ Future<Map<String, Object>> selectWorkspace(
   required bool explain,
 }) async {
   root = await Directory(root).resolveSymbolicLinks();
-  final changes = await GitChanges.read(root, base);
-  final scope = await PackageScope.read(root, changes.repository, packageRoots);
+  return GitChanges.readDuring(
+    root,
+    base,
+    (repository, changes) => _selectWorkspace(
+      root,
+      repository,
+      changes,
+      packageRoots,
+      fullOn,
+      ignorePatterns,
+      testDirectory,
+      explain: explain,
+    ),
+  );
+}
+
+Future<Map<String, Object>> _selectWorkspace(
+  String root,
+  String repository,
+  Future<GitChanges> pendingChanges,
+  List<String> packageRoots,
+  List<Glob> fullOn,
+  List<Glob> ignorePatterns,
+  TestDirectory testDirectory, {
+  required bool explain,
+}) async {
+  final scope = await PackageScope.read(root, repository, packageRoots);
   final packages = scope.packages.values.toList()
     ..sort(
       (a, b) => slash(
-        p.relative(a.root, from: changes.repository),
-      ).compareTo(slash(p.relative(b.root, from: changes.repository))),
+        p.relative(a.root, from: repository),
+      ).compareTo(slash(p.relative(b.root, from: repository))),
     );
   if (!testDirectory.isStandard) {
     final roots = [
@@ -71,7 +96,7 @@ Future<Map<String, Object>> selectWorkspace(
         graphs[identity] ??
         await SourceGraph.build(
           package.root,
-          changes.repository,
+          repository,
           testDirectory,
           localRoots: {
             for (final entry in packages)
@@ -103,6 +128,7 @@ Future<Map<String, Object>> selectWorkspace(
         .putIfAbsent(graph, () => {})
         .addAll(packageOtherTests[name]!);
   }
+  final changes = await pendingChanges;
   final ignored = await ignoredFiles(
     patterns: ignorePatterns,
     changes: changes,

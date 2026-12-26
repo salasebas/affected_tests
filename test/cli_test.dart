@@ -279,6 +279,38 @@ void main() {
     expect(result.stderr, contains('Cannot parse lib/large7.dart'));
   });
 
+  test('a Git failure wins over an invalid package or source', () async {
+    final tree = await repo.git(['rev-parse', 'HEAD^{tree}']);
+    final orphan = await repo.git(['commit-tree', tree, '-m', 'orphan']);
+    Future<void> expectGitFailures() async {
+      for (final options in <List<String>>[
+        [],
+        ['--workspace'],
+      ]) {
+        for (final (base, command) in [
+          ('missing-ref', 'rev-parse'),
+          (orphan, 'merge-base'),
+        ]) {
+          final result = await repo.call([
+            'select',
+            '--base',
+            base,
+            ...options,
+          ]);
+          expect(result.exitCode, 65);
+          expect(result.stdout, isEmpty);
+          expect(result.stderr, startsWith('affected_tests: FormatException'));
+          expect(result.stderr, contains('Git $command:'));
+        }
+      }
+    }
+
+    await repo.write('lib/leaf.dart', 'int value = ;');
+    await expectGitFailures();
+    await File(p.join(repo.path, '.dart_tool/package_config.json')).delete();
+    await expectGitFailures();
+  });
+
   test(
     'implicitly loaded Flutter configuration and Dart fixtures require full plans',
     () async {
