@@ -159,6 +159,7 @@ Future<({Map<String, dynamic> plan, double ms})> select(
     final watch = Stopwatch()..start();
     final current = await run(selector, [
       'select',
+      '--check-extensions',
       '--base',
       base,
       '--root',
@@ -442,11 +443,13 @@ Future<void> main(List<String> arguments) async {
         (source) => source.replaceFirst(project.before, project.after),
         pairs: project == streams ? repetitions : 1,
         passes: false,
-        expected: files.difference(
-          project == streams
-              ? {'test/from_handlers_test.dart'}
-              : (await File('bench/path_unrelated.txt').readAsLines()).toSet(),
-        ),
+        expected: project == streams
+            ? {streams.test}
+            : files.difference({
+                ...await File('bench/path_unrelated.txt').readAsLines(),
+                'test/core/document/attributes_test.dart',
+                'test/service/shortcut_event/keybinding_test.dart',
+              }),
       ),
       if (project == editor)
         await compare(

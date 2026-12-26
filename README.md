@@ -58,11 +58,50 @@ untracked files that Git doesn't ignore.
 - After you change a dependency to a local path, run `dart pub get` again. The CLI
   follows the paths that the last resolution wrote.
 
+## Check callers of an extension
+
+By default, a change to an extension method selects every test that loads
+the file. If tests use only static dependencies, you can check which tests
+could call the [edited member](bench/README.md#extension-members).
+
+```sh
+affected_tests select --base origin/main --check-extensions
+```
+
+For example, changing the predicate in `asyncWhere` selects one file
+instead of 21. The extra check runs `dart analyze` on the changed file
+using the SDK on your PATH and the project's analyzer settings. It can
+cost more than the tests it saves. Use it only in trusted projects where
+analysis reports compilation errors for your test platform. Keep the
+default for runtime file reads, custom runners, reflection, or suppressed
+errors. Use `--full-on` for inputs the import graph cannot see.
+
+## Select across packages
+
 The CLI follows imports into path dependencies and Dart workspace members. Add
 `--workspace` to select tests in every package of the repository. Resolve them
 all first, or skip one with `--ignore 'fixtures/app/**'`. `run` tests one package
 at a time. Add `--jobs 4` to test four at once if their tests share no ports,
 files, or other state. Each package then prints its output when it ends.
+
+If tests, generators, and child processes cannot read unrelated packages,
+use `--isolated-packages` to skip changes in those packages.
+
+```sh
+affected_tests select --base origin/main --root packages/client --isolated-packages
+```
+
+For example, editing `packages/server/lib/main.dart` normally requests a
+full run in `client`. With isolation, the plan selects zero files if
+`server` is a separate package outside the client's resolution and import
+graph. The plan lists paths that qualify for isolation in `isolated_files`
+and keeps both ends of renames in `changed_files`. A matching `--full-on`
+always wins, even for a path listed in `isolated_files`.
+
+Isolation covers Dart files under `lib/`, `bin/`, and `test/`, Markdown
+at the package root, and a standalone package's own manifest. Unknown
+inputs, assets, and shared configuration still request the full suite.
+See [the monorepo replay](bench/monorepo/README.md) for examples.
 
 Run `affected_tests --help` for all options.
 

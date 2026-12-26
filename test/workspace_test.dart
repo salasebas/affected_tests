@@ -34,6 +34,82 @@ void main() {
     'packages/c/test/value_test.dart':
         "import 'package:c/value.dart'; void main() {}",
   };
+  const isolated = ['--root', 'packages/b', '--isolated-packages'];
+
+  test('only skips an independent package with explicit isolation', () async {
+    await repo.write('packages/b/lib/value.dart', 'int value = 1;');
+    await repo.git(['mv', 'pubspec.yaml', 'packages/b/pubspec.yaml']);
+    await repo.baseline({
+      'packages/b/pubspec.yaml': 'name: b\n',
+      'packages/b/test/value_test.dart':
+          "import '../lib/value.dart'; void main() {}",
+      'packages/c/pubspec.yaml': 'name: c\n',
+      'packages/c/lib/value.dart': 'int value = 1;',
+      'packages/c/CHANGELOG.md': 'First release',
+    });
+    await repo.resolve({'b': 'packages/b'}, at: 'packages/b');
+    await repo.write('packages/c/CHANGELOG.md', 'Next release');
+    await repo.write('packages/c/pubspec.yaml', 'name: c\nversion: 1.0.0\n');
+    await repo.git([
+      'mv',
+      'packages/c/lib/value.dart',
+      'packages/c/lib/new.dart',
+    ]);
+    await repo.expectFull('packages/c/', ['--root', 'packages/b']);
+    final plan = await repo.plan(isolated);
+    expect(plan['mode'], 'selected');
+    expect(plan['isolated_files'], plan['changed_files']);
+    expect(testsByRoot(plan), {'packages/b': isEmpty});
+    for (final name in ['value', 'new']) {
+      await repo.expectFull('--full-on', [
+        ...isolated,
+        '--full-on',
+        'packages/c/lib/$name.dart',
+      ]);
+    }
+    await repo.write('packages/b/lib/value.dart', 'int value = 2;');
+    expect(await repo.selected(isolated), {'packages/b': all['packages/b']});
+  });
+
+  test('keeps runtime examples, shared inputs and assets in scope', () async {
+    await repo.baseline({
+      ...sources,
+      for (final name in ['b', 'c']) ...{
+        'packages/$name/pubspec.yaml': 'name: $name\n',
+        'packages/$name/example/pubspec.yaml': 'name: example\n',
+        'packages/$name/example/lib/main.dart': 'void main() {}',
+      },
+    });
+    await repo.resolve({'fixture': '.', 'b': 'packages/b', 'c': 'packages/c'});
+    await repo.write(
+      'packages/c/example/lib/main.dart',
+      'void main() => print(1);',
+    );
+    expect(await repo.selected(isolated), {'packages/b': isEmpty});
+    for (final path in [
+      'packages/b/example/lib/main.dart',
+      'packages/c/example/assets/icon.png',
+      'packages/c/example/pubspec.yaml',
+      'packages/c/CHANGELOG.md',
+      'pubspec.yaml',
+    ]) {
+      await repo.write(path, 'changed');
+      await repo.expectFull(path, isolated);
+      await repo.reset();
+    }
+    await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+    expect(await repo.selected(isolated), {'packages/b': all['packages/b']});
+
+    await repo.baseline({
+      'packages/b/test/value_test.dart':
+          "import '../../c/example/lib/main.dart'; void main() {}",
+    });
+    await repo.write(
+      'packages/c/example/lib/main.dart',
+      'void main() => print(2);',
+    );
+    await repo.expectFull('packages/c/example/lib/main.dart', isolated);
+  });
 
   test('follows imports across a Dart workspace', () async {
     await repo.baseline({

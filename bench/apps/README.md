@@ -58,8 +58,11 @@ app's CI glob discovers that file. Running it explicitly on the clean
 checkout passed all eight tests. Changing the five-move bonus from
 three seconds to four broke two of them. Both the nine selected files
 and all 201 default files passed with the defect. Renaming the file to
-`storm_combo_test.dart` raised the plan total to 202. This gap affects
-both runners, so the failure comparison alone cannot detect it.
+`storm_combo_test.dart` raised the plan total to 202. We committed that
+rename in a disposable checkout before changing the bonus. The selector
+then ran ten files, including all eight StormCombo tests, and caught
+exactly the same two failures as the explicit run. The original filename
+remains outside default discovery for both runners.
 
 A separate local experiment changed the generated serializer in
 `lib/src/model/account/home_preferences.g.dart` to always write

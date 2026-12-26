@@ -37,7 +37,8 @@ final all = {
   'test/where_type_test.dart',
 };
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
+  final baseline = args.isEmpty ? null : p.absolute(args.single);
   final binary = p.absolute('build', 'selector');
   final locks = p.absolute('bench', 'locks');
   Directory.current = await Directory(
@@ -67,46 +68,53 @@ Future<void> main() async {
     if (!source.contains(before)) throw StateError('Missing $before in $path');
     await file.writeAsString(source.replaceFirst(before, after));
     try {
-      final output = await run(binary, [
-        'select',
-        '--base',
-        streams.revision,
-        '--explain',
-      ], streams.root);
-      final plan = jsonDecode(output) as Map<String, dynamic>;
-      if (plan['mode'] != 'selected') throw StateError('$plan');
-      final package = (plan['packages'] as List).single as Map;
-      final tests = (package['tests'] as List).cast<String>().toSet();
-      final extra = tests.difference(required);
-      final missing = required.difference(tests);
-      if (missing.isNotEmpty || !all.containsAll(tests)) {
-        throw StateError('Missing $missing in $plan');
-      }
-      for (final test in extra) {
-        final chain = (package['explanations'][test] as List).join(' ');
-        final expected = [
-          test,
-          'lib/stream_transform.dart',
-          streams.source,
-        ].map((file) => '${streams.package}/$file').join(' ');
-        if (after != streams.after ||
-            !barrelUsers.contains(test) ||
-            chain != expected) {
-          throw StateError('Unexpected dependency: $chain');
-        }
-      }
-      final groups = {
-        'selected': tests.toList(),
-        'full': <String>[],
-        if (extra.isNotEmpty) 'required': required.toList(),
+      final binaries = {'before': ?baseline, 'selected': binary};
+      final groups = <String, List<String>>{'full': []};
+      final total = {for (final key in binaries.keys) key: <int>[]};
+      final times = {
+        for (final key in ['full', ...binaries.keys]) key: <double>[],
       };
-      final times = {for (final key in groups.keys) key: <double>[]};
       Set<String>? failures = allowLoadFailures
           ? {for (final test in required) '$test: loading $test'}
           : null;
       for (var i = 0; i < repetitions; i++) {
         for (final key
-            in i.isEven ? groups.keys : groups.keys.toList().reversed) {
+            in i.isEven ? times.keys : times.keys.toList().reversed) {
+          final watch = Stopwatch()..start();
+          if (binaries[key] case final selector?) {
+            final output = await run(selector, [
+              'select',
+              '--base',
+              streams.revision,
+              '--explain',
+              if (key == 'selected') '--check-extensions',
+            ], streams.root);
+            final plan = jsonDecode(output) as Map<String, dynamic>;
+            final package = (plan['packages'] as List).single as Map;
+            final tests = (package['tests'] as List).cast<String>();
+            final expected = key == 'before' && after == streams.after
+                ? barrelUsers
+                : required;
+            if (plan['mode'] != 'selected' ||
+                tests.length != expected.length ||
+                !tests.toSet().containsAll(expected)) {
+              throw StateError('Expected $expected in $plan');
+            }
+            for (final test in tests.where(
+              (file) => !required.contains(file),
+            )) {
+              final chain = (package['explanations'][test] as List).join(' ');
+              final wanted = [
+                test,
+                'lib/stream_transform.dart',
+                streams.source,
+              ].map((file) => '${streams.package}/$file').join(' ');
+              if (chain != wanted) {
+                throw StateError('Unexpected dependency: $chain');
+              }
+            }
+            groups[key] = tests;
+          }
           final paths = groups[key]!;
           final result = await runTests(
             streams.root,
@@ -116,6 +124,7 @@ Future<void> main() async {
             passes: errors == 0,
             allowLoadFailures: allowLoadFailures,
           );
+          total[key]?.add(watch.elapsedMilliseconds);
           failures ??= result.failures;
           if (result.failures.length != errors ||
               !failures.containsAll(result.failures)) {
@@ -129,10 +138,11 @@ Future<void> main() async {
       stdout.writeln(
         jsonEncode({
           'edit': after,
-          'mode': plan['mode'],
+          'mode': 'selected',
           'required': required.length,
-          'selected': tests.length,
-          'extra': extra.toList()..sort(),
+          'selected': groups['selected']!.length,
+          if (baseline != null) 'before': groups['before']!.length,
+          'total_ms': total,
           'failures': failures!.toList()..sort(),
           'runner_ms': {
             for (final entry in times.entries)

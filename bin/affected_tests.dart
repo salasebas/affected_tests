@@ -27,6 +27,18 @@ Future<void> main(List<String> arguments) async {
       negatable: false,
       help: 'Select across resolved local packages.',
     )
+    ..addFlag(
+      'check-extensions',
+      negatable: false,
+      help:
+          'Run dart analyze to narrow changes inside extension methods. Use only with static test dependencies.',
+    )
+    ..addFlag(
+      'isolated-packages',
+      negatable: false,
+      help:
+          'Skip unrelated Dart package changes. Use only when tests, generators and subprocesses never read from unrelated packages.',
+    )
     ..addMultiOption(
       'full-on',
       splitCommas: false,
@@ -72,7 +84,7 @@ Future<void> main(List<String> arguments) async {
     final command = arguments.first;
     if (command == '--help' || command == '-h') {
       stdout.writeln(
-        'affected_tests <select|run> --base <ref> [--root <package>] [--test-dir <name>] [--full-on <glob>] [--ignore <glob>] [--no-allow-full] [-- <test command>]\n${parser.usage}',
+        'affected_tests <select|run> --base <ref> [--root <package>] [--check-extensions] [--isolated-packages] [--test-dir <name>] [--full-on <glob>] [--ignore <glob>] [--no-allow-full] [-- <test command>]\n${parser.usage}',
       );
       return;
     }
@@ -140,6 +152,8 @@ Future<void> main(List<String> arguments) async {
         root,
         base,
         workspace: workspace,
+        checkExtensions: options.flag('check-extensions'),
+        isolatedPackages: options.flag('isolated-packages'),
         fullOn: fullOn,
         ignore: ignore,
         testDirectory: testDirectory,
