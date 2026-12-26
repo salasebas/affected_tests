@@ -234,6 +234,34 @@ class ByteVec implements ByteList<ffi.Pointer<ffi.Uint8>> {
     },
   );
 
+  // https://github.com/fzyzcjy/flutter_rust_bridge/blob/62b9330ed2f900535e34d8443ff82dc54070579a/frb_dart/lib/src/platform_types/_web.dart#L21
+  // https://github.com/fzyzcjy/flutter_rust_bridge/blob/62b9330ed2f900535e34d8443ff82dc54070579a/frb_dart/lib/src/platform_types/_io.dart#L15
+  // https://github.com/fzyzcjy/flutter_rust_bridge/blob/62b9330ed2f900535e34d8443ff82dc54070579a/frb_dart/lib/src/droppable/_web.dart#L7-L13
+  // https://github.com/halildurmus/win32/blob/83dc72fcac9211828a062b1c8726049f76523f97/packages/win32/lib/src/types.dart#L149-L187
+  test('keeps callers when a competing extension changes type', () async {
+    const source = 'extension DefaultWidth on Object { int get width => 1; }';
+    const leaf = "import 'package:fixture/leaf.dart';";
+    await repo.baseline({
+      'lib/leaf.dart': source,
+      'lib/web.dart': 'typedef PlatformPointer = int;',
+      'lib/native.dart':
+          "import 'dart:ffi' as ffi; typedef PlatformPointer = ffi.Pointer<ffi.Void>;",
+      'lib/rival.dart':
+          "import 'web.dart' if (dart.library.ffi) 'native.dart'; "
+          'typedef BufferPointer = PlatformPointer; '
+          'extension PlatformWidth on Finalizer<BufferPointer> { int get width => 1; }',
+      'test/leaf_test.dart':
+          '$leaf void main() { DefaultWidth(Object()).width; }',
+      'test/other_test.dart':
+          "$leaf import 'package:fixture/rival.dart'; "
+          "void main() { if (Finalizer<int>((_) {}).width != 1) throw StateError('wrong width'); }",
+    });
+    await repo.write('lib/leaf.dart', source.replaceFirst('=> 1', '=> 2'));
+    expect(await repo.selected(['--check-extensions']), {
+      '.': ['test/leaf_test.dart', 'test/other_test.dart'],
+    });
+  });
+
   test('retains tests that export their entry point', () async {
     const source = 'extension Step on int { int increment() => this + 1; }';
     const barrel = "import 'package:fixture/barrel.dart';";

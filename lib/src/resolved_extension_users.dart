@@ -209,7 +209,10 @@ class _Uses extends GeneralizingAstVisitor<void> {
     if (use == null) return;
     final element = use.baseElement.nonSynthetic;
     final parent = element.enclosingElement;
-    if (conditional.contains(element) || conditional.contains(parent)) {
+    if (conditional.contains(element) ||
+        conditional.contains(parent) ||
+        parent is ExtensionElement &&
+            dependsOnConfiguration(parent.extendedType)) {
       usesConditionalSymbol = true;
     }
     final path = element.library?.firstFragment.source.fullName;
@@ -244,6 +247,7 @@ class _Uses extends GeneralizingAstVisitor<void> {
       if (type.alias case final alias?) {
         if (conditional.contains(alias.element)) return true;
         pending.addAll(alias.typeArguments);
+        if (expanded.add(alias.element)) pending.add(alias.element.aliasedType);
       }
       switch (type) {
         case InterfaceType():
