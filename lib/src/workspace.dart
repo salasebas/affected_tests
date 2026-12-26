@@ -122,7 +122,11 @@ Future<Map<String, Object>> selectWorkspace(
         ),
     },
     sources: graphs.values.expand(
-      (graph) => [...graph.dependents.keys, ...graph.missingAlternatives],
+      (graph) => [
+        ...graph.dependents.keys,
+        ...graph.missingAlternatives,
+        ...graph.dependencyManifests,
+      ],
     ),
     resolutionRoots: scope.resolutionRoots,
   );

@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
+import 'external_packages.dart';
 import 'package_scope.dart' show manifestDependencies, readManifest;
 import 'test_directory.dart';
 
@@ -247,6 +248,10 @@ class SourceGraph {
     final files = <String, File>{};
     final roots =
         localRoots?.values.map((entry) => entry.path).toList() ?? [root];
+    final external = localRoots == null
+        ? null
+        : await ExternalPackages.read(sourceConfig, roots);
+    graph.dependencyManifests.addAll(external?.manifests ?? const []);
     String key(String path) => localRoots == null
         ? p.relative(path, from: root).split(p.separator).join('/')
         : path;
@@ -325,6 +330,9 @@ class SourceGraph {
         package.root,
       ).resolveSymbolicLinksSync();
       graph.dependencyRoots.add(root);
+      if (external != null && external.isUnrelated(package.name)) {
+        graph.dependencyRoots.addAll(external.dependencyRoots(package.name));
+      }
       return root;
     }
 
@@ -343,6 +351,9 @@ class SourceGraph {
           targetRoot != null &&
           !roots.any((root) => p.equals(root, targetRoot)) &&
           resolvedPath.endsWith('.dart')) {
+        if (external!.isUnrelated(sourceConfig.packageOf(target)!.name)) {
+          return null;
+        }
         files[path] = File(resolvedPath);
         graph.dependents[path] = {};
         pending.add(path);

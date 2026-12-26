@@ -51,9 +51,11 @@ that Git doesn't ignore.
   `dart_test.yaml` includes other names, run the whole suite.
 - Each run covers one directory. To cover both `test/` and `integration_test/`,
   run once with the defaults and again with `--test-dir integration_test`.
-- If a dependency imports your package without declaring it, use `--workspace`
-  to follow those imports. If you limit selection with `--package`, include
-  every package you want to test.
+- If a dependency imports your package, it must declare it in its
+  `pubspec.yaml`. Otherwise, the CLI can miss the tests that reach your code
+  through that dependency.
+- If you limit selection with `--package`, include every package you want to
+  test.
 
 For path dependencies or Dart workspaces, resolve all packages and use
 `--workspace`. Without it, you get a `full` plan.
