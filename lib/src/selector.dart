@@ -63,6 +63,9 @@ Future<Map<String, Object>> selectPlan(
     return plan('full', graph.problems.first, allTests);
   }
   final sources = <String>[];
+  late final reachingTests = graph.sourcesReaching(
+    graph.tests.union(graph.otherTests),
+  );
   for (final path in changed.where((path) => !ignored.contains(path))) {
     final absolute = p.joinAll([changes.repository, ...p.posix.split(path)]);
     final local = p
@@ -87,8 +90,7 @@ Future<Map<String, Object>> selectPlan(
     if (!graph.dependents.containsKey(local)) {
       return plan('full', 'Unmapped source change: $path.', allTests);
     }
-    if (graph.affected([local]).isEmpty &&
-        graph.affectedOtherTests([local]).isEmpty) {
+    if (!reachingTests.contains(local)) {
       return plan(
         'full',
         'Unmapped source change has no dependent tests: $path.',

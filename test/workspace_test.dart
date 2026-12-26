@@ -45,6 +45,55 @@ void main() {
     },
   );
 
+  test('a change selects only tests whose own resolution reaches it', () async {
+    for (final root in ['packages/c', 'packages/d', '.dart_tool/hosted/c']) {
+      final name = p.basename(root);
+      await repo.write(
+        '$root/pubspec.yaml',
+        'name: $name\nenvironment:\n  sdk: ^3.8.0\n',
+      );
+      await repo.write('$root/lib/value.dart', 'int value = 1;');
+    }
+    Future<void> resolve(String root, Map<String, String> roots) => repo.write(
+      p.join(root, '.dart_tool/package_config.json'),
+      jsonEncode({
+        'configVersion': 2,
+        'packages': [
+          for (final MapEntry(key: name, value: path) in roots.entries)
+            {
+              'name': name,
+              'rootUri': Directory(p.join(repo.path, path)).uri.toString(),
+              'packageUri': 'lib/',
+              'languageVersion': '3.8',
+            },
+        ],
+      }),
+    );
+    await resolve('.', {'fixture': '.', 'c': 'packages/c'});
+    await resolve('packages/c', {'c': 'packages/c'});
+    await resolve('packages/d', {
+      'd': 'packages/d',
+      'c': '.dart_tool/hosted/c',
+    });
+    const consumer = "import 'package:c/value.dart'; void main() {}";
+    await repo.write('test/leaf_test.dart', consumer);
+    await repo.write('packages/d/test/value_test.dart', consumer);
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    await repo.write('packages/c/lib/value.dart', 'int value = 2;');
+    final result = await call();
+    final selected = packages(result);
+    expect((jsonDecode(result.stdout as String) as Map)['mode'], 'selected');
+    expect(
+      {for (final p in selected) p['name']: p['tests']},
+      {
+        'fixture': ['test/leaf_test.dart'],
+        'c': isEmpty,
+        'd': isEmpty,
+      },
+    );
+  });
+
   test('--full-on matches repository paths in another package', () async {
     await workspace();
     await repo.write('packages/c/lib/value.dart', 'int value = 2;');
