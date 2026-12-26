@@ -256,6 +256,29 @@ void main() {
     },
   );
 
+  test('packages large enough to parse in parallel keep their plans', () async {
+    final padding = '// ${'x' * 60 * 1024}\n';
+    for (var i = 0; i < 12; i++) {
+      await repo.write('lib/large$i.dart', '${padding}int value$i = 1;\n');
+      await repo.write(
+        'test/large${i}_test.dart',
+        "${padding}import 'package:fixture/large$i.dart';\nvoid main() {}\n",
+      );
+    }
+    await repo.commit();
+    await repo.git(['tag', '-f', 'baseline']);
+    await repo.write('lib/large7.dart', 'int value7 = 2;\n');
+    final plan = await repo.plan();
+    expect(plan['mode'], 'selected');
+    expect(plan['tests'], ['test/large7_test.dart']);
+
+    await repo.write('lib/large7.dart', 'int value7 = ;\n');
+    final result = await repo.call(['select', '--base', 'baseline']);
+    expect(result.exitCode, 65);
+    expect(result.stdout, isEmpty);
+    expect(result.stderr, contains('Cannot parse lib/large7.dart'));
+  });
+
   test(
     'implicitly loaded Flutter configuration and Dart fixtures require full plans',
     () async {

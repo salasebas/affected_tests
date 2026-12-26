@@ -1,15 +1,11 @@
 import 'dart:collection';
 import 'dart:io';
 
-import 'package:analyzer/dart/analysis/features.dart';
-import 'package:analyzer/dart/analysis/utilities.dart';
-import 'package:analyzer/dart/ast/ast.dart';
-import 'package:analyzer/error/error.dart' show DiagnosticSeverity;
 import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
-import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
+import 'directives.dart';
 import 'external_packages.dart';
 import 'package_scope.dart' show manifestDependencies, readManifest;
 import 'test_directory.dart';
@@ -446,18 +442,12 @@ class SourceGraph {
       return {for (final target in targets) ?include(from, value, target)};
     }
 
-    final parsedPaths = <String>{};
-    while (pending.isNotEmpty) {
-      final path = pending.removeLast();
-      if (!parsedPaths.add(path)) continue;
-      final sourcePackage = sourceConfig.packageOf(files[path]!.absolute.uri);
-      var language = sourcePackage?.languageVersion;
+    LanguageVersion? languageOf(File file) {
+      final sourcePackage = sourceConfig.packageOf(file.absolute.uri);
       if (localRoots != null) {
         final owners =
             localRoots.values
-                .where(
-                  (entry) => p.isWithin(entry.path, files[path]!.absolute.path),
-                )
+                .where((entry) => p.isWithin(entry.path, file.absolute.path))
                 .toList()
               ..sort((a, b) => b.path.length.compareTo(a.path.length));
         if (owners.isNotEmpty &&
@@ -466,49 +456,34 @@ class SourceGraph {
                   sourcePackage.root.toFilePath(),
                   owners.first.path,
                 ))) {
-          language = owners.first.languageVersion;
+          return owners.first.languageVersion;
         }
       }
-      final parsed = parseString(
-        content: await files[path]!.readAsString(),
-        path: path,
-        featureSet: language == null
-            ? null
-            : FeatureSet.fromEnableFlags2(
-                sdkLanguageVersion: Version(language.major, language.minor, 0),
-                flags: [],
-              ),
-        throwIfDiagnostics: false,
-      );
-      final errors = parsed.errors.where(
-        (diagnostic) =>
-            diagnostic.diagnosticCode.severity == DiagnosticSeverity.ERROR,
-      );
-      if (errors.isNotEmpty) {
-        throw FormatException('Cannot parse $path: ${errors.first.message}');
-      }
-      for (final directive in parsed.unit.directives) {
-        if (directive is UriBasedDirective) {
-          final targets = [
-            directive.uri,
-            if (directive is NamespaceDirective)
-              for (final configuration in directive.configurations)
-                configuration.uri,
-          ];
-          for (final target in targets) {
-            for (final dependency in resolve(path, target.stringValue)) {
+      return sourcePackage?.languageVersion;
+    }
+
+    while (pending.isNotEmpty) {
+      final paths = pending.reversed.toList();
+      pending.clear();
+      final sources = await readDirectives([
+        for (final path in paths)
+          (
+            name: path,
+            path: files[path]!.path,
+            language: languageOf(files[path]!),
+          ),
+      ]);
+      for (final (index, directives) in sources.indexed) {
+        final path = paths[index];
+        for (final directive in directives) {
+          if (directive.kind == DirectiveKind.partOf) graph.parts.add(path);
+          for (final uri in directive.uris) {
+            for (final dependency in resolve(path, uri)) {
               graph.edge(path, dependency);
-              if (directive is PartDirective) {
+              if (directive.kind == DirectiveKind.part) {
                 graph.edge(dependency, path);
                 graph.partOwners.putIfAbsent(dependency, () => {}).add(path);
               }
-            }
-          }
-        } else if (directive is PartOfDirective) {
-          graph.parts.add(path);
-          if (directive.uri != null) {
-            for (final owner in resolve(path, directive.uri!.stringValue)) {
-              graph.edge(path, owner);
             }
           }
         }
