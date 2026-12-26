@@ -98,6 +98,49 @@ extension Filter on Stream<int> {
     );
   });
 
+  // https://github.com/OpenFlutter/fluwx/blob/c2eac94b6e4ca22e374cd5e6a0539be24e08b52c/packages/fluwx_no_pay/example/lib/main.dart
+  test('keeps indirect extension callers through a file link', () async {
+    const source =
+        'extension View on List<int> { List<int> get reversedView => reversed.toList(); }';
+    const barrel = "import 'package:fixture/barrel.dart';";
+    await Link(p.join(repo.path, 'lib/list_view.dart')).create('leaf.dart');
+    await repo.baseline({
+      'lib/leaf.dart': source,
+      'lib/barrel.dart': "export 'leaf.dart'; const items = [1, 2];",
+      'test/helper.dart':
+          "import 'package:fixture/list_view.dart'; "
+          'int finalItem(List<int> xs) => xs.reversedView.first;',
+      'test/alias_test.dart':
+          "import 'helper.dart'; void main() { finalItem([1, 2]); }",
+      'test/direct_test.dart': '$barrel void main() { [1].reversedView; }',
+      'test/leaf_test.dart':
+          "$barrel import 'helper.dart'; void main() { finalItem(items); }",
+    });
+    await repo.write(
+      'lib/leaf.dart',
+      source.replaceFirst('reversed.toList()', 'this'),
+    );
+    const callers = [
+      'test/alias_test.dart',
+      'test/direct_test.dart',
+      'test/leaf_test.dart',
+    ];
+    for (final flags in [
+      <String>[],
+      ['--check-extensions'],
+    ]) {
+      expect(await repo.selected(flags), {'.': callers});
+      final package = singlePackage(await repo.plan(['--explain', ...flags]));
+      expect(package['tests'], callers);
+      final explanations = package['explanations'] as Map;
+      expect(explanations.keys, unorderedEquals(callers));
+      expect(
+        explanations['test/alias_test.dart'],
+        contains('test/helper.dart'),
+      );
+    }
+  }, testOn: '!windows');
+
   test('retains tests that export their entry point', () async {
     const source = 'extension Step on int { int increment() => this + 1; }';
     const barrel = "import 'package:fixture/barrel.dart';";
@@ -131,16 +174,42 @@ extension Step on List<int> {
       await repo.baseline({
         'lib/leaf.dart': source,
         'lib/barrel.dart':
-            "export 'leaf.dart'; export 'increment.dart'; export 'label.dart';",
+            "export 'leaf.dart'; export 'increment.dart'; export 'label.dart'; "
+            "export 'attributes_extension.dart'; export 'divider.dart';",
         'lib/increment.dart':
             "import 'barrel.dart'; List<int> increment(List<int> x) => x.incremented;",
         'lib/label.dart': "String label() => 'label';",
+        'lib/attributes_extension.dart':
+            '$barrel extension Attributes on Map<String, String> { '
+            'bool get hasLabel => containsKey(label()); }',
+        'lib/divider.dart':
+            '''
+$barrel
+class Editor {
+  final List<MenuItem> menu = [];
+}
+extension Edits on Editor {
+  void clearMenu() => menu.clear();
+  List<int> insert(List<int> path) => path.twice;
+}
+class MenuItem {
+  MenuItem(this.action);
+  factory MenuItem.divider() => MenuItem((path) => Editor().insert(path));
+  final List<int> Function(List<int>) action;
+}
+final insertDivider = MenuItem.divider().action;
+''',
+        'test/attributes_extension_test.dart':
+            "$barrel void main() { final attrs = {'label': 'text'}; attrs.hasLabel; }",
+        'test/divider_test.dart': '$barrel void main() { insertDivider([1]); }',
+        'test/editor_test.dart':
+            '$barrel void main() { Editor().clearMenu(); }',
         'test/leaf_test.dart': '$barrel void main() { [1].twice; }',
         'test/other_test.dart': '$barrel void main() { label(); }',
       });
       await repo.write('lib/leaf.dart', source.replaceFirst('+ 1', '+ 2'));
       expect(await repo.selected(['--check-extensions']), {
-        '.': ['test/leaf_test.dart'],
+        '.': ['test/divider_test.dart', 'test/leaf_test.dart'],
       });
     },
   );
