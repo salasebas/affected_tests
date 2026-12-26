@@ -193,21 +193,43 @@ Future<List<LocalPackage>> readPackages(
 }
 
 class PackageIsolation {
-  PackageIsolation(this._repository, this._targets, Iterable<String> loaded) {
-    final resolutions = {for (final target in _targets) target.resolution};
-    for (final path in [
-      for (final resolution in resolutions) ...resolution._names.keys.nonNulls,
-      ...loaded.map(p.dirname),
-    ]) {
-      for (var dir = path; p.isWithin(_repository, dir); dir = p.dirname(dir)) {
-        if (!_protected.add(dir)) break;
-      }
-    }
-  }
+  PackageIsolation(this._repository, this._targets, this._loaded);
 
   final String _repository;
   final List<LocalPackage> _targets;
-  final _protected = p.PathSet();
+  final Iterable<String> _loaded;
+  late final _protected = _protectedDirectories();
+
+  p.PathSet? _protectedDirectories() {
+    final resolutions = {for (final target in _targets) target.resolution};
+    final files = _loaded.toSet();
+    final directories = {
+      for (final resolution in resolutions) ...resolution._names.keys.nonNulls,
+      ...files.map(p.dirname),
+    };
+    final protected = p.PathSet();
+    void protect(String path) {
+      for (var dir = path; p.isWithin(_repository, dir); dir = p.dirname(dir)) {
+        if (!protected.add(dir)) break;
+      }
+    }
+
+    try {
+      for (final directory in directories) {
+        protect(directory);
+        protect(Directory(directory).resolveSymbolicLinksSync());
+      }
+      for (final file in files) {
+        final type = FileSystemEntity.typeSync(file, followLinks: false);
+        if (type == FileSystemEntityType.file) continue;
+        if (type != FileSystemEntityType.link) return null;
+        protect(p.dirname(File(file).resolveSymbolicLinksSync()));
+      }
+    } on FileSystemException {
+      return null;
+    }
+    return protected;
+  }
 
   String? _owner(String path) {
     for (var dir = p.dirname(path); _isWithin(_repository, dir);) {
@@ -221,11 +243,10 @@ class PackageIsolation {
   bool excludes(String file) {
     if (_targets.any((target) => p.isWithin(target.root, file))) return false;
     final root = _owner(file);
-    if (root == null ||
-        p.equals(root, _repository) ||
-        _protected.contains(root)) {
-      return false;
-    }
+    if (root == null || p.equals(root, _repository)) return false;
+    if (FileSystemEntity.isLinkSync(file)) return false;
+    final protected = _protected;
+    if (protected == null || protected.contains(root)) return false;
     if (p.equals(p.dirname(file), root)) {
       return file.endsWith('.md') ||
           (p.basename(file) == 'pubspec.yaml' && _owner(root) == null);

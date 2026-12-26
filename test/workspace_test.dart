@@ -47,7 +47,6 @@ void main() {
       'packages/c/lib/value.dart': 'int value = 1;',
       'packages/c/CHANGELOG.md': 'First release',
     });
-    await repo.resolve({'b': 'packages/b'}, at: 'packages/b');
     await repo.write('packages/c/CHANGELOG.md', 'Next release');
     await repo.write('packages/c/pubspec.yaml', 'name: c\nversion: 1.0.0\n');
     await repo.git([
@@ -55,6 +54,15 @@ void main() {
       'packages/c/lib/value.dart',
       'packages/c/lib/new.dart',
     ]);
+    // Pub discards a cached resolution if a local dependency disappears.
+    // https://github.com/dart-lang/pub/blob/6e13d03a741ea3242dda7e7a3d25ad5acbbeae9e/lib/src/entrypoint.dart#L1250-L1272
+    await repo.resolve({
+      'b': 'packages/b',
+      'c': 'packages/old_c',
+    }, at: 'packages/b');
+    await repo.expectFull('packages/c/', isolated);
+
+    await repo.resolve({'b': 'packages/b'}, at: 'packages/b');
     await repo.expectFull('packages/c/', ['--root', 'packages/b']);
     final plan = await repo.plan(isolated);
     expect(plan['mode'], 'selected');
@@ -70,6 +78,62 @@ void main() {
     await repo.write('packages/b/lib/value.dart', 'int value = 2;');
     expect(await repo.selected(isolated), {'packages/b': all['packages/b']});
   });
+
+  // https://github.com/fluttercandies/fjs/blob/dda7f8f2d293a8930d26f0979cc6a6897bec5f42/tool/check_minimum_flutter_compatibility.sh#L60-L105
+  // https://github.com/OpenFlutter/fluwx/blob/c2eac94b6e4ca22e374cd5e6a0539be24e08b52c/packages/fluwx_no_pay/lib/src
+  // https://github.com/OpenFlutter/fluwx/blob/c2eac94b6e4ca22e374cd5e6a0539be24e08b52c/packages/fluwx_no_pay/example/lib/main.dart
+  for (final suffix in ['', 'lib/src', 'lib/src/value.dart']) {
+    final link = p.join('packages/linked', suffix);
+    test('isolation keeps changes to a dependency linked at $link', () async {
+      const file = 'packages/c/lib/src/value.dart';
+      const unrelated = 'packages/d/lib/value.dart';
+      const manifest = 'name: c\n$environment';
+      await repo.write(file, 'int value = 1;');
+      final target = p.join(repo.path, 'packages/c', suffix);
+      await Link(p.join(repo.path, link)).create(target, recursive: true);
+      await repo.baseline({
+        'packages/b/pubspec.yaml':
+            'name: b\n${environment}dependencies:\n  c:\n    path: ../linked\n',
+        'packages/b/test/value_test.dart':
+            "import 'package:c/src/value.dart'; void main() {}",
+        'packages/c/pubspec.yaml': manifest,
+        'packages/d/pubspec.yaml': 'name: d\n',
+        if (suffix.isNotEmpty) 'packages/linked/pubspec.yaml': manifest,
+        '.gitignore': '.dart_tool/\npubspec.lock\n',
+      });
+      await pubGet('packages/b');
+      await repo.write(file, 'int value = 2;');
+      await repo.write(unrelated, 'int value = 3;');
+      final plan = await repo.plan(isolated);
+      expect(testsByRoot(plan), {'packages/b': all['packages/b']});
+      expect(plan['reason'], contains(file));
+      expect(plan['isolated_files'], [unrelated]);
+    }, testOn: '!windows');
+  }
+
+  // https://github.com/SimpleSoftwareOrg/ai_rules_dart/blob/72e962bf54cf7a76682b00830affdfb46a4de878/dart/private/tools/fix_runner_test.dart#L150-L175
+  test('isolation keeps changes to a link behind a staged source', () async {
+    const file = 'packages/c/lib/value.dart';
+    final link = Link(p.join(repo.path, file));
+    await link.create(p.join(repo.path, 'lib/leaf.dart'), recursive: true);
+    await Link(
+      p.join(repo.path, 'packages/b/lib/value.dart'),
+    ).create(link.path, recursive: true);
+    await repo.baseline({
+      'packages/b/pubspec.yaml': 'name: b\n',
+      'packages/b/test/value_test.dart':
+          "import '../lib/value.dart'; void main() {}",
+      'packages/c/pubspec.yaml': 'name: c\n',
+      'lib/other.dart': 'int value = 2;',
+    });
+    await repo.resolve({'b': 'packages/b'}, at: 'packages/b');
+    await link.update(p.join(repo.path, 'lib/other.dart'));
+    await repo.expectFull(file, isolated);
+
+    await link.delete();
+    await repo.write(file, 'int value = 3;');
+    await repo.expectFull(file, isolated);
+  }, testOn: '!windows');
 
   test('keeps runtime examples, shared inputs and assets in scope', () async {
     await repo.baseline({
