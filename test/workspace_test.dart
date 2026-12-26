@@ -120,6 +120,47 @@ void main() {
     }, testOn: '!windows');
   }
 
+  // https://dart.dev/tools/pub/dependencies#path-packages
+  for (final isolate in [false, true]) {
+    final scenario = isolate ? 'with package isolation' : 'with a local alias';
+    test('follows a link in an external path dependency $scenario', () async {
+      const file = 'packages/c/lib/value.dart';
+      final outside = Repo(await Directory.systemTemp.createTemp('outside_'));
+      addTearDown(() => outside.directory.delete(recursive: true));
+      await outside.write('pubspec.yaml', 'name: outside\n$environment');
+      await outside.write('lib/shared.dart', "export 'linked.dart';");
+      final target = p.join(repo.path, file);
+      await Link(p.join(outside.path, 'lib/linked.dart')).create(target);
+      if (!isolate) {
+        await Link(
+          p.join(repo.path, 'packages/b/lib/alias.dart'),
+        ).create(target, recursive: true);
+      }
+      await repo.git(['rm', 'pubspec.yaml']);
+      await repo.baseline({
+        '.gitignore': '.dart_tool/\npubspec.lock\n',
+        'packages/b/pubspec.yaml':
+            'name: b\n${environment}dependencies:\n  outside:\n    path: ${outside.path}\n',
+        'packages/b/test/value_test.dart':
+            "import 'package:outside/shared.dart'; "
+            "void main() { if (value != 1) throw StateError('value'); }",
+        if (!isolate)
+          'packages/b/test/alias_test.dart':
+              "import '../lib/alias.dart'; void main() {}",
+        'packages/c/pubspec.yaml': 'name: c\n$environment',
+        file: 'int value = 1;',
+      });
+      await Future.wait(['packages/b', 'packages/c'].map(pubGet));
+      await repo.write(file, 'int value = 2;');
+      final plan = await repo.plan([
+        '--workspace',
+        if (isolate) '--isolated-packages',
+      ]);
+      expect(testsByRoot(plan)['packages/b'], contains('test/value_test.dart'));
+      expect(plan['isolated_files'], isNull);
+    }, testOn: '!windows');
+  }
+
   // https://github.com/SimpleSoftwareOrg/ai_rules_dart/blob/72e962bf54cf7a76682b00830affdfb46a4de878/dart/private/tools/fix_runner_test.dart#L150-L175
   test('isolation keeps changes to a link behind a staged source', () async {
     const file = 'packages/c/lib/value.dart';

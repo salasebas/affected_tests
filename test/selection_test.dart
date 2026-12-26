@@ -432,7 +432,7 @@ final insertDivider = MenuItem.divider().action;
     });
   });
 
-  group('a dependency outside the repository', () {
+  group('a dependency in the pub cache', () {
     late String cache;
     setUp(() async {
       final directory = await Directory.systemTemp.createTemp('hosted ');
@@ -455,11 +455,15 @@ final insertDivider = MenuItem.divider().action;
     });
 
     Future<void> resolve(Map<String, List<String>> dependencies) =>
-        repo.resolve({
-          'fixture': '.',
-          'direct': p.join(cache, 'direct'),
-          'indirect': p.join(cache, 'indirect'),
-        }, dependencies: dependencies);
+        repo.resolve(
+          {
+            'fixture': '.',
+            'direct': p.join(cache, 'direct'),
+            'indirect': p.join(cache, 'indirect'),
+          },
+          pubCache: cache,
+          dependencies: dependencies,
+        );
 
     // package:test imports package:async, which its own tests change.
     test('leads back to the package if it depends on it', () async {

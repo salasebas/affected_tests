@@ -75,12 +75,14 @@ class Repo {
   Future<void> resolve(
     Map<String, String> packages, {
     String at = '.',
+    String? pubCache,
     Map<String, List<String>> dependencies = const {},
   }) async {
     await write(
       '$at/.dart_tool/package_config.json',
       jsonEncode({
         'configVersion': 2,
+        if (pubCache != null) 'pubCache': p.toUri(pubCache).toString(),
         'packages': [
           for (final MapEntry(key: name, value: root) in packages.entries)
             {

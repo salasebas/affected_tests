@@ -13,8 +13,7 @@ class Resolution {
   final PackageConfig _config;
   final String _repository;
 
-  /// The names of the packages in the repository, and of those that depend on
-  /// one. No other package can import a file that Git reports.
+  /// Repository and path packages, plus the packages that depend on them.
   final Set<String> _traced;
   final _files = <Uri, Uri?>{};
 
@@ -23,13 +22,22 @@ class Resolution {
     // Dart 3.8 and later write this file next to the package configuration. One
     // written by hand lacks it: https://github.com/dart-lang/build has some.
     final graph = File(p.join(file.parent.path, 'package_graph.json'));
-    final traced = {
-      for (final package in config.packages)
-        if (!graph.existsSync() ||
-            _isWithin(repository, p.fromUri(package.root)))
-          package.name,
-    };
-    if (!graph.existsSync()) return Resolution(config, repository, traced);
+    final fixedRoots = [
+      if (config.extraData case Map<String, Object?> data)
+        for (final key in const ['pubCache', 'flutterRoot'])
+          if (data[key] case String uri) p.fromUri(uri),
+    ];
+    final hasGraph = graph.existsSync();
+    final traced = <String>{};
+    for (final package in config.packages) {
+      final root = p.fromUri(package.root);
+      if (!hasGraph ||
+          _isWithin(repository, root) ||
+          !fixedRoots.any((dir) => p.isWithin(dir, root))) {
+        traced.add(package.name);
+      }
+    }
+    if (!hasGraph) return Resolution(config, repository, traced);
     final dependents = <String, List<String>>{};
     final content = jsonDecode(await graph.readAsString()) as Map;
     for (final {'name': String name, 'dependencies': List<dynamic> dependencies}
