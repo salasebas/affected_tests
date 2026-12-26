@@ -18,18 +18,38 @@ Future<Map<String, Object>> selectPlan(
   required bool explain,
 }) async {
   final directory = await Directory(root).resolveSymbolicLinks();
-  final changes = await GitChanges.read(directory, base);
+  return GitChanges.readDuring(
+    directory,
+    base,
+    (repository, changes) => _selectPlan(
+      directory,
+      repository,
+      changes,
+      fullOn,
+      ignorePatterns,
+      testDirectory,
+      explain: explain,
+    ),
+  );
+}
+
+Future<Map<String, Object>> _selectPlan(
+  String directory,
+  String repository,
+  Future<GitChanges> pendingChanges,
+  List<Glob> fullOn,
+  List<Glob> ignorePatterns,
+  TestDirectory testDirectory, {
+  required bool explain,
+}) async {
   if (!testDirectory.isStandard && !await testDirectory.existsIn(directory)) {
     throw FormatException(
       'Missing test directory: ${p.join(directory, testDirectory.name)}.',
     );
   }
   testDirectory = await testDirectory.forPackages([directory]);
-  final graph = await SourceGraph.build(
-    directory,
-    changes.repository,
-    testDirectory,
-  );
+  final graph = await SourceGraph.build(directory, repository, testDirectory);
+  final changes = await pendingChanges;
   final ignored = await ignoredFiles(
     patterns: ignorePatterns,
     changes: changes,
