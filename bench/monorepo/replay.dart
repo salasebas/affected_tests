@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../run.dart' show benchmarkEnvironment, repetitions;
+import '../test_results.dart';
 
 const test = 'dart-lang/test';
 const tools = 'dart-lang/tools';
@@ -40,7 +41,11 @@ String run(String cwd, String executable, List<String> args) {
   return (r.stdout as String).trim();
 }
 
-Json suite(String root, List<String> files, {bool broken = false}) {
+(TestResults, int) suite(
+  String root,
+  List<String> files, {
+  bool broken = false,
+}) {
   final watch = Stopwatch()..start();
   final r = execute(root, Platform.resolvedExecutable, [
     'test',
@@ -50,46 +55,28 @@ Json suite(String root, List<String> files, {bool broken = false}) {
     ...files,
   ]);
   watch.stop();
-  return suiteResult(r, watch.elapsedMilliseconds, broken: broken);
+  return (readTestResults(root, r, passes: !broken), watch.elapsedMilliseconds);
 }
 
-Json suiteResult(ProcessResult r, int ms, {bool broken = false}) {
-  final suites = <int, String>{};
-  final names = <int, String>{};
-  final failed = <String>[];
-  var passed = 0;
-  bool? success;
-  for (final line in const LineSplitter().convert(r.stdout as String)) {
-    if (!line.startsWith('{')) continue;
-    final event = jsonDecode(line) as Json;
-    switch (event['type']) {
-      case 'suite':
-        final s = event['suite'] as Json;
-        suites[s['id'] as int] = s['path'] as String;
-      case 'testStart':
-        final t = event['test'] as Json;
-        names[t['id'] as int] = '${suites[t['suiteID']]}: ${t['name']}';
-      case 'testDone':
-        if (event['result'] != 'success') {
-          failed.add(names[event['testID']]!);
-        } else if (event['hidden'] == false && event['skipped'] == false) {
-          passed++;
-        }
-      case 'done':
-        success = event['success'] as bool;
+extension on TestResults {
+  List<String> get sortedFailures => failures.toList()..sort();
+
+  void verify(TestResults full, List<String> paths, int count) {
+    if (passed == 0 ||
+        passed != count ||
+        jsonEncode(this.files) != jsonEncode(paths)) {
+      throw StateError(
+        'Expected $count passes in $paths, got $passed in ${this.files}',
+      );
     }
+    verifyOutcomes(full.outcomes, outcomes, paths.toSet());
   }
-  if (success != !broken ||
-      (r.exitCode == 0) == broken ||
-      failed.isEmpty == broken ||
-      passed == 0) {
-    throw StateError('${r.stdout}\n${r.stderr}');
-  }
-  return {
+
+  Json report(int ms) => {
     'ms': ms,
     'passed': passed,
-    'failed': failed..sort(),
-    'files': suites.values.toList()..sort(),
+    'failed': sortedFailures,
+    'files': this.files,
   };
 }
 
@@ -142,30 +129,37 @@ Map<String, Json> compare(String root, Map<String, List<String>> options) {
   return plans;
 }
 
-Map<String, List<int>> measureRuns(
-  String root,
-  Map<String, List<String>> options,
-  Map<String, Json> plans,
-  Map<String, int> counts,
-) {
-  final times = {for (final key in options.keys) key: <int>[]};
-  for (final key in _sampleOrder(options.keys)) {
-    final watch = Stopwatch()..start();
-    final result = execute(root, selector, [
+ProcessResult _run(String root, List<String> flags, {bool broken = false}) =>
+    execute(root, selector, [
       'run',
       '--base',
       'HEAD^',
-      ...options[key]!,
+      ...flags,
       '--',
       Platform.resolvedExecutable,
       'test',
       '-r',
       'json',
+      if (broken) ...['--timeout', '2s'],
     ]);
+
+Json _runPlan(ProcessResult result) =>
+    jsonDecode((result.stderr as String).split('\n').first) as Json;
+
+Map<String, List<int>> measureRuns(
+  String root,
+  Map<String, List<String>> options,
+  Map<String, Json> plans,
+  Map<String, int> counts, {
+  TestResults? full,
+}) {
+  final times = {for (final key in options.keys) key: <int>[]};
+  for (final key in _sampleOrder(options.keys)) {
+    final watch = Stopwatch()..start();
+    final result = _run(root, options[key]!);
     watch.stop();
     final ms = watch.elapsedMilliseconds;
-    final actual =
-        jsonDecode((result.stderr as String).split('\n').first) as Json;
+    final actual = _runPlan(result);
     final expected = Map.of(plans[key]!)..remove('planMs');
     if (result.exitCode != 0 || jsonEncode(actual) != jsonEncode(expected)) {
       throw StateError('Unexpected $key run at $root: ${result.stderr}');
@@ -174,11 +168,9 @@ Map<String, List<int>> measureRuns(
     if (tests.isEmpty) {
       if (result.stdout != '') throw StateError('${result.stdout}');
     } else {
-      final suite = suiteResult(result, ms);
-      if (suite['passed'] != counts[expected['mode']] ||
-          jsonEncode(suite['files']) != jsonEncode(tests)) {
-        throw StateError('Unexpected $key suite at $root: $suite');
-      }
+      final suite = readTestResults(root, result, passes: true);
+      if (expected['mode'] == 'full') full ??= suite;
+      suite.verify(full!, tests, counts[expected['mode']]!);
     }
     times[key]!.add(ms);
   }
@@ -339,16 +331,18 @@ void main() {
     }
     final fullMs = <int>[], selectedMs = <int>[];
     final counts = <String, int>{};
+    TestResults? complete;
     void measure(bool subset) {
-      final result = suite(root, subset ? some : []);
+      final (result, ms) = suite(root, subset ? some : []);
       final name = subset ? 'selected' : 'full';
-      final count = result['passed'] as int;
-      if (jsonEncode(result['files']) != jsonEncode(subset ? some : all) ||
-          (fixture['passed'] as Json)[name] != count) {
-        throw StateError('$result');
-      }
-      counts[name] = count;
-      (subset ? selectedMs : fullMs).add(result['ms'] as int);
+      if (!subset) complete ??= result;
+      result.verify(
+        complete!,
+        subset ? some : all,
+        (fixture['passed'] as Json)[name] as int,
+      );
+      counts[name] = result.passed;
+      (subset ? selectedMs : fullMs).add(ms);
     }
 
     for (var i = 0; i < repetitions; i++) {
@@ -357,7 +351,7 @@ void main() {
       measure(false);
       if (subset && i.isEven) measure(true);
     }
-    final times = measureRuns(root, options, plans, counts);
+    final times = measureRuns(root, options, plans, counts, full: complete);
     final row = <String, dynamic>{
       'repo': repo,
       'lock': p.relative(lock.path, from: dir),
@@ -392,16 +386,34 @@ void main() {
         defect.verify(broken, pinned, files(pinned));
         defect.verify(plan(root, exclusions(ignore)), pinned, files(pinned));
         defect.verify(plan(root, [isolated]), reference, all);
-        final full = suite(root, [], broken: true);
-        final subset = suite(root, selected, broken: true);
+        final (full, fullTime) = suite(root, [], broken: true);
+        final (subset, subsetTime) = suite(root, selected, broken: true);
         final failures = (regression['full'] as Json)['failed'];
-        if (jsonEncode(full['failed']) != jsonEncode(failures) ||
-            jsonEncode(subset['failed']) != jsonEncode(failures) ||
-            jsonEncode(full['files']) != jsonEncode(all) ||
-            jsonEncode(subset['files']) != jsonEncode(selected)) {
-          throw StateError('$full $subset');
+        for (final (key, name, direct, expected, paths) in [
+          ('default', 'full', full, reference, all),
+          ('combined', 'selected', subset, pinned, selected),
+        ]) {
+          final count = (regression[name] as Json)['passed'] as int;
+          direct.verify(full, paths, count);
+          if (jsonEncode(direct.sortedFailures) != jsonEncode(failures)) {
+            throw StateError('Unexpected $name failures: ${direct.failures}');
+          }
+          final result = _run(root, options[key]!, broken: true);
+          defect.verify(_runPlan(result), expected, paths);
+          final actual = readTestResults(root, result, passes: false);
+          actual.verify(full, paths, count);
+          if (actual.exitCode != direct.exitCode ||
+              jsonEncode(actual.sortedFailures) != jsonEncode(failures)) {
+            throw StateError(
+              'Unexpected $key run: ${actual.exitCode} ${actual.failures}',
+            );
+          }
         }
-        row['regression'] = {'plan': broken, 'full': full, 'selected': subset};
+        row['regression'] = {
+          'plan': broken,
+          'full': full.report(fullTime),
+          'selected': subset.report(subsetTime),
+        };
       } finally {
         git(['restore', '--worktree', path]);
       }

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'test_results.dart';
+
 const repetitions = 5;
 const historyLength = 10;
 
@@ -174,19 +176,11 @@ Future<({Map<String, dynamic> plan, double ms})> select(
   return (plan: {...plan, ...package}, ms: median(times));
 }
 
-typedef _Outcome = ({
-  String file,
-  String name,
-  int? line,
-  int? column,
-  String status,
-});
-
 typedef TestRun = ({
   double ms,
   Set<String> failures,
   Map<String, List<String>> loadErrors,
-  Map<_Outcome, int> outcomes,
+  Map<TestOutcome, int> outcomes,
 });
 
 Future<TestRun> runTests(
@@ -205,82 +199,24 @@ Future<TestRun> runTests(
     ...paths,
   ], root);
   final ms = watch.elapsedMicroseconds / 1000;
-  final suites = <int, String>{};
-  final tests = <int, Map<String, dynamic>>{};
-  final failures = <String>{};
-  final errors = <int, List<String>>{};
-  final loadErrors = <String, List<String>>{};
-  final outcomes = <_Outcome, int>{};
-  bool? success;
-  for (final line in const LineSplitter().convert(result.stdout as String)) {
-    if (!line.startsWith('{')) continue;
-    final event = jsonDecode(line) as Map<String, dynamic>;
-    switch (event['type']) {
-      case 'suite':
-        final suite = event['suite'] as Map<String, dynamic>;
-        final path = p.join(root, suite['path'] as String);
-        suites[suite['id'] as int] = p.posix.joinAll(
-          p.split(p.relative(path, from: root)),
-        );
-      case 'testStart':
-        final test = event['test'] as Map<String, dynamic>;
-        tests[test['id'] as int] = test;
-      case 'error':
-        (errors[event['testID'] as int] ??= []).add(event['error'] as String);
-      case 'testDone':
-        final id = event['testID'] as int;
-        final test = tests.remove(id)!;
-        final file = suites[test['suiteID']]!;
-        final name = test['name'] as String;
-        final identity = '$file: $name';
-        final messages = errors.remove(id);
-        final status = event['result'] as String;
-        if (status != 'success') {
-          if (name.startsWith('loading ')) {
-            if (!allowLoadFailures || messages == null) {
-              throw StateError('Test suite failed to load: $identity');
-            }
-            loadErrors[identity] = messages;
-          }
-          if (name == '(setUpAll)' || name == '(tearDownAll)') {
-            throw StateError('Suite setup or teardown failed: $identity');
-          }
-          failures.add(identity);
-        } else if (messages != null) {
-          throw StateError('Inconsistent or retried test: $identity');
-        }
-        if (event['hidden'] == true) continue;
-        final outcome = (
-          file: file,
-          name: name,
-          line: (test['root_line'] ?? test['line']) as int?,
-          column: (test['root_column'] ?? test['column']) as int?,
-          status: event['skipped'] == true ? 'skipped' : status,
-        );
-        outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
-      case 'done':
-        success = event['success'] as bool?;
-    }
-  }
-  final ran = suites.values.toSet();
-  if (success == null ||
-      errors.isNotEmpty ||
-      (passes != null && success != passes) ||
-      tests.isNotEmpty ||
-      ran.length != files ||
-      !ran.containsAll(paths) ||
-      success != (result.exitCode == 0) ||
-      success != failures.isEmpty) {
+  final report = readTestResults(
+    root,
+    result,
+    passes: passes,
+    allowLoadFailures: allowLoadFailures,
+  );
+  final ran = report.files.toSet();
+  if (ran.length != files || !ran.containsAll(paths)) {
     throw StateError(
-      '$root: exit ${result.exitCode}, ${ran.length}/$files files, '
-      'failures $failures\n${result.stderr}',
+      '$root: exit ${result.exitCode}, expected $files files including $paths, '
+      'got $ran, failures ${report.failures}\n${result.stderr}',
     );
   }
   return (
     ms: ms,
-    failures: failures,
-    loadErrors: loadErrors,
-    outcomes: outcomes,
+    failures: report.failures.toSet(),
+    loadErrors: report.loadErrors,
+    outcomes: report.outcomes,
   );
 }
 
@@ -350,15 +286,7 @@ Future<Map<String, Object?>> compare(
           'Missing failures: ${full.difference(subset)}; selected only: ${subset.difference(full)}',
         );
       }
-      for (final test in {...suite.outcomes.keys, ...selection.outcomes.keys}) {
-        if (actual.contains(test.file) &&
-            suite.outcomes[test] != selection.outcomes[test]) {
-          throw StateError(
-            'Different outcomes for $test: full ${suite.outcomes[test] ?? 0}, '
-            'selected ${selection.outcomes[test] ?? 0}',
-          );
-        }
-      }
+      verifyOutcomes(suite.outcomes, selection.outcomes, actual);
     }
     if (expected != null &&
         (actual.difference(expected).isNotEmpty ||

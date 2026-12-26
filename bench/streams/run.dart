@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../run.dart' hide main, selector;
+import '../test_results.dart' show verifyOutcomes;
 
 const streamTypes = ['broadcast', 'single subscription'];
 
@@ -96,6 +97,7 @@ Future<void> main(List<String> args) async {
         for (final key in ['full', ...binaries.keys]) key: <double>[],
       };
       for (var i = 0; i < repetitions; i++) {
+        final round = <String, TestRun>{};
         for (final key
             in i.isEven ? times.keys : times.keys.toList().reversed) {
           final watch = Stopwatch()..start();
@@ -168,6 +170,14 @@ Future<void> main(List<String> args) async {
             }
           }
           times[key]!.add(result.ms);
+          round[key] = result;
+        }
+        for (final key in binaries.keys) {
+          verifyOutcomes(
+            round['full']!.outcomes,
+            round[key]!.outcomes,
+            groups[key]!.toSet(),
+          );
         }
       }
       stdout.writeln(
