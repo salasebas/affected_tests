@@ -204,44 +204,18 @@ Future<void> main(List<String> arguments) async {
   }
 }
 
-bool _hasUnmatchableAlternative(String pattern) {
-  final literals = RegExp(r'(?:\\.|\[(?:\\.|[^\]])*\]|[^/{},.])+');
-  final braces = RegExp(r'\{([^{}]*)\}');
-  final names = RegExp(r'[x.]*x[x.]*|\.{3,}');
-  final unescaped = pattern.replaceAllMapped(
-    RegExp(r'\\(.)'),
-    (match) => const ['/', '.'].contains(match[1]) ? match[1]! : match[0]!,
-  );
-  var shapes = {unescaped.replaceAll(literals, 'x')};
-  while (shapes.any(braces.hasMatch)) {
-    shapes = {
-      for (final shape in shapes)
-        for (final option in braces.firstMatch(shape)![1]!.split(','))
-          shape.replaceFirst(braces, option).replaceAll(names, 'x'),
-    };
-  }
-  return shapes.any(
-    (shape) => shape.split('/').any(const ['', '.', '..'].contains),
-  );
-}
-
 Glob _parsePattern(String option, String pattern) {
+  if (pattern.startsWith(RegExp(r'\.?/')) || pattern.endsWith('/')) {
+    throw FormatException(
+      "Invalid --$option '$pattern': match files by their path from the repository root.",
+    );
+  }
   try {
-    final glob = Glob(
+    return Glob(
       pattern,
       context: p.Context(style: p.Style.posix, current: '/'),
     );
-    if (_hasUnmatchableAlternative(pattern)) {
-      throw const FormatException(
-        "use repository-relative paths without empty, '.' or '..' segments.",
-      );
-    }
-    return glob..matches('');
   } on FormatException catch (error) {
     throw FormatException("Invalid --$option '$pattern': ${error.message}");
-  } on StateError {
-    throw FormatException(
-      "Invalid --$option '$pattern': leading braces cannot contain an empty alternative.",
-    );
   }
 }

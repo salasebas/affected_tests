@@ -5,7 +5,6 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
-import 'ignored_files.dart';
 import 'package_scope.dart';
 import 'source_graph.dart';
 import 'test_directory.dart';
@@ -129,27 +128,7 @@ Future<Map<String, Object>> _selectWorkspace(
         .addAll(packageOtherTests[name]!);
   }
   final changes = await pendingChanges;
-  final ignored = await ignoredFiles(
-    patterns: ignorePatterns,
-    changes: changes,
-    packageRoots: {
-      for (final package in packages) package.root,
-      for (final graph in graphs.values)
-        ...graph.dependencyRoots.where(
-          (root) =>
-              p.equals(changes.repository, root) ||
-              p.isWithin(changes.repository, root),
-        ),
-    },
-    sources: graphs.values.expand(
-      (graph) => [
-        ...graph.dependents.keys,
-        ...graph.missingAlternatives,
-        ...graph.dependencyManifests,
-      ],
-    ),
-    resolutionRoots: scope.resolutionRoots,
-  );
+  final ignored = changes.matching(ignorePatterns);
   String? separateResolution() {
     for (final outer in packages) {
       final directory = p.join(outer.root, testDirectory.name);
@@ -168,7 +147,7 @@ Future<Map<String, Object>> _selectWorkspace(
   final changed = changes.paths;
   final sources = <String>[];
   var reason =
-      changes.fullReason(fullOn, ignored) ??
+      changes.fullReason(fullOn) ??
       (scope.problems.isNotEmpty ? scope.problems.first : null) ??
       separateResolution() ??
       (packages
@@ -253,7 +232,7 @@ Future<Map<String, Object>> _selectWorkspace(
   return {
     'mode': reason == null ? 'selected' : 'full',
     'reason':
-        reason ?? selectedReason(changed, ignored, selected, testDirectory),
+        reason ?? changes.selectedReason(ignored, selected, testDirectory.name),
     'base': changes.base,
     'head': changes.head,
     'changed_files': changed,

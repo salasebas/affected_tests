@@ -17,9 +17,6 @@ class SourceGraph {
   final tests = <String>{};
   final otherTests = <String>{};
   final testRoots = <String, String>{};
-  final dependencyRoots = <String>{};
-  final dependencyManifests = <String>{};
-  final missingAlternatives = <String>{};
   final problems = <String>[];
   final parts = <String>{};
   final partOwners = <String, Set<String>>{};
@@ -206,7 +203,6 @@ class SourceGraph {
             );
             continue;
           }
-          graph.dependencyRoots.add(packageRoot);
           final library = Directory.fromUri(
             sourceConfig[package.name]!.packageUriRoot,
           );
@@ -220,7 +216,6 @@ class SourceGraph {
             );
           }
         }
-        graph.dependencyManifests.add(p.join(packageRoot, 'pubspec.yaml'));
         final dependency = await readManifest(packageRoot);
         if (dependency['name'] != package.name) {
           throw FormatException(
@@ -249,7 +244,6 @@ class SourceGraph {
     final external = localRoots == null
         ? null
         : await ExternalPackages.read(sourceConfig, roots);
-    graph.dependencyManifests.addAll(external?.manifests ?? const []);
     String key(String path) => localRoots == null
         ? p.relative(path, from: root).split(p.separator).join('/')
         : path;
@@ -321,17 +315,12 @@ class SourceGraph {
     }
     final pending = files.keys.toList();
     final packageRoots = <String, String>{};
-    String? recordPackageRoot(Uri target) {
+    String? packageRootOf(Uri target) {
       final package = sourceConfig.packageOf(target);
       if (package == null || package.root.scheme != 'file') return null;
-      final root = packageRoots[package.name] ??= Directory.fromUri(
+      return packageRoots[package.name] ??= Directory.fromUri(
         package.root,
       ).resolveSymbolicLinksSync();
-      graph.dependencyRoots.add(root);
-      if (external != null && external.isUnrelated(package.name)) {
-        graph.dependencyRoots.addAll(external.dependencyRoots(package.name));
-      }
-      return root;
     }
 
     final existing = <Uri, bool>{};
@@ -373,7 +362,7 @@ class SourceGraph {
       }
       final path = key(resolvedPath);
       if (files.containsKey(path)) return path;
-      final targetRoot = recordPackageRoot(target);
+      final targetRoot = packageRootOf(target);
       if (localRoots != null &&
           targetRoot != null &&
           !roots.any((root) => p.equals(root, targetRoot)) &&
@@ -442,22 +431,15 @@ class SourceGraph {
           targets.add(sourceConfig.resolve(packageSource.resolveUri(uri))!);
         }
       }
-      targets.forEach(recordPackageRoot);
-      final missing = targets
-          .where((target) => target.scheme != 'file' || !exists(target))
-          .toSet();
-      targets.removeAll(missing);
+      targets.removeWhere(
+        (target) => target.scheme != 'file' || !exists(target),
+      );
       if (targets.isEmpty) {
         graph.sourceProblems
             .putIfAbsent(from, () => [])
             .add('Unresolved import in $from: $value.');
         return {};
       }
-      graph.missingAlternatives.addAll(
-        missing
-            .where((target) => target.scheme == 'file')
-            .map((target) => target.toFilePath()),
-      );
       return {for (final target in targets) ?include(from, value, target)};
     }
 

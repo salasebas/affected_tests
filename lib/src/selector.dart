@@ -4,7 +4,6 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
-import 'ignored_files.dart';
 import 'package_scope.dart' show slash;
 import 'source_graph.dart';
 import 'test_directory.dart';
@@ -50,21 +49,7 @@ Future<Map<String, Object>> _selectPlan(
   testDirectory = await testDirectory.forPackages([directory]);
   final graph = await SourceGraph.build(directory, repository, testDirectory);
   final changes = await pendingChanges;
-  final ignored = await ignoredFiles(
-    patterns: ignorePatterns,
-    changes: changes,
-    packageRoots: {
-      directory,
-      ...graph.dependencyRoots.where(
-        (root) => p.isWithin(changes.repository, root),
-      ),
-    },
-    sources: [
-      ...graph.dependents.keys.map((path) => p.join(directory, path)),
-      ...graph.missingAlternatives,
-      ...graph.dependencyManifests,
-    ],
-  );
+  final ignored = changes.matching(ignorePatterns);
   final changed = changes.paths;
   final allTests = graph.tests.toList()..sort();
   Map<String, Object> plan(String mode, String reason, List<String> tests) => {
@@ -77,7 +62,7 @@ Future<Map<String, Object>> _selectPlan(
     'tests': tests,
     'total_tests': allTests.length,
   };
-  final fullReason = changes.fullReason(fullOn, ignored);
+  final fullReason = changes.fullReason(fullOn);
   if (fullReason != null) return plan('full', fullReason, allTests);
   if (graph.problems.isNotEmpty) {
     return plan('full', graph.problems.first, allTests);
@@ -124,7 +109,7 @@ Future<Map<String, Object>> _selectPlan(
   return {
     ...plan(
       'selected',
-      selectedReason(changed, ignored, affected, testDirectory),
+      changes.selectedReason(ignored, affected, testDirectory.name),
       selected,
     ),
     if (explain)

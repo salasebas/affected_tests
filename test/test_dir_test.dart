@@ -264,45 +264,9 @@ void main() {
         'lib/leaf.dart',
       ],
     });
-    final protected = await repo.call([
-      'select',
-      '--base',
-      'baseline',
-      '--test-dir',
-      'integration_test',
-      '--ignore',
-      'integration_test/**',
-    ]);
-    expect(protected.exitCode, 65);
-    expect(protected.stdout, isEmpty);
-    expect(protected.stderr, contains('protected input'));
+    final ignored = await integrationPlan(['--ignore', 'integration_test/**']);
+    expect(ignored['tests'], ['integration_test/helper_test.dart']);
   });
-
-  test(
-    '--ignore protects sources that a link in the directory leads to',
-    () async {
-      await integrationTests();
-      await repo.write('shared/linked.dart', '');
-      await Link(
-        p.join(repo.path, 'integration_test/shared'),
-      ).create('../shared');
-      await baseline();
-      await repo.write('shared/linked.dart', 'int changed = 1;');
-      final result = await repo.call([
-        'select',
-        '--base',
-        'baseline',
-        '--test-dir',
-        'integration_test',
-        '--ignore',
-        'shared/**',
-      ]);
-      expect(result.exitCode, 65);
-      expect(result.stdout, isEmpty);
-      expect(result.stderr, contains('protected input: shared/linked.dart'));
-    },
-    testOn: '!windows',
-  );
 
   test('--workspace skips packages without the directory', () async {
     await integrationTests();
