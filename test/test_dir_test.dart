@@ -234,20 +234,6 @@ void main() {
         expect(result.stdout, isEmpty);
       }
     }
-    final timed = await repo.call([
-      'run',
-      '--base',
-      'baseline',
-      '--test-dir',
-      'integration_test',
-      '--timings',
-      'timings.json',
-      '--',
-      'flutter',
-      'test',
-    ]);
-    expect(timed.exitCode, 64);
-    expect(timed.stderr, contains('--timings supports only --test-dir test'));
   });
 
   test('--ignore and --explain follow the selected directory', () async {

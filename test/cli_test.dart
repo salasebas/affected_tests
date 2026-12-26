@@ -475,40 +475,6 @@ void main() {
       ['run', '--base', 'baseline'],
       ['select', '--base', 'baseline', '--', 'dart'],
       ['run', '--base', 'baseline', '--explain', '--', 'dart'],
-      ['run', '--base', 'baseline', '--shards', '2', '--', 'dart', 'test'],
-      [
-        'run',
-        '--base',
-        'baseline',
-        '--timings',
-        'x',
-        '--concurrency',
-        '0',
-        '--',
-        'dart',
-        'test',
-      ],
-      ['select', '--base', 'baseline', '--timings', 'x'],
-      for (final option in [
-        '--concurrency=8',
-        '-j8',
-        '--total-shards=2',
-        '--shard-index=0',
-        '--file-reporter=json:x',
-        'test/other_test.dart',
-        'json',
-      ])
-        [
-          'run',
-          '--base',
-          'baseline',
-          '--timings',
-          'x',
-          '--',
-          'dart',
-          'test',
-          option,
-        ],
     ]) {
       expect((await repo.call(args)).exitCode, 64, reason: '$args');
     }

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/args.dart';
-import 'package:affected_tests/src/execution.dart';
 import 'package:affected_tests/src/selector.dart';
 import 'package:affected_tests/src/test_directory.dart';
 import 'package:affected_tests/src/workspace.dart';
@@ -54,21 +53,6 @@ Future<void> main(List<String> arguments) async {
       help:
           'Exclude matching repository-relative paths from selection. Use only for files that cannot affect the tests. Repeatable.',
     )
-    ..addOption(
-      'timings',
-      help:
-          'Opt in to timing history at this package-relative or absolute path.',
-    )
-    ..addOption(
-      'shards',
-      defaultsTo: '1',
-      help: 'Maximum runner processes for a timed run.',
-    )
-    ..addOption(
-      'concurrency',
-      defaultsTo: '1',
-      help: 'Total suite concurrency budget across timed workers.',
-    )
     ..addFlag(
       'allow-full',
       negatable: false,
@@ -101,25 +85,6 @@ Future<void> main(List<String> arguments) async {
     final testCommand = separator < 0
         ? <String>[]
         : arguments.sublist(separator + 1);
-    final timings = options.option('timings');
-    final shards = int.tryParse(options.option('shards')!);
-    final concurrency = int.tryParse(options.option('concurrency')!);
-    final scheduling =
-        timings != null ||
-        options.wasParsed('shards') ||
-        options.wasParsed('concurrency');
-    if (scheduling &&
-        (command != 'run' ||
-            timings == null ||
-            timings.isEmpty ||
-            shards == null ||
-            shards < 1 ||
-            concurrency == null ||
-            concurrency < 1)) {
-      throw const FormatException(
-        'Timed execution requires run --timings <file>, with positive --shards and --concurrency.',
-      );
-    }
     if (base == null ||
         base.isEmpty ||
         options.rest.isNotEmpty ||
@@ -135,17 +100,10 @@ Future<void> main(List<String> arguments) async {
       throw const FormatException('--explain requires select.');
     }
     final workspace = options.flag('workspace');
-    if ((!workspace && options.multiOption('package').isNotEmpty) ||
-        (workspace && scheduling)) {
-      throw const FormatException(
-        '--package requires --workspace; workspace timing is not supported.',
-      );
+    if (!workspace && options.multiOption('package').isNotEmpty) {
+      throw const FormatException('--package requires --workspace.');
     }
     final testDirectory = TestDirectory(options.option('test-dir')!);
-    if (scheduling && !testDirectory.isStandard) {
-      throw const FormatException('--timings supports only --test-dir test.');
-    }
-    if (scheduling) validateTimedCommand(testCommand, shards!);
     List<Glob> globs(String option) => [
       for (final pattern in options.multiOption(option))
         _parsePattern(option, pattern),
@@ -183,11 +141,9 @@ Future<void> main(List<String> arguments) async {
       return;
     }
     stderr.writeln(jsonEncode(plan));
-    if (plan['mode'] == 'full' && (scheduling || !options.flag('allow-full'))) {
+    if (plan['mode'] == 'full' && !options.flag('allow-full')) {
       stderr.writeln(
-        scheduling
-            ? 'Timed execution requires a selected plan. Run a full plan without --timings. No tests were launched.'
-            : 'Full suite requires --allow-full. No tests were launched.',
+        'Full suite requires --allow-full. No tests were launched.',
       );
       exitCode = 65;
       return;
@@ -198,17 +154,6 @@ Future<void> main(List<String> arguments) async {
     }
     final tests = plan['tests']! as List<String>;
     if (plan['mode'] == 'selected' && tests.isEmpty) return;
-    if (scheduling) {
-      exitCode = await runTimedTests(
-        root: root,
-        command: testCommand,
-        tests: tests,
-        timingsPath: timings!,
-        shards: shards!,
-        concurrency: concurrency!,
-      );
-      return;
-    }
     final process = await Process.start(
       testCommand.first,
       [

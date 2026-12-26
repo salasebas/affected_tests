@@ -60,8 +60,7 @@ that Git doesn't ignore.
 For path dependencies or Dart workspaces, resolve all packages and use
 `--workspace`. Without it, you get a `full` plan.
 
-Run `affected_tests --help` for all options. If you use `--timings`, keep its
-file out of Git. It stores your test command, including any secret in it.
+Run `affected_tests --help` for all options.
 
 ## GitHub Action
 
