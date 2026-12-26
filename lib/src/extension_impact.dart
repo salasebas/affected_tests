@@ -136,9 +136,6 @@ MethodDeclaration? _changedMember(
         before.substring(previous.body.end) != current.substring(body.end)) {
       continue;
     }
-    for (var token = unit.beginToken; !token.isEof; token = token.next!) {
-      if (token != method.name && token.lexeme == name) return null;
-    }
     return method;
   }
   return null;

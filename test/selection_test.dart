@@ -19,7 +19,8 @@ extension Filter on Stream<int> {
     }
   }
 
-  Stream<int> positive() => where((n) => n > 0);
+  Stream<int> positive() => _above(0);
+  Stream<int> _above(int limit) => where((n) => n > limit);
 }
 ''';
     const barrel = "import 'package:fixture/barrel.dart';";
@@ -55,6 +56,14 @@ extension Filter on Stream<int> {
     final package = (plan['packages'] as List).single as Map;
     expect(package['tests'], callers);
     expect((package['explanations'] as Map).keys, unorderedEquals(callers));
+
+    await repo.write(
+      'lib/leaf.dart',
+      source.replaceFirst('> limit', '>= limit'),
+    );
+    expect(await repo.selected(['--check-extensions']), {
+      '.': ['test/launch_test.dart', 'test/other_test.dart'],
+    });
 
     await repo.write(
       'lib/leaf.dart',
