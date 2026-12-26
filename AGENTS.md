@@ -11,9 +11,15 @@
 
 ## Preserve selection safety
 
-- Prefer running extra tests over missing an affected test. Unsupported or
-  unmapped inputs require a `full` plan. Invalid history, source, or metadata
-  must fail without a plan. An empty `selected` plan means no
+- Prefer running extra tests over missing an affected test when the input occurs
+  in real use. Before adding a guard, special case, or fallback, find evidence of
+  that use and link it in the PR: a public project that has the input, a documented
+  Dart, Flutter, Git, or CI workflow that produces it, or a report from someone who
+  hit it while using the tool. A reproduction built to find an edge case shows that the bug exists,
+  not that it matters. Without evidence, leave the code as it is and report the
+  case with what you searched.
+- Unsupported or unmapped inputs require a `full` plan. Invalid history, source,
+  or metadata must fail without a plan. An empty `selected` plan means no
   changed files, only files that the caller's `--ignore` patterns match, or only
   sources that tests outside `--test-dir` reach.
   Those patterns must never match a file that `lib/src/ignored_files.dart`
