@@ -1,0 +1,599 @@
+{
+  "project": "appflowy_editor",
+  "revision": "01eccc6ee36bd07698bd80915289fe7070478cd2",
+  "lock_sha256": "6bab303edc24dc75bad773ea8c507cb66943c62feeb6bbc49e0f4fbd441dc3ec",
+  "baseline": "f62fa2b5c738ce3552f3dd42d05134832f159381",
+  "selector": "89079f912f272a0f3c4b09834f52b35407bf828d",
+  "production_git_objects": {
+    "baseline": {
+      "bin": "207c5bf40b054056bc3c9f0caaf5429d66c84286",
+      "lib": "f0d2e89a38760780e876ee427814e358c96888bb",
+      "pubspec.yaml": "11b51b72d07059e6671470d169a12885229640ba"
+    },
+    "final": {
+      "bin": "070a6f6e590cd2793a40022ad264a881ce9fdece",
+      "lib": "ec55c8444334dd2c8e824094f3b96fc9baaab647",
+      "pubspec.yaml": "eadb97849d8d05ea68b49014fdf5855f5d29e152"
+    }
+  },
+  "executable_sha256": {
+    "baseline": "62a6611814b28af3b6419ec230959fe060838ba6bab428086b26dea708508278",
+    "final": "1e9ee5fdfc28c485a9303ba8655e28b94c2cd0d6d214542d9bc8302dda5b957c"
+  },
+  "dart": "3.14.0 (stable) (Wed Nov 4 16:28:39 2026 -0800) on \"macos_arm64\"",
+  "flutter": "3.50.0",
+  "framework_revision": "ab2912035e160d9cad6306df307576da6128ebdb",
+  "method": {
+    "source": "If the final commit is unavailable, use HEAD only when git ls-tree HEAD -- bin lib pubspec.yaml matches all three final Git object IDs.",
+    "selection": "Both A (baseline) and B (final) use --check-extensions without --explain. The separate flag checks only measure planning.",
+    "order": "Run the clean suite, the test edit, and the toolbar edit. Alternate the first mutation each round, starting with the regression. Run each full reference once before that mutation's first pair.",
+    "runner": [
+      "flutter",
+      "test",
+      "--no-pub",
+      "-j",
+      "4",
+      "--reporter=json"
+    ],
+    "estimated_ms": "Median of five fresh selector processes plus that run's Flutter time.",
+    "direct_ms": "Elapsed from the fifth selector launch through Flutter exit, including plan validation. The first four samples lie outside this interval.",
+    "savings": "Subtract B from A within each pair. Extra selector time is B minus A. Positive savings favor B. Summarize the six paired differences per edit by their minimum, median, and maximum.",
+    "full": "Full runs omit selection. Each mutation has a single full observation. All six differences from full use that same reference.",
+    "coverage": "Compare each visible occurrence by file, exact name, line, column, and outcome against its full run. Check the identities and multiplicities against the clean suite.",
+    "results_json": "The single-pair AppFlowy rows use the first round of the final selector, chosen before measurement.",
+    "load": "Other processes shared the 18 logical CPUs. The results include the slowdown in regression round 5."
+  },
+  "flutter_runs": {
+    "launched": 33,
+    "accepted": 31,
+    "paired": 24,
+    "full": 5,
+    "selected_controls": 2
+  },
+  "coverage": {
+    "full": {
+      "files": 196,
+      "visible": 948
+    },
+    "baseline": {
+      "files": 179,
+      "visible": 894
+    },
+    "final": {
+      "files": 104,
+      "visible": 496
+    },
+    "files_with_failures_across_edits": 21,
+    "extra_files": 83
+  },
+  "controls": {
+    "clean_ms": 50131.382,
+    "test edit": {
+      "full_ms": 56561.493,
+      "selector_samples_ms": [58.123, 55.801, 56.573, 56.141, 56.539],
+      "runner_ms": 2055.149,
+      "estimated_ms": 2111.688,
+      "direct_ms": 2223.395
+    },
+    "leaf": {
+      "full_ms": 68400.774,
+      "selector_samples_ms": [64.158, 59.389, 58.431, 58.385, 60.535],
+      "runner_ms": 2414.337,
+      "estimated_ms": 2473.726,
+      "direct_ms": 2586.81
+    }
+  },
+  "comparisons": [
+    {
+      "case": "regression",
+      "expected_failures": 15,
+      "full_ms": 55546.652,
+      "summary": {
+        "baseline": {
+          "selector_ms": {"min": 1529.05, "median": 1629.111, "max": 1836.462},
+          "runner_ms": {"min": 45279.243, "median": 48906.1365, "max": 58474.626},
+          "estimated_ms": {"min": 46936.081, "median": 50554.815, "max": 60149.932},
+          "direct_ms": {"min": 47017.866, "median": 50594.3015, "max": 60192.679}
+        },
+        "final": {
+          "selector_ms": {"min": 4558.968, "median": 4943.6625, "max": 7423.991},
+          "runner_ms": {"min": 32912.8, "median": 34948.246, "max": 52504.526},
+          "estimated_ms": {"min": 37704.25, "median": 39775.6675, "max": 58989.695},
+          "direct_ms": {"min": 37554.19, "median": 39846.968, "max": 58549.863}
+        },
+        "extra_selector_ms": {"min": 2722.506, "median": 3391.393, "max": 5748.685},
+        "runner_saved_ms": {"min": -1202.208, "median": 12428.8845, "max": 16744.998},
+        "estimated_saved_ms": {"min": -5919.07, "median": 8624.9645, "max": 13224.612},
+        "direct_saved_ms": {"min": -5424.256, "median": 8507.5155, "max": 13304.414},
+        "direct_full_minus_final_ms": {"min": -3003.211, "median": 15699.684, "max": 17992.462},
+        "estimated_full_minus_final_ms": {"min": -3443.043, "median": 15770.9845, "max": 17842.402},
+        "runner_saving_exceeds_selector_cost_count": 5,
+        "direct_faster_count": 5
+      },
+      "pairs": [
+        {
+          "round": 1,
+          "order": "AB",
+          "baseline": {
+            "selector_samples_ms": [2469.436, 1836.462, 1811.368, 2293.75, 1771.386],
+            "runner_ms": 45279.243,
+            "estimated_ms": 47115.705,
+            "direct_ms": 47113.672
+          },
+          "final": {
+            "selector_samples_ms": [4558.968, 4659.141, 4552.129, 4531.66, 4618.816],
+            "runner_ms": 34011.138,
+            "estimated_ms": 38570.106,
+            "direct_ms": 38740.795
+          },
+          "extra_selector_ms": 2722.506,
+          "runner_saved_ms": 11268.105,
+          "estimated_saved_ms": 8545.599,
+          "direct_saved_ms": 8372.877
+        },
+        {
+          "round": 2,
+          "order": "BA",
+          "baseline": {
+            "selector_samples_ms": [1576.735, 1582.916, 1603.329, 1553.553, 1609.17],
+            "runner_ms": 45353.165,
+            "estimated_ms": 46936.081,
+            "direct_ms": 47017.866
+          },
+          "final": {
+            "selector_samples_ms": [4589.975, 4557.685, 4536.435, 4576.098, 4607.759],
+            "runner_ms": 33655.653,
+            "estimated_ms": 38231.751,
+            "direct_ms": 38375.712
+          },
+          "extra_selector_ms": 2993.182,
+          "runner_saved_ms": 11697.512,
+          "estimated_saved_ms": 8704.33,
+          "direct_saved_ms": 8642.154
+        },
+        {
+          "round": 3,
+          "order": "AB",
+          "baseline": {
+            "selector_samples_ms": [1597.097, 1498.497, 1529.05, 1542.678, 1490.97],
+            "runner_ms": 46509.955,
+            "estimated_ms": 48039.005,
+            "direct_ms": 48062.996
+          },
+          "final": {
+            "selector_samples_ms": [4840.001, 5104.203, 4791.45, 4670.272, 4531.399],
+            "runner_ms": 32912.8,
+            "estimated_ms": 37704.25,
+            "direct_ms": 37554.19
+          },
+          "extra_selector_ms": 3262.4,
+          "runner_saved_ms": 13597.155,
+          "estimated_saved_ms": 10334.755,
+          "direct_saved_ms": 10508.806
+        },
+        {
+          "round": 4,
+          "order": "BA",
+          "baseline": {
+            "selector_samples_ms": [1685.998, 1684.511, 1575.489, 1567.57, 1564.513],
+            "runner_ms": 52630.352,
+            "estimated_ms": 54205.841,
+            "direct_ms": 54257.555
+          },
+          "final": {
+            "selector_samples_ms": [5190.428, 5095.875, 5122.415, 4652.33, 4955.961],
+            "runner_ms": 35885.354,
+            "estimated_ms": 40981.229,
+            "direct_ms": 40953.141
+          },
+          "extra_selector_ms": 3520.386,
+          "runner_saved_ms": 16744.998,
+          "estimated_saved_ms": 13224.612,
+          "direct_saved_ms": 13304.414
+        },
+        {
+          "round": 5,
+          "order": "AB",
+          "baseline": {
+            "selector_samples_ms": [1824.726, 1717.375, 1734.324, 1857.177, 1768.307],
+            "runner_ms": 51302.318,
+            "estimated_ms": 53070.625,
+            "direct_ms": 53125.607
+          },
+          "final": {
+            "selector_samples_ms": [6485.169, 6140.998, 6815.081, 6900.663, 5933.372],
+            "runner_ms": 52504.526,
+            "estimated_ms": 58989.695,
+            "direct_ms": 58549.863
+          },
+          "extra_selector_ms": 4716.862,
+          "runner_saved_ms": -1202.208,
+          "estimated_saved_ms": -5919.07,
+          "direct_saved_ms": -5424.256
+        },
+        {
+          "round": 6,
+          "order": "BA",
+          "baseline": {
+            "selector_samples_ms": [1730.756, 1615.402, 1676.044, 1675.306, 1661.9],
+            "runner_ms": 58474.626,
+            "estimated_ms": 60149.932,
+            "direct_ms": 60192.679
+          },
+          "final": {
+            "selector_samples_ms": [10272.915, 6705.321, 7423.991, 5816.916, 8133.316],
+            "runner_ms": 45314.369,
+            "estimated_ms": 52738.36,
+            "direct_ms": 53576.267
+          },
+          "extra_selector_ms": 5748.685,
+          "runner_saved_ms": 13160.257,
+          "estimated_saved_ms": 7411.572,
+          "direct_saved_ms": 6616.412
+        }
+      ]
+    },
+    {
+      "case": "next throws",
+      "expected_failures": 47,
+      "full_ms": 47521.554,
+      "summary": {
+        "baseline": {
+          "selector_ms": {"min": 1549.204, "median": 1657.236, "max": 2655.171},
+          "runner_ms": {"min": 44131.959, "median": 46104.459, "max": 74584.022},
+          "estimated_ms": {"min": 45774.814, "median": 47836.2155, "max": 77239.193},
+          "direct_ms": {"min": 45824.335, "median": 47900.265, "max": 76745.292}
+        },
+        "final": {
+          "selector_ms": {"min": 4590.79, "median": 4866.142, "max": 7632.887},
+          "runner_ms": {"min": 32035.663, "median": 36820.185, "max": 56589.514},
+          "estimated_ms": {"min": 36626.453, "median": 41686.327, "max": 64222.401},
+          "direct_ms": {"min": 36738.796, "median": 41782.695, "max": 63759.746}
+        },
+        "extra_selector_ms": {"min": 2825.187, "median": 3242.585, "max": 4977.716},
+        "runner_saved_ms": {"min": 7231.512, "median": 11810.623, "max": 25203.277},
+        "estimated_saved_ms": {"min": 3787.928, "median": 8877.2365, "max": 20529.051},
+        "direct_saved_ms": {"min": 3834.776, "median": 8772.7455, "max": 21160.412},
+        "direct_full_minus_final_ms": {"min": -16238.192, "median": 5738.859, "max": 10782.758},
+        "estimated_full_minus_final_ms": {"min": -16700.847, "median": 5835.227, "max": 10895.101},
+        "runner_saving_exceeds_selector_cost_count": 6,
+        "direct_faster_count": 6
+      },
+      "pairs": [
+        {
+          "round": 1,
+          "order": "AB",
+          "baseline": {
+            "selector_samples_ms": [1822.028, 1859.537, 1790.315, 1827.124, 1825.904],
+            "runner_ms": 45119.171,
+            "estimated_ms": 46945.075,
+            "direct_ms": 47007.102
+          },
+          "final": {
+            "selector_samples_ms": [4615.959, 4651.091, 4641.603, 4904.688, 4713.518],
+            "runner_ms": 33782.135,
+            "estimated_ms": 38433.226,
+            "direct_ms": 38606.738
+          },
+          "extra_selector_ms": 2825.187,
+          "runner_saved_ms": 11337.036,
+          "estimated_saved_ms": 8511.849,
+          "direct_saved_ms": 8400.364
+        },
+        {
+          "round": 2,
+          "order": "BA",
+          "baseline": {
+            "selector_samples_ms": [1869.58, 1547.309, 1642.855, 1717.245, 1624.465],
+            "runner_ms": 44131.959,
+            "estimated_ms": 45774.814,
+            "direct_ms": 45824.335
+          },
+          "final": {
+            "selector_samples_ms": [4630.354, 4612.763, 4644.225, 4643.052, 4666.0],
+            "runner_ms": 33093.008,
+            "estimated_ms": 37736.06,
+            "direct_ms": 37870.769
+          },
+          "extra_selector_ms": 3000.197,
+          "runner_saved_ms": 11038.951,
+          "estimated_saved_ms": 8038.754,
+          "direct_saved_ms": 7953.566
+        },
+        {
+          "round": 3,
+          "order": "AB",
+          "baseline": {
+            "selector_samples_ms": [1567.529, 1587.384, 1549.204, 1487.775, 1502.331],
+            "runner_ms": 44319.873,
+            "estimated_ms": 45869.077,
+            "direct_ms": 45883.923
+          },
+          "final": {
+            "selector_samples_ms": [4547.154, 4533.293, 4620.506, 4748.564, 4590.79],
+            "runner_ms": 32035.663,
+            "estimated_ms": 36626.453,
+            "direct_ms": 36738.796
+          },
+          "extra_selector_ms": 3041.586,
+          "runner_saved_ms": 12284.21,
+          "estimated_saved_ms": 9242.624,
+          "direct_saved_ms": 9145.127
+        },
+        {
+          "round": 4,
+          "order": "BA",
+          "baseline": {
+            "selector_samples_ms": [2474.932, 1620.753, 1599.24, 1637.609, 1645.127],
+            "runner_ms": 47089.747,
+            "estimated_ms": 48727.356,
+            "direct_ms": 48793.428
+          },
+          "final": {
+            "selector_samples_ms": [4935.08, 5256.702, 5573.33, 5081.193, 4986.518],
+            "runner_ms": 39858.235,
+            "estimated_ms": 44939.428,
+            "direct_ms": 44958.652
+          },
+          "extra_selector_ms": 3443.584,
+          "runner_saved_ms": 7231.512,
+          "estimated_saved_ms": 3787.928,
+          "direct_saved_ms": 3834.776
+        },
+        {
+          "round": 5,
+          "order": "AB",
+          "attempt": 2,
+          "baseline": {
+            "selector_samples_ms": [11750.209, 3341.973, 2655.171, 2355.877, 2085.75],
+            "runner_ms": 74584.022,
+            "estimated_ms": 77239.193,
+            "direct_ms": 76745.292
+          },
+          "final": {
+            "selector_samples_ms": [12184.086, 8860.942, 7632.887, 7013.974, 7028.229],
+            "runner_ms": 56589.514,
+            "estimated_ms": 64222.401,
+            "direct_ms": 63759.746
+          },
+          "extra_selector_ms": 4977.716,
+          "runner_saved_ms": 17994.508,
+          "estimated_saved_ms": 13016.792,
+          "direct_saved_ms": 12985.546
+        },
+        {
+          "round": 6,
+          "order": "BA",
+          "baseline": {
+            "selector_samples_ms": [1670.993, 1635.693, 1788.114, 1671.617, 1701.643],
+            "runner_ms": 65993.68,
+            "estimated_ms": 67665.297,
+            "direct_ms": 67758.197
+          },
+          "final": {
+            "selector_samples_ms": [6535.346, 6836.069, 6345.843, 5952.757, 5693.843],
+            "runner_ms": 40790.403,
+            "estimated_ms": 47136.246,
+            "direct_ms": 46597.785
+          },
+          "extra_selector_ms": 4674.226,
+          "runner_saved_ms": 25203.277,
+          "estimated_saved_ms": 20529.051,
+          "direct_saved_ms": 21160.412
+        }
+      ]
+    }
+  ],
+  "incident": {
+    "id": "1798327336696289",
+    "case": "next throws",
+    "round": 5,
+    "order": "AB",
+    "rule": "Repeat the entire pair once only for a confirmed 150 ms failure and no other difference.",
+    "test": {
+      "file": "test/performance/selection_update_performance_test.dart",
+      "name": "Selection update performance test single paragraph without children - baseline performance test",
+      "line": 11,
+      "column": 5
+    },
+    "limit_ms": 150,
+    "first_attempt": {
+      "baseline": {
+        "selector_samples_ms": [1731.019, 2006.701, 3312.834, 1799.504, 2851.623],
+        "runner_ms": 105749.283,
+        "estimated_ms": 107755.984,
+        "direct_ms": null,
+        "test_ms": 61,
+        "failures": 47
+      },
+      "final": {
+        "selector_samples_ms": [8434.144, 7197.785, 10221.486, 8190.519, 7266.574],
+        "runner_ms": 82653.763,
+        "estimated_ms": 90844.282,
+        "direct_ms": null,
+        "test_ms": 250,
+        "failures": 48
+      }
+    },
+    "retry": {
+      "baseline": {
+        "test_ms": 47,
+        "failures": 47
+      },
+      "final": {
+        "test_ms": 58,
+        "failures": 47
+      }
+    },
+    "accounting": "The first pair has no saved direct times. Its recorded selection and runner samples stay here. Round 5 uses the complete second pair."
+  },
+  "flags": {
+    "plain": [],
+    "explain": [
+      "--explain"
+    ],
+    "check": [
+      "--check-extensions"
+    ],
+    "both": [
+      "--check-extensions",
+      "--explain"
+    ]
+  },
+  "planning_only": [
+    {
+      "case": "regression",
+      "selector": "baseline",
+      "files": {
+        "plain": 181,
+        "explain": 181,
+        "check": 179,
+        "both": 179
+      },
+      "samples_ms": {
+        "plain": [81.812, 66.889, 68.652, 70.471, 60.994],
+        "explain": [80.292, 85.571, 73.341, 62.807, 63.19],
+        "check": [6427.506, 2248.837, 1722.395, 1774.623, 2386.653],
+        "both": [1761.827, 1529.163, 1888.295, 2016.163, 1758.61]
+      }
+    },
+    {
+      "case": "regression",
+      "selector": "final",
+      "files": {
+        "plain": 181,
+        "explain": 181,
+        "check": 104,
+        "both": 104
+      },
+      "samples_ms": {
+        "plain": [71.67, 60.116, 67.221, 86.781, 83.17],
+        "explain": [69.898, 66.028, 62.102, 61.846, 59.693],
+        "check": [5007.967, 4865.214, 4981.341, 4758.135, 5087.019],
+        "both": [9927.467, 7519.191, 6038.037, 6014.531, 6724.537]
+      }
+    },
+    {
+      "case": "next throws",
+      "selector": "baseline",
+      "files": {
+        "plain": 181,
+        "explain": 181,
+        "check": 179,
+        "both": 179
+      },
+      "samples_ms": {
+        "plain": [75.378, 69.868, 66.18, 69.879, 71.631],
+        "explain": [68.421, 68.319, 71.218, 69.696, 62.392],
+        "check": [2067.364, 1702.746, 1570.691, 1476.668, 1530.92],
+        "both": [1702.742, 3153.415, 3096.873, 1671.116, 3645.441]
+      }
+    },
+    {
+      "case": "next throws",
+      "selector": "final",
+      "files": {
+        "plain": 181,
+        "explain": 181,
+        "check": 104,
+        "both": 104
+      },
+      "samples_ms": {
+        "plain": [64.259, 64.588, 77.127, 78.376, 74.541],
+        "explain": [62.05, 59.927, 60.627, 57.333, 61.582],
+        "check": [5184.607, 7659.502, 5821.826, 5642.692, 5281.399],
+        "both": [6228.821, 5471.224, 7816.233, 8709.945, 6701.667]
+      }
+    },
+    {
+      "case": "test edit",
+      "selector": "baseline",
+      "files": {
+        "plain": 1,
+        "explain": 1,
+        "check": 1,
+        "both": 1
+      },
+      "samples_ms": {
+        "plain": [76.264, 83.233, 77.291, 73.177, 77.876],
+        "explain": [73.055, 63.956, 64.847, 74.526, 83.075],
+        "check": [66.714, 64.255, 66.228, 65.089, 66.321],
+        "both": [66.223, 65.603, 65.595, 65.424, 65.134]
+      }
+    },
+    {
+      "case": "test edit",
+      "selector": "final",
+      "files": {
+        "plain": 1,
+        "explain": 1,
+        "check": 1,
+        "both": 1
+      },
+      "samples_ms": {
+        "plain": [71.858, 71.404, 63.743, 71.233, 57.816],
+        "explain": [62.332, 72.574, 61.783, 65.967, 74.646],
+        "check": [59.569, 59.286, 58.709, 58.919, 59.136],
+        "both": [59.833, 58.542, 58.823, 58.711, 58.768]
+      }
+    }
+  ],
+  "history": {
+    "flags": [
+      "--check-extensions"
+    ],
+    "same_plans": true,
+    "samples": [
+      {
+        "commit": "955db55b8ad94339f23257534c60278ee24f1d19",
+        "baseline_ms": [75.603, 79.841, 80.157, 82.922, 81.039],
+        "final_ms": [84.63, 78.147, 242.494, 111.548, 226.506]
+      },
+      {
+        "commit": "301d0fa579ce743288f17c8e6e4c13c6cad24e0f",
+        "baseline_ms": [186.712, 199.078, 201.441, 153.007, 93.793],
+        "final_ms": [178.475, 237.519, 221.768, 150.707, 95.355]
+      },
+      {
+        "commit": "9bb1ca1fc581becbc5602193ac57984c425cbf64",
+        "baseline_ms": [78.685, 62.295, 61.777, 62.018, 62.49],
+        "final_ms": [59.517, 57.451, 57.325, 61.97, 57.353]
+      },
+      {
+        "commit": "99e7e1efa225d143fb48e7e6b11ee883b0bbfad8",
+        "baseline_ms": [69.159, 63.819, 61.61, 62.25, 61.683],
+        "final_ms": [58.278, 57.67, 58.192, 58.953, 57.546]
+      },
+      {
+        "commit": "37521c205f8590c4e761582710c7f246ff837920",
+        "baseline_ms": [62.061, 62.721, 62.264, 62.243, 62.152],
+        "final_ms": [59.502, 58.667, 57.142, 57.234, 60.036]
+      },
+      {
+        "commit": "6fbe7ba442ad942d6f18884f0a0c8278c524fa05",
+        "baseline_ms": [70.01, 67.659, 66.913, 71.743, 70.714],
+        "final_ms": [74.691, 72.603, 75.053, 74.904, 74.469]
+      },
+      {
+        "commit": "e95e16a2cee8c9e7878efc7b1a118f2771396321",
+        "baseline_ms": [70.231, 66.568, 63.681, 72.018, 71.369],
+        "final_ms": [114.097, 103.173, 126.718, 95.953, 82.622]
+      },
+      {
+        "commit": "b43e53469e7a0888ccc262b69f22414526364475",
+        "baseline_ms": [139.019, 140.848, 127.636, 121.872, 136.681],
+        "final_ms": [144.047, 101.074, 81.15, 84.168, 125.265]
+      },
+      {
+        "commit": "41335c54aea1ecc61e0bee107757ab3c0a98ce43",
+        "baseline_ms": [213.671, 209.454, 280.376, 134.439, 190.109],
+        "final_ms": [178.163, 146.842, 107.536, 89.662, 80.9]
+      },
+      {
+        "commit": "01eccc6ee36bd07698bd80915289fe7070478cd2",
+        "baseline_ms": [62.021, 61.406, 61.608, 61.739, 61.597],
+        "final_ms": [59.268, 57.046, 56.817, 56.482, 57.576]
+      }
+    ]
+  }
+}

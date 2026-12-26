@@ -1,5 +1,5 @@
 {
-  "selector": "83d3655b1b57820bc8bc7a49d78ed27b7807b477",
+  "selector": "89079f912f272a0f3c4b09834f52b35407bf828d",
   "dart": "3.14.0 (stable) (Wed Nov 4 16:28:39 2026 -0800) on \"macos_arm64\"",
   "flutter": "Flutter 3.50.0 • channel stable • https://github.com/flutter/flutter.git",
   "plans": [
@@ -10,7 +10,7 @@
       "reason": "Global input or path outside supported package sources: example/lib/home_page.dart.",
       "selected": 193,
       "total": 193,
-      "selector_ms": 227
+      "selector_ms": 112
     },
     {
       "project": "appflowy_editor",
@@ -19,7 +19,7 @@
       "reason": "Tests that import the changed files.",
       "selected": 178,
       "total": 193,
-      "selector_ms": 183
+      "selector_ms": 178
     },
     {
       "project": "appflowy_editor",
@@ -28,7 +28,7 @@
       "reason": "Global input or path outside supported package sources: example/ios/Flutter/AppFrameworkInfo.plist.",
       "selected": 193,
       "total": 193,
-      "selector_ms": 168
+      "selector_ms": 57
     },
     {
       "project": "appflowy_editor",
@@ -37,7 +37,7 @@
       "reason": "Tests that import the changed files.",
       "selected": 179,
       "total": 193,
-      "selector_ms": 165
+      "selector_ms": 58
     },
     {
       "project": "appflowy_editor",
@@ -46,7 +46,7 @@
       "reason": "Tests that import the changed files.",
       "selected": 178,
       "total": 193,
-      "selector_ms": 172
+      "selector_ms": 59
     },
     {
       "project": "appflowy_editor",
@@ -55,7 +55,7 @@
       "reason": "Tests that import the changed files.",
       "selected": 180,
       "total": 194,
-      "selector_ms": 179
+      "selector_ms": 75
     },
     {
       "project": "appflowy_editor",
@@ -64,7 +64,7 @@
       "reason": "Tests that import the changed files.",
       "selected": 179,
       "total": 194,
-      "selector_ms": 144
+      "selector_ms": 103
     },
     {
       "project": "appflowy_editor",
@@ -73,7 +73,7 @@
       "reason": "Tests that import the changed files.",
       "selected": 180,
       "total": 195,
-      "selector_ms": 142
+      "selector_ms": 101
     },
     {
       "project": "appflowy_editor",
@@ -82,7 +82,7 @@
       "reason": "Global input or path outside supported package sources: analysis_options.yaml.",
       "selected": 196,
       "total": 196,
-      "selector_ms": 158
+      "selector_ms": 108
     },
     {
       "project": "appflowy_editor",
@@ -91,7 +91,7 @@
       "reason": "Global input or path outside supported package sources: example/integration_test/remote_scroll_repro_test.dart.",
       "selected": 196,
       "total": 196,
-      "selector_ms": 118
+      "selector_ms": 57
     }
   ],
   "tests": [
@@ -99,7 +99,7 @@
       "project": "stream_transform",
       "case": "baseline",
       "total": 22,
-      "complete_tests_ms": 1797
+      "complete_tests_ms": 3323
     },
     {
       "project": "stream_transform",
@@ -109,48 +109,48 @@
       "mode": "selected",
       "pairs": 5,
       "selected_samples_ms": [
-        685,
-        600,
-        643,
-        674,
-        648
+        525,
+        529,
+        522,
+        511,
+        507
       ],
       "complete_samples_ms": [
-        1301,
-        1306,
-        1260,
-        1418,
-        1255
+        1091,
+        1083,
+        1247,
+        1021,
+        1038
       ],
-      "selector_ms": 69,
-      "selected_tests_ms": 648,
-      "complete_tests_ms": 1301,
+      "selector_ms": 48,
+      "selected_tests_ms": 522,
+      "complete_tests_ms": 1083,
       "failures": []
     },
     {
       "project": "stream_transform",
       "case": "regression",
-      "selected": 21,
+      "selected": 1,
       "total": 22,
       "mode": "selected",
       "pairs": 5,
       "selected_samples_ms": [
-        1257,
-        1245,
-        1214,
-        1192,
-        1170
+        516,
+        524,
+        526,
+        539,
+        588
       ],
       "complete_samples_ms": [
-        1286,
-        1845,
-        1541,
-        1215,
-        1206
+        1055,
+        1025,
+        1025,
+        1018,
+        1232
       ],
-      "selector_ms": 67,
-      "selected_tests_ms": 1214,
-      "complete_tests_ms": 1286,
+      "selector_ms": 365,
+      "selected_tests_ms": 526,
+      "complete_tests_ms": 1025,
       "failures": [
         "test/async_where_test.dart: allows predicates that go through event loop",
         "test/async_where_test.dart: allows synchronous predicate",
@@ -164,7 +164,7 @@
       "project": "appflowy_editor",
       "case": "baseline",
       "total": 196,
-      "complete_tests_ms": 59219
+      "complete_tests_ms": 50131
     },
     {
       "project": "appflowy_editor",
@@ -174,32 +174,117 @@
       "mode": "selected",
       "pairs": 1,
       "selected_samples_ms": [
-        2652
+        2055
       ],
       "complete_samples_ms": [
-        61542
+        56561
       ],
-      "selector_ms": 111,
-      "selected_tests_ms": 2652,
-      "complete_tests_ms": 61542,
+      "selector_ms": 57,
+      "selected_tests_ms": 2055,
+      "complete_tests_ms": 56561,
       "failures": []
     },
     {
       "project": "appflowy_editor",
       "case": "regression",
-      "selected": 181,
+      "selected": 104,
+      "extras": [
+        "test/customer/auto_complete_test.dart",
+        "test/customer/custom_action_builder_test.dart",
+        "test/customer/custom_attribute_for_text_block_test.dart",
+        "test/customer/custom_block_icon_test.dart",
+        "test/customer/custom_editor_directionality_test.dart",
+        "test/customer/custom_error_block_test.dart",
+        "test/customer/custom_image_menu_test.dart",
+        "test/customer/custom_toolbar_item_color_test.dart",
+        "test/customer/editor_on_overlay_test.dart",
+        "test/customer/inline_comment_test.dart",
+        "test/customer/slice_attributes_test.dart",
+        "test/customer/text_field_and_editor_test.dart",
+        "test/editor/block_component/base_component/insert_newline_in_type_command_test.dart",
+        "test/editor/editor_component/ime/delta_input_on_delete_impl_test.dart",
+        "test/editor/editor_component/ime/delta_input_on_non_text_update_impl_test.dart",
+        "test/editor/editor_component/service/desktop_selection_service_test.dart",
+        "test/editor/editor_test.dart",
+        "test/infra/log_test.dart",
+        "test/l10n/l10n_test.dart",
+        "test/mobile/editor/editor_component/style/mobile_text_span_decorator_for_attribute_test.dart",
+        "test/mobile/toolbar/mobile/mobile_toolbar_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/code_mobile_toolbar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/color/background_color_options_widgets_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/color/text_and_background_color_tool_bar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/color/text_color_options_widgets_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/heading_mobile_toolbar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/link_mobile_toolbar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/list_mobile_toobar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/quote_mobile_toolbar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/text_decoration_mobile_toolbar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/todo_list_mobile_toolbar_item_test.dart",
+        "test/new/block_component/table_block_component/table_block_component_test.dart",
+        "test/new/block_component/table_block_component/table_view_test.dart",
+        "test/new/block_component/text_block_component/text_block_component_test.dart",
+        "test/new/block_component/text_direction_mixin_test.dart",
+        "test/new/block_component/todo_list_block_component/todo_list_power_toggle_test.dart",
+        "test/new/command/selection_commands_test.dart",
+        "test/new/editor_component/service/shortcuts/character_shortcuts/format_greater_hyphen_test.dart",
+        "test/new/editor_component/service/shortcuts/character_shortcuts/undo_markdown_test.dart",
+        "test/new/find_replace_menu/find_replace_menu_find_test.dart",
+        "test/new/find_replace_menu/find_replace_menu_replace_test.dart",
+        "test/new/service/ime/delta_input_on_insert_impl_test.dart",
+        "test/new/service/shortcuts/character_shortcut_events/double_characters_shortcut_events/format_equal_greater_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/arrow_left_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/arrow_right_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/checkbox_event_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/copy_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/copy_paste_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/cut_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/end_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/exit_editing_mode_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/format_style_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/home_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/indent_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/markdown_commands_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/markdown_syntax_to_styled_text_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/open_link_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/open_links_comand_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/outdent_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/page_up_down_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/plaintext_paste_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/redo_undo_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/remove_line_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/remove_word_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/select_all_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/select_all_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/show_link_menu_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/slash_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/tab_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/toggle_color_commands_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/white_space_handler_test.dart",
+        "test/new/toolbar/desktop/floating_toolbar_test.dart",
+        "test/new/toolbar/desktop/items/color/color_picker_test.dart",
+        "test/new/toolbar/desktop/items/link/link_menu_test.dart",
+        "test/performance/selection_update_performance_test.dart",
+        "test/plugins/word_count/word_counter_test.dart",
+        "test/render/image/image_node_builder_test.dart",
+        "test/render/image/image_upload_widget_test.dart",
+        "test/service/context_menu_test.dart",
+        "test/service/editor_service_test.dart",
+        "test/service/scroll_service_test.dart",
+        "test/service/selection_service_test.dart",
+        "test/service/shortcut_event/shortcut_event_test.dart"
+      ],
       "total": 196,
       "mode": "selected",
       "pairs": 1,
       "selected_samples_ms": [
-        54176
+        34011
       ],
       "complete_samples_ms": [
-        62920
+        55547
       ],
-      "selector_ms": 78,
-      "selected_tests_ms": 54176,
-      "complete_tests_ms": 62920,
+      "selector_ms": 4559,
+      "selected_tests_ms": 34011,
+      "complete_tests_ms": 55547,
       "failures": [
         "test/core/document/diff_test.dart: diff.dart continuous delete ",
         "test/core/document/diff_test.dart: diff.dart continuous insert ",
@@ -220,20 +305,171 @@
     },
     {
       "project": "appflowy_editor",
+      "case": "next throws",
+      "selected": 104,
+      "extras": [
+        "test/customer/auto_complete_test.dart",
+        "test/customer/custom_action_builder_test.dart",
+        "test/customer/custom_attribute_for_text_block_test.dart",
+        "test/customer/custom_block_icon_test.dart",
+        "test/customer/custom_editor_directionality_test.dart",
+        "test/customer/custom_error_block_test.dart",
+        "test/customer/custom_image_menu_test.dart",
+        "test/customer/custom_toolbar_item_color_test.dart",
+        "test/customer/editor_on_overlay_test.dart",
+        "test/customer/inline_comment_test.dart",
+        "test/customer/slice_attributes_test.dart",
+        "test/customer/text_field_and_editor_test.dart",
+        "test/editor/block_component/base_component/insert_newline_in_type_command_test.dart",
+        "test/editor/editor_component/ime/delta_input_on_delete_impl_test.dart",
+        "test/editor/editor_component/ime/delta_input_on_non_text_update_impl_test.dart",
+        "test/editor/editor_component/service/desktop_selection_service_test.dart",
+        "test/editor/editor_test.dart",
+        "test/infra/log_test.dart",
+        "test/l10n/l10n_test.dart",
+        "test/mobile/editor/editor_component/style/mobile_text_span_decorator_for_attribute_test.dart",
+        "test/mobile/toolbar/mobile/mobile_toolbar_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/code_mobile_toolbar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/color/background_color_options_widgets_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/color/text_and_background_color_tool_bar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/color/text_color_options_widgets_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/heading_mobile_toolbar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/link_mobile_toolbar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/list_mobile_toobar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/quote_mobile_toolbar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/text_decoration_mobile_toolbar_item_test.dart",
+        "test/mobile/toolbar/mobile/toolbar_items/todo_list_mobile_toolbar_item_test.dart",
+        "test/new/block_component/table_block_component/table_block_component_test.dart",
+        "test/new/block_component/table_block_component/table_view_test.dart",
+        "test/new/block_component/text_block_component/text_block_component_test.dart",
+        "test/new/block_component/text_direction_mixin_test.dart",
+        "test/new/block_component/todo_list_block_component/todo_list_power_toggle_test.dart",
+        "test/new/command/selection_commands_test.dart",
+        "test/new/editor_component/service/shortcuts/character_shortcuts/format_greater_hyphen_test.dart",
+        "test/new/editor_component/service/shortcuts/character_shortcuts/undo_markdown_test.dart",
+        "test/new/find_replace_menu/find_replace_menu_find_test.dart",
+        "test/new/find_replace_menu/find_replace_menu_replace_test.dart",
+        "test/new/service/ime/delta_input_on_insert_impl_test.dart",
+        "test/new/service/shortcuts/character_shortcut_events/double_characters_shortcut_events/format_equal_greater_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/arrow_left_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/arrow_right_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/checkbox_event_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/copy_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/copy_paste_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/cut_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/end_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/exit_editing_mode_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/format_style_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/home_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/indent_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/markdown_commands_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/markdown_syntax_to_styled_text_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/open_link_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/open_links_comand_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/outdent_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/page_up_down_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/plaintext_paste_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/redo_undo_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/remove_line_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/remove_word_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/select_all_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/select_all_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/show_link_menu_command_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/slash_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/tab_handler_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/toggle_color_commands_test.dart",
+        "test/new/service/shortcuts/command_shortcut_events/white_space_handler_test.dart",
+        "test/new/toolbar/desktop/floating_toolbar_test.dart",
+        "test/new/toolbar/desktop/items/color/color_picker_test.dart",
+        "test/new/toolbar/desktop/items/link/link_menu_test.dart",
+        "test/performance/selection_update_performance_test.dart",
+        "test/plugins/word_count/word_counter_test.dart",
+        "test/render/image/image_node_builder_test.dart",
+        "test/render/image/image_upload_widget_test.dart",
+        "test/service/context_menu_test.dart",
+        "test/service/editor_service_test.dart",
+        "test/service/scroll_service_test.dart",
+        "test/service/selection_service_test.dart",
+        "test/service/shortcut_event/shortcut_event_test.dart"
+      ],
+      "total": 196,
+      "mode": "selected",
+      "pairs": 1,
+      "selected_samples_ms": [
+        33782
+      ],
+      "complete_samples_ms": [
+        47522
+      ],
+      "selector_ms": 4651,
+      "selected_tests_ms": 33782,
+      "complete_tests_ms": 47522,
+      "failures": [
+        "test/core/document/diff_test.dart: diff.dart continuous delete ",
+        "test/core/document/diff_test.dart: diff.dart continuous insert ",
+        "test/core/document/path_test.dart: path.dart test path next, previous and parent getters",
+        "test/core/transform/transaction_test.dart: test replace texts, after selection - 3",
+        "test/core/transform/transaction_test.dart: transaction.dart replace texts, nodes.length < texts.length",
+        "test/core/transform/transaction_test.dart: transaction.dart test replaceTexts, textNodes.length < texts.length",
+        "test/core/transform/transaction_test.dart: transaction.dart test replaceTexts, textNodes.length << texts.length",
+        "test/editor/block_component/image_block_component/image_upload_widget_test.dart: InsertImage insertImageNode",
+        "test/editor/editor_component/ime/character_shortcut_on_insert_impl_test.dart: character shortcut on insert call",
+        "test/mobile/toolbar/mobile/toolbar_items/divider_mobile_toolbar_item_test.dart: dividerMobileToolbarItem Insert a divider if nothing is selected(selection is collapsed)",
+        "test/new/block_component/divider_block_component/divider_character_shortcut_test.dart: divider_character_shortcut.dart *** to divider",
+        "test/new/block_component/divider_block_component/divider_character_shortcut_test.dart: divider_character_shortcut.dart --- to divider",
+        "test/new/block_component/divider_block_component/divider_character_shortcut_test.dart: divider_character_shortcut.dart ___ to divider",
+        "test/new/block_component/numbered_list_block_component/numbered_list_block_component_test.dart: numbered list component delete the paragraph between two group of numbered lists, and the number of the following numbered list should keep ascending",
+        "test/new/block_component/table_block_component/table_action_test.dart: table_action.dart add column",
+        "test/new/block_component/table_block_component/table_action_test.dart: table_action.dart add column respect row bg color",
+        "test/new/block_component/table_block_component/table_action_test.dart: table_action.dart add row",
+        "test/new/block_component/table_block_component/table_action_test.dart: table_action.dart add row respect column bg color",
+        "test/new/block_component/table_block_component/table_action_test.dart: table_action.dart duplicate column",
+        "test/new/block_component/table_block_component/table_action_test.dart: table_action.dart duplicate row",
+        "test/new/block_component/table_block_component/table_commands_test.dart: table_shortcut_event.dart enter key on last cell",
+        "test/new/command/text_commands_test.dart: insertNewLine insert new line at the node which  doesn't contains children",
+        "test/new/command/text_commands_test.dart: insertNewLine insert new line at the node which contains children",
+        "test/new/command/text_commands_test.dart: insertNewLine insert new line preserve direction",
+        "test/new/editor_component/service/shortcuts/character_shortcuts/format_double_hyphen_test.dart: format_double_hyphen.dart em dash + dash to divider",
+        "test/new/editor_component/service/shortcuts/command_shortcuts/paste_command_test.dart: paste command paste multiple nodes that start with delta node",
+        "test/new/editor_component/service/shortcuts/command_shortcuts/paste_command_test.dart: paste command paste multiple nodes that start with non-delta node",
+        "test/new/service/shortcuts/command_shortcut_events/arrow_keys_handler_test.dart: Presses arrow up/down + shift in not collapsed selection",
+        "test/new/service/shortcuts/command_shortcut_events/backspace_command_test.dart: backspaceCommand - unit test backspaceCommand - collapsed selection Delete the collapsed selection when the index is 0\n          and there is a previous node that contains a delta\n          and the previous node is in the same level with the current node",
+        "test/new/service/shortcuts/command_shortcut_events/backspace_command_test.dart: backspaceCommand - unit test backspaceCommand - collapsed selection Delete the collapsed selection when the index is 0\n          and there is a previous node that contains a delta\n          and the previous node is the parent of the current node",
+        "test/new/service/shortcuts/command_shortcut_events/backspace_command_test.dart: backspaceCommand - widget test Delete the collapsed selection and the first node can't have children",
+        "test/new/service/shortcuts/command_shortcut_events/delete_command_test.dart: deleteCommand - widget test Delete the non collapsed selection and the first node can't have children",
+        "test/new/service/shortcuts/command_shortcut_events/delete_left_character_command_test.dart: deletion of a character while holding down shift key - widget test Delete the collapsed selection and the first node can't have children",
+        "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in bulleted list",
+        "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in checkbox styled text",
+        "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in empty document",
+        "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in multiple selection from bottom to top",
+        "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in multiple selection from top to bottom",
+        "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in non-empty document",
+        "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in numbered list",
+        "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in the first line",
+        "test/new/service/shortcuts/command_shortcut_events/paste_command_test.dart: Copy + paste Presses Command + A in small document and copy text and paste text multiple times",
+        "test/new/service/shortcuts/command_shortcut_events/paste_command_test.dart: paste text without formatting paste multiple lines of text",
+        "test/new/service/shortcuts/command_shortcut_events/undo_redo_command_test.dart: undo and redo commands - widget test Undo the nested list",
+        "test/service/format_rich_text_style_test.dart: format rich text style insertHeadingAfterSelection on rtl node",
+        "test/service/format_rich_text_style_test.dart: format rich text style insertNodeAfterSelection",
+        "test/service/format_rich_text_style_test.dart: format rich text style insertNodeAfterSelection on node with text direction"
+      ]
+    },
+    {
+      "project": "appflowy_editor",
       "case": "leaf",
       "selected": 1,
       "total": 196,
       "mode": "selected",
       "pairs": 1,
       "selected_samples_ms": [
-        2455
+        2414
       ],
       "complete_samples_ms": [
-        52104
+        68401
       ],
-      "selector_ms": 69,
-      "selected_tests_ms": 2455,
-      "complete_tests_ms": 52104,
+      "selector_ms": 59,
+      "selected_tests_ms": 2414,
+      "complete_tests_ms": 68401,
       "failures": [
         "test/render/toolbar/toolbar_item_widget_test.dart: toolbar_item_widget.dart test single toolbar item widget"
       ]
