@@ -174,7 +174,22 @@ Future<({Map<String, dynamic> plan, double ms})> select(
   return (plan: {...plan, ...package}, ms: median(times));
 }
 
-Future<({double ms, Set<String> failures})> runTests(
+typedef _Outcome = ({
+  String file,
+  String name,
+  int? line,
+  int? column,
+  String status,
+});
+
+typedef TestRun = ({
+  double ms,
+  Set<String> failures,
+  Map<String, List<String>> loadErrors,
+  Map<_Outcome, int> outcomes,
+});
+
+Future<TestRun> runTests(
   String root,
   String runner,
   List<String> paths, {
@@ -191,10 +206,11 @@ Future<({double ms, Set<String> failures})> runTests(
   ], root);
   final ms = watch.elapsedMicroseconds / 1000;
   final suites = <int, String>{};
-  final tests = <int, String>{};
+  final tests = <int, Map<String, dynamic>>{};
   final failures = <String>{};
-  final finished = <int>{};
-  final errors = <int>{};
+  final errors = <int, List<String>>{};
+  final loadErrors = <String, List<String>>{};
+  final outcomes = <_Outcome, int>{};
   bool? success;
   for (final line in const LineSplitter().convert(result.stdout as String)) {
     if (!line.startsWith('{')) continue;
@@ -208,27 +224,40 @@ Future<({double ms, Set<String> failures})> runTests(
         );
       case 'testStart':
         final test = event['test'] as Map<String, dynamic>;
-        tests[test['id'] as int] =
-            '${suites[test['suiteID']]}: ${test['name']}';
+        tests[test['id'] as int] = test;
       case 'error':
-        errors.add(event['testID'] as int);
+        (errors[event['testID'] as int] ??= []).add(event['error'] as String);
       case 'testDone':
         final id = event['testID'] as int;
-        finished.add(id);
-        if (event['result'] != 'success') {
-          final identity = tests[id]!;
-          if (!allowLoadFailures && identity.contains(': loading ')) {
-            throw StateError('Test suite failed to load: $identity');
+        final test = tests.remove(id)!;
+        final file = suites[test['suiteID']]!;
+        final name = test['name'] as String;
+        final identity = '$file: $name';
+        final messages = errors.remove(id);
+        final status = event['result'] as String;
+        if (status != 'success') {
+          if (name.startsWith('loading ')) {
+            if (!allowLoadFailures || messages == null) {
+              throw StateError('Test suite failed to load: $identity');
+            }
+            loadErrors[identity] = messages;
           }
-          if (identity.contains(': (setUpAll)') ||
-              identity.contains(': (tearDownAll)')) {
+          if (name == '(setUpAll)' || name == '(tearDownAll)') {
             throw StateError('Suite setup or teardown failed: $identity');
           }
           failures.add(identity);
-        } else if (errors.contains(id)) {
-          throw StateError('Inconsistent or retried test: ${tests[id]}');
+        } else if (messages != null) {
+          throw StateError('Inconsistent or retried test: $identity');
         }
-        errors.remove(id);
+        if (event['hidden'] == true) continue;
+        final outcome = (
+          file: file,
+          name: name,
+          line: (test['root_line'] ?? test['line']) as int?,
+          column: (test['root_column'] ?? test['column']) as int?,
+          status: event['skipped'] == true ? 'skipped' : status,
+        );
+        outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
       case 'done':
         success = event['success'] as bool?;
     }
@@ -237,7 +266,7 @@ Future<({double ms, Set<String> failures})> runTests(
   if (success == null ||
       errors.isNotEmpty ||
       (passes != null && success != passes) ||
-      finished.length != tests.length ||
+      tests.isNotEmpty ||
       ran.length != files ||
       !ran.containsAll(paths) ||
       success != (result.exitCode == 0) ||
@@ -247,7 +276,12 @@ Future<({double ms, Set<String> failures})> runTests(
       'failures $failures\n${result.stderr}',
     );
   }
-  return (ms: ms, failures: failures);
+  return (
+    ms: ms,
+    failures: failures,
+    loadErrors: loadErrors,
+    outcomes: outcomes,
+  );
 }
 
 Future<Map<String, Object?>> compare(
@@ -274,6 +308,8 @@ Future<Map<String, Object?>> compare(
       );
     }
     final selected = (plan['tests'] as List).cast<String>();
+    final actual = selected.toSet();
+    if (actual.isEmpty) throw StateError('No tests selected for $name.');
     final total = plan['total_tests'] as int;
     if (review != null && total != review.total) {
       throw StateError(
@@ -283,8 +319,7 @@ Future<Map<String, Object?>> compare(
     final selectedTimes = <double>[];
     final completeTimes = <double>[];
     var failures = expectedFailures;
-    Future<Set<String>> measure(bool full) async {
-      if (!full && selected.isEmpty) return {};
+    Future<TestRun> measure(bool full) async {
       final result = await runTests(
         project.root,
         project.runner,
@@ -293,13 +328,15 @@ Future<Map<String, Object?>> compare(
         passes: full ? passes : null,
       );
       (full ? completeTimes : selectedTimes).add(result.ms);
-      return result.failures;
+      return result;
     }
 
     for (var i = 0; i < pairs; i++) {
       final first = await measure(i.isEven);
       final second = await measure(i.isOdd);
-      final (full, subset) = i.isEven ? (first, second) : (second, first);
+      final (suite, selection) = i.isEven ? (first, second) : (second, first);
+      final full = suite.failures;
+      final subset = selection.failures;
       if (failures != null &&
           (failures.length != full.length || !failures.containsAll(full))) {
         throw StateError(
@@ -313,8 +350,16 @@ Future<Map<String, Object?>> compare(
           'Missing failures: ${full.difference(subset)}; selected only: ${subset.difference(full)}',
         );
       }
+      for (final test in {...suite.outcomes.keys, ...selection.outcomes.keys}) {
+        if (actual.contains(test.file) &&
+            suite.outcomes[test] != selection.outcomes[test]) {
+          throw StateError(
+            'Different outcomes for $test: full ${suite.outcomes[test] ?? 0}, '
+            'selected ${selection.outcomes[test] ?? 0}',
+          );
+        }
+      }
     }
-    final actual = selected.toSet();
     if (expected != null &&
         (actual.difference(expected).isNotEmpty ||
             expected.difference(actual).isNotEmpty)) {

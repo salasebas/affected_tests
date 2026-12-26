@@ -5,6 +5,25 @@ import 'package:path/path.dart' as p;
 
 import '../run.dart' hide main, selector;
 
+const streamTypes = ['broadcast', 'single subscription'];
+
+Set<String> aggregateFailures(
+  String method,
+  String mapper,
+  List<String> cases,
+) => {
+  for (final type in streamTypes)
+    'test/async_map_${method}_test.dart: $mapper for stream type: [$type] '
+        'buffers values while work is ongoing',
+  for (final trigger in streamTypes)
+    for (final values in streamTypes)
+      for (final name in [
+        ...cases,
+        'long polling two triggers in a row - emit buffere then emit next value',
+      ])
+        'test/${method}_test.dart: Trigger type: [$trigger], Values type: [$values] $name',
+};
+
 final helperUsers = {
   for (final name in [
     'async_expand',
@@ -60,10 +79,9 @@ Future<void> main(List<String> args) async {
     String before,
     String after,
     Set<String> required,
-    int errors, {
+    Set<String> failures, {
     Set<String> beforeExtras = const {},
     String? beforeVia,
-    Set<String>? expectedFailures,
     bool allowLoadFailures = false,
   }) async {
     final file = File(p.join(streams.root, path));
@@ -77,9 +95,6 @@ Future<void> main(List<String> args) async {
       final times = {
         for (final key in ['full', ...binaries.keys]) key: <double>[],
       };
-      Set<String>? failures = allowLoadFailures
-          ? {for (final test in required) '$test: loading $test'}
-          : expectedFailures;
       for (var i = 0; i < repetitions; i++) {
         for (final key
             in i.isEven ? times.keys : times.keys.toList().reversed) {
@@ -126,16 +141,31 @@ Future<void> main(List<String> args) async {
             streams.runner,
             paths,
             files: paths.isEmpty ? all.length : paths.length,
-            passes: errors == 0,
+            passes: failures.isEmpty,
             allowLoadFailures: allowLoadFailures,
           );
           total[key]?.add(watch.elapsedMilliseconds);
-          failures ??= result.failures;
-          if (result.failures.length != errors ||
+          if (result.failures.length != failures.length ||
               !failures.containsAll(result.failures)) {
             throw StateError(
-              'Expected $errors identical failures: ${result.failures}',
+              'Unexpected failures for $after ($key). '
+              'Missing ${failures.difference(result.failures)}, '
+              'extra ${result.failures.difference(failures)}',
             );
+          }
+          if (allowLoadFailures) {
+            for (final failure in failures) {
+              final messages = result.loadErrors[failure];
+              if (messages == null ||
+                  messages.length != 1 ||
+                  !messages.single.contains('$path:') ||
+                  !messages.single.contains('FutureOr<bool>') ||
+                  !messages.single.contains(after)) {
+                throw StateError(
+                  'Unexpected load error for $failure: $messages',
+                );
+              }
+            }
           }
           times[key]!.add(result.ms);
         }
@@ -148,7 +178,7 @@ Future<void> main(List<String> args) async {
           'selected': groups['selected']!.length,
           if (baseline != null) 'before': groups['before']!.length,
           'total_ms': total,
-          'failures': failures!.toList()..sort(),
+          'failures': failures.toList()..sort(),
           'runner_ms': {
             for (final entry in times.entries)
               entry.key: entry.value.map((ms) => ms.round()).toList(),
@@ -160,12 +190,38 @@ Future<void> main(List<String> args) async {
     }
   }
 
-  await replay(streams.source, streams.before, streams.after, {
-    streams.test,
-  }, 6);
-  for (final (edit, errors) in const [
-    ('currentResults = aggregate(value, null)', 14),
-    ('currentResults ??= aggregate(value, currentResults)', 32),
+  await replay(
+    streams.source,
+    streams.before,
+    streams.after,
+    {streams.test},
+    {
+      for (final name in [
+        'allows predicates that go through event loop',
+        'allows synchronous predicate',
+        'can result in empty stream',
+        'forwards errors emitted by the test callback',
+        'forwards only events that pass the predicate',
+        'forwards values to multiple listeners',
+      ])
+        '${streams.test}: $name',
+    },
+  );
+  final buffer = aggregateFailures('buffer', 'asyncMapBuffer', [
+    'general behavior groups values between trigger',
+    'immediate polling emits empty list after emitting values',
+  ]);
+  final sample = aggregateFailures('sample', 'asyncMapSample', [
+    'general behavior keeps most recent event between triggers',
+    'immediate polling ignores trigger before values',
+    'immediate polling ignores trigger if no pending values',
+  ]);
+  for (final (edit, failures) in [
+    ('currentResults = aggregate(value, null)', buffer),
+    (
+      'currentResults ??= aggregate(value, currentResults)',
+      {...buffer, ...sample},
+    ),
   ]) {
     await replay(
       'lib/src/aggregate_sample.dart',
@@ -177,7 +233,7 @@ Future<void> main(List<String> args) async {
         'test/buffer_test.dart',
         'test/sample_test.dart',
       },
-      errors,
+      failures,
       beforeExtras: {
         'test/audit_test.dart',
         'test/concurrent_async_map_test.dart',
@@ -189,7 +245,7 @@ Future<void> main(List<String> args) async {
   }
   const debounce = 'test/debounce_test.dart';
   final debounceFailures = {
-    for (final type in ['broadcast', 'single subscription'])
+    for (final type in streamTypes)
       '$debounce: Stream type [$type] debounceBuffer Emits all values as a list',
     '$debounce: Stream type [broadcast] debounceBuffer multiple listeners all get values',
   };
@@ -198,24 +254,23 @@ Future<void> main(List<String> args) async {
     'soFar = collect(value, soFar)',
     'soFar = collect(value, null)',
     {debounce},
-    debounceFailures.length,
+    debounceFailures,
     beforeExtras: barrelUsers.difference({debounce}),
-    expectedFailures: debounceFailures,
   );
   await replay(
     'test/utils.dart',
     "['single subscription', 'broadcast']",
     "['broadcast', 'single subscription']",
     helperUsers,
-    0,
+    {},
   );
-  await replay(streams.test, 'e > 2', 'e >= 3', {streams.test}, 0);
+  await replay(streams.test, 'e > 2', 'e >= 3', {streams.test}, {});
   await replay(
     streams.source,
     streams.before,
     'if (test(element))',
     barrelUsers,
-    barrelUsers.length,
+    {for (final test in barrelUsers) '$test: loading $test'},
     allowLoadFailures: true,
   );
 }

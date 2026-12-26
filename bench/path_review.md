@@ -44,7 +44,7 @@ and widgets (2). The selector now follows resolved extension members.
 
 ## Why 83 extras remain
 
-The 83 unrelated files marked `yes` cover 61 widget fixtures, 21 cases
+The 83 unrelated files marked `yes` cover 61 widget fixtures, 21 files
 whose inputs avoid a branch and one logging test. Count the first applicable
 row per file. All 19 with `dart:io` also have a route through declarations.
 
