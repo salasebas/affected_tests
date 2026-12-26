@@ -36,21 +36,18 @@ void main() {
     },
   );
 
-  test(
-    'a full plan runs the command as given, only with --allow-full',
-    () async {
-      final command = [...await repo.recorder(), 'literal'];
-      await repo.write('assets/data', 'changed');
-      final rejected = await run(command);
-      expect(rejected.exitCode, 65);
-      expect(rejected.stderr, contains('requires --allow-full'));
-      expect(await repo.runs(), isEmpty);
-      expect((await run(command, ['--allow-full'])).exitCode, 0);
-      expect(await repo.runs(), [
-        ['.', 'literal'],
-      ]);
-    },
-  );
+  test('a full plan runs the command as given unless disabled', () async {
+    final command = [...await repo.recorder(), 'literal'];
+    await repo.write('assets/data', 'changed');
+    final rejected = await run(command, ['--no-allow-full']);
+    expect(rejected.exitCode, 65);
+    expect(rejected.stderr, contains('blocked by --no-allow-full'));
+    expect(await repo.runs(), isEmpty);
+    expect((await run(command)).exitCode, 0);
+    expect(await repo.runs(), [
+      ['.', 'literal'],
+    ]);
+  });
 
   test('--workspace runs each package and keeps the first failure', () async {
     await repo.baseline({

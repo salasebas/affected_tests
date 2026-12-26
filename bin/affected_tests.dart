@@ -54,7 +54,7 @@ Future<void> main(List<String> arguments) async {
     )
     ..addFlag(
       'allow-full',
-      negatable: false,
+      defaultsTo: true,
       help: 'Allow run to execute a full plan.',
     )
     ..addFlag('help', abbr: 'h', negatable: false);
@@ -65,7 +65,7 @@ Future<void> main(List<String> arguments) async {
     final command = arguments.first;
     if (command == '--help' || command == '-h') {
       stdout.writeln(
-        'affected_tests <select|run> --base <ref> [--root <package>] [--test-dir <name>] [--full-on <glob>] [--ignore <glob>] [--allow-full] [-- <test command>]\n${parser.usage}',
+        'affected_tests <select|run> --base <ref> [--root <package>] [--test-dir <name>] [--full-on <glob>] [--ignore <glob>] [--no-allow-full] [-- <test command>]\n${parser.usage}',
       );
       return;
     }
@@ -94,10 +94,10 @@ Future<void> main(List<String> arguments) async {
         base.isEmpty ||
         options.rest.isNotEmpty ||
         (command == 'select' &&
-            (separator >= 0 || options.flag('allow-full'))) ||
+            (separator >= 0 || options.wasParsed('allow-full'))) ||
         (command == 'run' && testCommand.isEmpty)) {
       throw const FormatException(
-        'Use select --base <ref>, or run --base <ref> [--allow-full] -- <test command>.',
+        'Use select --base <ref>, or run --base <ref> [--no-allow-full] -- <test command>.',
       );
     }
     final explain = options.flag('explain');
@@ -146,7 +146,7 @@ Future<void> main(List<String> arguments) async {
       stderr.writeln(
         timings != null
             ? 'Timed execution requires a selected plan. Run a full plan without --timings. No tests were launched.'
-            : 'Full suite requires --allow-full. No tests were launched.',
+            : 'Full suite blocked by --no-allow-full. No tests were launched.',
       );
       exitCode = 65;
       return;

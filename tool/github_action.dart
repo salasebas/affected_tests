@@ -66,7 +66,7 @@ Future<int> _run(Map<String, String> environment) async {
   final run = await Process.start(cli, [
     'run',
     ...options,
-    if (allowFull) '--allow-full',
+    if (!allowFull) '--no-allow-full',
     '--',
     ...command,
   ], mode: ProcessStartMode.inheritStdio);
