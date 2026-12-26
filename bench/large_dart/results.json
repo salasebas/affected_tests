@@ -1,0 +1,143 @@
+{
+  "scanned": 5555,
+  "packages": 19,
+  "command": [
+    "dart",
+    "test",
+    "-j",
+    "4",
+    "--reporter=json"
+  ],
+  "cases": [
+    {
+      "case": "leaf",
+      "path": "pkg/analyzer_utilities/lib/html_parser.dart",
+      "base": "fa8c1270c374c1346931583a17c3b7f278d3822d",
+      "head": "fa8c1270c374c1346931583a17c3b7f278d3822d",
+      "mode": "selected",
+      "reason": "Tests that import the changed files.",
+      "selected": 1,
+      "total": 2565,
+      "first_ms": 518,
+      "warm_ms": [
+        503,
+        730,
+        749,
+        645,
+        771
+      ],
+      "rss_bytes": [
+        63766528,
+        67600384,
+        68386816,
+        63471616,
+        63291392,
+        64569344
+      ],
+      "run_ms": [
+        6025,
+        2207,
+        2626,
+        2975,
+        2698
+      ],
+      "forced_full_ms": []
+    },
+    {
+      "case": "shared",
+      "path": "pkg/_fe_analyzer_shared/test/mini_types.dart",
+      "base": "fa8c1270c374c1346931583a17c3b7f278d3822d",
+      "head": "fa8c1270c374c1346931583a17c3b7f278d3822d",
+      "mode": "selected",
+      "reason": "Tests that import the changed files.",
+      "selected": 5,
+      "total": 2565,
+      "first_ms": 566,
+      "warm_ms": [
+        765,
+        642,
+        580,
+        544,
+        639
+      ],
+      "rss_bytes": [
+        67371008,
+        68861952,
+        62652416,
+        62636032,
+        65650688,
+        64503808
+      ],
+      "run_ms": [
+        6704,
+        6588,
+        7310,
+        6291,
+        6614
+      ],
+      "forced_full_ms": []
+    },
+    {
+      "case": "test",
+      "path": "pkg/analysis_server_client/test/server_test.dart",
+      "base": "fa8c1270c374c1346931583a17c3b7f278d3822d",
+      "head": "fa8c1270c374c1346931583a17c3b7f278d3822d",
+      "mode": "selected",
+      "reason": "Tests that import the changed files.",
+      "selected": 1,
+      "total": 2565,
+      "first_ms": 808,
+      "warm_ms": [
+        920,
+        708,
+        891,
+        776,
+        633
+      ],
+      "rss_bytes": [
+        67076096,
+        63815680,
+        63422464,
+        64077824,
+        64241664,
+        63586304
+      ],
+      "run_ms": [
+        2639,
+        2768,
+        2415,
+        2693,
+        2839
+      ],
+      "forced_full_ms": []
+    },
+    {
+      "case": "full",
+      "path": "pkg/analysis_server_client/pubspec.yaml",
+      "base": "fa8c1270c374c1346931583a17c3b7f278d3822d",
+      "head": "fa8c1270c374c1346931583a17c3b7f278d3822d",
+      "mode": "full",
+      "reason": "Global input or path outside supported package sources: pkg/analysis_server_client/pubspec.yaml.",
+      "selected": 2565,
+      "total": 2565,
+      "first_ms": 778,
+      "warm_ms": [
+        665,
+        858,
+        830,
+        580,
+        941
+      ],
+      "rss_bytes": [
+        63733760,
+        67076096,
+        63569920,
+        65470464,
+        62537728,
+        69484544
+      ],
+      "run_ms": [],
+      "forced_full_ms": []
+    }
+  ]
+}

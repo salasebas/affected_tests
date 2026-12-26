@@ -1,5 +1,5 @@
 {
-  "selector": "52ce0552041930ea9210ea5cbe2cbab3ec43ca69",
+  "selector": "83d3655b1b57820bc8bc7a49d78ed27b7807b477",
   "dart": "3.14.0 (stable) (Wed Nov 4 16:28:39 2026 -0800) on \"macos_arm64\"",
   "flutter": "Flutter 3.50.0 • channel stable • https://github.com/flutter/flutter.git",
   "plans": [
@@ -7,103 +7,124 @@
       "project": "appflowy_editor",
       "commit": "955db55b8ad94339f23257534c60278ee24f1d19",
       "mode": "full",
-      "reason": "Global input or path outside supported lib/ and test/ Dart sources: example/lib/home_page.dart.",
+      "reason": "Global input or path outside supported package sources: example/lib/home_page.dart.",
       "selected": 193,
       "total": 193,
-      "selector_ms": 277
+      "selector_ms": 227
     },
     {
       "project": "appflowy_editor",
       "commit": "301d0fa579ce743288f17c8e6e4c13c6cad24e0f",
       "mode": "selected",
-      "reason": "Tests transitively depend on the changed Dart sources.",
+      "reason": "Tests that import the changed files.",
       "selected": 178,
       "total": 193,
-      "selector_ms": 258
+      "selector_ms": 183
     },
     {
       "project": "appflowy_editor",
       "commit": "9bb1ca1fc581becbc5602193ac57984c425cbf64",
       "mode": "full",
-      "reason": "Global input or path outside supported lib/ and test/ Dart sources: example/ios/Flutter/AppFrameworkInfo.plist.",
+      "reason": "Global input or path outside supported package sources: example/ios/Flutter/AppFrameworkInfo.plist.",
       "selected": 193,
       "total": 193,
-      "selector_ms": 260
+      "selector_ms": 168
     },
     {
       "project": "appflowy_editor",
       "commit": "99e7e1efa225d143fb48e7e6b11ee883b0bbfad8",
       "mode": "selected",
-      "reason": "Tests transitively depend on the changed Dart sources.",
+      "reason": "Tests that import the changed files.",
       "selected": 179,
       "total": 193,
-      "selector_ms": 263
+      "selector_ms": 165
     },
     {
       "project": "appflowy_editor",
       "commit": "37521c205f8590c4e761582710c7f246ff837920",
       "mode": "selected",
-      "reason": "Tests transitively depend on the changed Dart sources.",
+      "reason": "Tests that import the changed files.",
       "selected": 178,
       "total": 193,
-      "selector_ms": 278
+      "selector_ms": 172
     },
     {
       "project": "appflowy_editor",
       "commit": "6fbe7ba442ad942d6f18884f0a0c8278c524fa05",
       "mode": "selected",
-      "reason": "Tests transitively depend on the changed Dart sources.",
+      "reason": "Tests that import the changed files.",
       "selected": 180,
       "total": 194,
-      "selector_ms": 278
+      "selector_ms": 179
     },
     {
       "project": "appflowy_editor",
       "commit": "e95e16a2cee8c9e7878efc7b1a118f2771396321",
       "mode": "selected",
-      "reason": "Tests transitively depend on the changed Dart sources.",
+      "reason": "Tests that import the changed files.",
       "selected": 179,
       "total": 194,
-      "selector_ms": 273
+      "selector_ms": 144
     },
     {
       "project": "appflowy_editor",
       "commit": "b43e53469e7a0888ccc262b69f22414526364475",
       "mode": "selected",
-      "reason": "Tests transitively depend on the changed Dart sources.",
+      "reason": "Tests that import the changed files.",
       "selected": 180,
       "total": 195,
-      "selector_ms": 277
+      "selector_ms": 142
     },
     {
       "project": "appflowy_editor",
       "commit": "41335c54aea1ecc61e0bee107757ab3c0a98ce43",
       "mode": "full",
-      "reason": "File deletion requires the full suite.",
+      "reason": "Global input or path outside supported package sources: analysis_options.yaml.",
       "selected": 196,
       "total": 196,
-      "selector_ms": 292
+      "selector_ms": 158
     },
     {
       "project": "appflowy_editor",
       "commit": "01eccc6ee36bd07698bd80915289fe7070478cd2",
       "mode": "full",
-      "reason": "Global input or path outside supported lib/ and test/ Dart sources: example/integration_test/remote_scroll_repro_test.dart.",
+      "reason": "Global input or path outside supported package sources: example/integration_test/remote_scroll_repro_test.dart.",
       "selected": 196,
       "total": 196,
-      "selector_ms": 290
+      "selector_ms": 118
     }
   ],
   "tests": [
     {
       "project": "stream_transform",
+      "case": "baseline",
+      "total": 22,
+      "complete_tests_ms": 1797
+    },
+    {
+      "project": "stream_transform",
       "case": "test edit",
       "selected": 1,
       "total": 22,
-      "pairs": 3,
-      "selector_ms": 141,
-      "selected_tests_ms": 788,
-      "complete_tests_ms": 1380,
+      "mode": "selected",
+      "pairs": 5,
+      "selected_samples_ms": [
+        685,
+        600,
+        643,
+        674,
+        648
+      ],
+      "complete_samples_ms": [
+        1301,
+        1306,
+        1260,
+        1418,
+        1255
+      ],
+      "selector_ms": 69,
+      "selected_tests_ms": 648,
+      "complete_tests_ms": 1301,
       "failures": []
     },
     {
@@ -111,10 +132,25 @@
       "case": "regression",
       "selected": 21,
       "total": 22,
-      "pairs": 3,
-      "selector_ms": 161,
-      "selected_tests_ms": 1107,
-      "complete_tests_ms": 1273,
+      "mode": "selected",
+      "pairs": 5,
+      "selected_samples_ms": [
+        1257,
+        1245,
+        1214,
+        1192,
+        1170
+      ],
+      "complete_samples_ms": [
+        1286,
+        1845,
+        1541,
+        1215,
+        1206
+      ],
+      "selector_ms": 67,
+      "selected_tests_ms": 1214,
+      "complete_tests_ms": 1286,
       "failures": [
         "test/async_where_test.dart: allows predicates that go through event loop",
         "test/async_where_test.dart: allows synchronous predicate",
@@ -126,13 +162,26 @@
     },
     {
       "project": "appflowy_editor",
+      "case": "baseline",
+      "total": 196,
+      "complete_tests_ms": 59219
+    },
+    {
+      "project": "appflowy_editor",
       "case": "test edit",
       "selected": 1,
       "total": 196,
+      "mode": "selected",
       "pairs": 1,
-      "selector_ms": 276,
-      "selected_tests_ms": 2703,
-      "complete_tests_ms": 30721,
+      "selected_samples_ms": [
+        2652
+      ],
+      "complete_samples_ms": [
+        61542
+      ],
+      "selector_ms": 111,
+      "selected_tests_ms": 2652,
+      "complete_tests_ms": 61542,
       "failures": []
     },
     {
@@ -140,10 +189,17 @@
       "case": "regression",
       "selected": 181,
       "total": 196,
+      "mode": "selected",
       "pairs": 1,
-      "selector_ms": 281,
-      "selected_tests_ms": 31513,
-      "complete_tests_ms": 33460,
+      "selected_samples_ms": [
+        54176
+      ],
+      "complete_samples_ms": [
+        62920
+      ],
+      "selector_ms": 78,
+      "selected_tests_ms": 54176,
+      "complete_tests_ms": 62920,
       "failures": [
         "test/core/document/diff_test.dart: diff.dart continuous delete ",
         "test/core/document/diff_test.dart: diff.dart continuous insert ",
@@ -160,6 +216,26 @@
         "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in non-empty document",
         "test/new/service/shortcuts/command_shortcut_events/enter_without_shift_in_text_node_handler_test.dart: enter_without_shift_in_text_node_handler.dart Presses enter key in numbered list",
         "test/new/service/shortcuts/command_shortcut_events/undo_redo_command_test.dart: undo and redo commands - widget test Undo the nested list"
+      ]
+    },
+    {
+      "project": "appflowy_editor",
+      "case": "leaf",
+      "selected": 1,
+      "total": 196,
+      "mode": "selected",
+      "pairs": 1,
+      "selected_samples_ms": [
+        2455
+      ],
+      "complete_samples_ms": [
+        52104
+      ],
+      "selector_ms": 69,
+      "selected_tests_ms": 2455,
+      "complete_tests_ms": 52104,
+      "failures": [
+        "test/render/toolbar/toolbar_item_widget_test.dart: toolbar_item_widget.dart test single toolbar item widget"
       ]
     }
   ]

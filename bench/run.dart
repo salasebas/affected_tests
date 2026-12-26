@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-const repetitions = 3;
+const repetitions = 5;
 const historyLength = 10;
 
 class Project {
@@ -59,15 +59,17 @@ const editor = Project(
 
 final selector = p.absolute('build', 'bench', 'selector');
 
+final benchmarkEnvironment = {
+  for (final MapEntry(:key, :value) in Platform.environment.entries)
+    if (!key.startsWith('GIT_')) key: value,
+};
+
 Future<ProcessResult> start(String executable, List<String> args, String cwd) =>
     Process.run(
       executable,
       args,
       workingDirectory: cwd,
-      environment: {
-        for (final MapEntry(:key, :value) in Platform.environment.entries)
-          if (!key.startsWith('GIT_')) key: value,
-      },
+      environment: benchmarkEnvironment,
       includeParentEnvironment: false,
     );
 
@@ -112,7 +114,11 @@ Future<void> fetch(Project project) async {
   }
 }
 
-Future<void> checkout(Project project, String revision) async {
+Future<void> checkout(
+  Project project,
+  String revision, {
+  String locks = 'bench/locks',
+}) async {
   await git(project, ['checkout', '--quiet', '--force', '--detach', revision]);
   final manifest = await File(
     p.join(project.root, 'pubspec.yaml'),
@@ -120,11 +126,22 @@ Future<void> checkout(Project project, String revision) async {
   final resolved = File(
     p.join(project.root, '.dart_tool', 'bench_resolved_pubspec.yaml'),
   );
-  if (!resolved.existsSync() || await resolved.readAsString() != manifest) {
+  if (revision == project.revision) {
+    await File(
+      '$locks/${project.name}.lock',
+    ).copy(p.join(project.root, 'pubspec.lock'));
+    await run(project.runner, [
+      'pub',
+      'get',
+      '--enforce-lockfile',
+      '--no-example',
+    ], project.root);
+  } else if (!resolved.existsSync() ||
+      await resolved.readAsString() != manifest) {
     await run(project.runner, ['pub', 'get'], project.root);
     await resolved.writeAsString(manifest);
-    await git(project, ['checkout', '--quiet', '--force', revision]);
   }
+  await git(project, ['checkout', '--quiet', '--force', revision]);
   final status = await git(project, ['status', '--porcelain']);
   if (status.isNotEmpty) throw StateError('${project.name} is dirty:\n$status');
 }
@@ -137,10 +154,10 @@ Future<({Map<String, dynamic> plan, double ms})> select(
   String base,
 ) async {
   final times = <double>[];
-  late String output;
+  String? output;
   for (var i = 0; i < repetitions; i++) {
     final watch = Stopwatch()..start();
-    output = await run(selector, [
+    final current = await run(selector, [
       'select',
       '--base',
       base,
@@ -148,30 +165,35 @@ Future<({Map<String, dynamic> plan, double ms})> select(
       project.root,
     ], project.root);
     times.add(watch.elapsedMicroseconds / 1000);
+    output ??= current;
+    if (output != current) throw StateError('Unstable plan for $base');
   }
-  final plan = jsonDecode(output) as Map<String, dynamic>;
+  final plan = jsonDecode(output!) as Map<String, dynamic>;
   final package = (plan['packages'] as List).single as Map<String, dynamic>;
   return (plan: {...plan, ...package}, ms: median(times));
 }
 
 Future<({double ms, Set<String> failures})> runTests(
-  Project project,
+  String root,
+  String runner,
   List<String> paths, {
   required int files,
-  required bool passes,
+  required bool? passes,
+  bool allowLoadFailures = false,
 }) async {
   final watch = Stopwatch()..start();
-  final result = await start(project.runner, [
+  final result = await start(runner, [
     'test',
-    if (project.runner == 'flutter') '--no-pub',
+    if (runner == 'flutter') ...['--no-pub', '-j', '4'],
     '--reporter=json',
     ...paths,
-  ], project.root);
+  ], root);
   final ms = watch.elapsedMicroseconds / 1000;
   final suites = <int, String>{};
   final tests = <int, String>{};
   final failures = <String>{};
   final finished = <int>{};
+  final errors = <int>{};
   bool? success;
   for (final line in const LineSplitter().convert(result.stdout as String)) {
     if (!line.startsWith('{')) continue;
@@ -179,31 +201,46 @@ Future<({double ms, Set<String> failures})> runTests(
     switch (event['type']) {
       case 'suite':
         final suite = event['suite'] as Map<String, dynamic>;
-        final path = p.join(project.root, suite['path'] as String);
+        final path = p.join(root, suite['path'] as String);
         suites[suite['id'] as int] = p.posix.joinAll(
-          p.split(p.relative(path, from: project.root)),
+          p.split(p.relative(path, from: root)),
         );
       case 'testStart':
         final test = event['test'] as Map<String, dynamic>;
         tests[test['id'] as int] =
             '${suites[test['suiteID']]}: ${test['name']}';
       case 'error':
-        failures.add(tests[event['testID']]!);
+        errors.add(event['testID'] as int);
       case 'testDone':
-        finished.add(event['testID'] as int);
+        final id = event['testID'] as int;
+        finished.add(id);
+        if (event['result'] != 'success') {
+          final identity = tests[id]!;
+          if ((!allowLoadFailures && identity.contains(': loading ')) ||
+              identity.contains(': (setUpAll)') ||
+              identity.contains(': (tearDownAll)')) {
+            throw StateError('Suite setup or teardown failed: $identity');
+          }
+          failures.add(identity);
+        } else if (errors.contains(id)) {
+          throw StateError('Inconsistent or retried test: ${tests[id]}');
+        }
+        errors.remove(id);
       case 'done':
         success = event['success'] as bool?;
     }
   }
   final ran = suites.values.toSet();
-  if (success != passes ||
+  if (success == null ||
+      errors.isNotEmpty ||
+      (passes != null && success != passes) ||
       finished.length != tests.length ||
       ran.length != files ||
       !ran.containsAll(paths) ||
-      passes != (result.exitCode == 0) ||
-      passes != failures.isEmpty) {
+      success != (result.exitCode == 0) ||
+      success != failures.isEmpty) {
     throw StateError(
-      '${project.name}: exit ${result.exitCode}, ${ran.length}/$files files, '
+      '$root: exit ${result.exitCode}, ${ran.length}/$files files, '
       'failures $failures\n${result.stderr}',
     );
   }
@@ -217,6 +254,7 @@ Future<Map<String, Object?>> compare(
   String Function(String) edit, {
   required int pairs,
   required bool passes,
+  required Set<String> expected,
 }) async {
   final file = File(p.join(project.root, path));
   final original = await file.readAsString();
@@ -226,46 +264,61 @@ Future<Map<String, Object?>> compare(
   try {
     final (:plan, :ms) = await select(project, project.revision);
     final selected = (plan['tests'] as List).cast<String>();
-    if (plan['mode'] != 'selected' || !selected.contains(project.test)) {
+    if (plan['mode'] != 'selected') {
       throw StateError('Unexpected $name plan: $plan');
     }
     final total = plan['total_tests'] as int;
     final selectedTimes = <double>[];
     final completeTimes = <double>[];
-    late Set<String> failures;
-    Future<Set<String>> measure(List<String> paths, List<double> times) async {
+    Set<String>? failures;
+    Future<Set<String>> measure(bool full) async {
+      if (!full && selected.isEmpty) return {};
       final result = await runTests(
-        project,
-        paths,
-        files: paths.isEmpty ? total : paths.length,
-        passes: passes,
+        project.root,
+        project.runner,
+        full ? [] : selected,
+        files: full ? total : selected.length,
+        passes: full ? passes : null,
       );
-      times.add(result.ms);
+      (full ? completeTimes : selectedTimes).add(result.ms);
       return result.failures;
     }
 
     for (var i = 0; i < pairs; i++) {
-      final order = [(selected, selectedTimes), (<String>[], completeTimes)];
-      final results = [
-        for (final (paths, times) in i.isEven ? order : order.reversed)
-          await measure(paths, times),
-      ];
-      failures = results.first;
-      if (failures.length != results.last.length ||
-          !failures.containsAll(results.last)) {
-        throw StateError('Selected and complete failures differ: $results');
+      final first = await measure(i.isEven);
+      final second = await measure(i.isOdd);
+      final (full, subset) = i.isEven ? (first, second) : (second, first);
+      if (failures != null &&
+          (failures.length != full.length || !failures.containsAll(full))) {
+        throw StateError('Unstable full suite for $name: $failures and $full');
       }
+      failures = full;
+      if (full.length != subset.length || !full.containsAll(subset)) {
+        throw StateError(
+          'Missing failures: ${full.difference(subset)}; selected only: ${subset.difference(full)}',
+        );
+      }
+    }
+    final actual = selected.toSet();
+    if (actual.difference(expected).isNotEmpty ||
+        expected.difference(actual).isNotEmpty) {
+      throw StateError(
+        'Unexpected files: ${actual.difference(expected)}; missing: ${expected.difference(actual)}',
+      );
     }
     return {
       'project': project.name,
       'case': name,
       'selected': selected.length,
       'total': total,
+      'mode': plan['mode'],
       'pairs': pairs,
+      'selected_samples_ms': selectedTimes.map((v) => v.round()).toList(),
+      'complete_samples_ms': completeTimes.map((v) => v.round()).toList(),
       'selector_ms': ms.round(),
       'selected_tests_ms': median(selectedTimes).round(),
       'complete_tests_ms': median(completeTimes).round(),
-      'failures': failures.toList()..sort(),
+      'failures': failures!.toList()..sort(),
     };
   } finally {
     await file.writeAsString(original);
@@ -315,6 +368,7 @@ void report(
   stdout.writeln('| --- | ---: | ---: | ---: |');
   String seconds(int ms) => '${(ms / 1000).toStringAsFixed(1)} s';
   for (final row in tests) {
+    if (row['case'] == 'baseline') continue;
     final workflow =
         (row['selector_ms'] as int) + (row['selected_tests_ms'] as int);
     stdout.writeln(
@@ -348,8 +402,29 @@ Future<void> main(List<String> arguments) async {
 
   final plans = await history(editor);
   await checkout(streams, streams.revision);
-  final tests = [
-    for (final project in [streams, if (suites) editor]) ...[
+  final tests = <Map<String, Object?>>[];
+  for (final project in [streams, if (suites) editor]) {
+    final files = Directory(p.join(project.root, 'test'))
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('_test.dart'))
+        .map((f) => p.relative(f.path, from: project.root))
+        .toSet();
+    final baseline = await runTests(
+      project.root,
+      project.runner,
+      [],
+      files: files.length,
+      passes: true,
+    );
+    stderr.writeln('${project.name} baseline passed (${files.length} files)');
+    tests.addAll([
+      {
+        'project': project.name,
+        'case': 'baseline',
+        'total': files.length,
+        'complete_tests_ms': baseline.ms.round(),
+      },
       await compare(
         project,
         'test edit',
@@ -357,6 +432,7 @@ Future<void> main(List<String> arguments) async {
         (source) => '$source\n',
         pairs: project == streams ? repetitions : 1,
         passes: true,
+        expected: {project.test},
       ),
       await compare(
         project,
@@ -365,9 +441,27 @@ Future<void> main(List<String> arguments) async {
         (source) => source.replaceFirst(project.before, project.after),
         pairs: project == streams ? repetitions : 1,
         passes: false,
+        expected: files.difference(
+          project == streams
+              ? {'test/from_handlers_test.dart'}
+              : (await File('bench/path_unrelated.txt').readAsLines()).toSet(),
+        ),
       ),
-    ],
-  ];
+      if (project == editor)
+        await compare(
+          project,
+          'leaf',
+          'lib/src/render/toolbar/toolbar_item_widget.dart',
+          (s) => s.replaceFirst(
+            'item.iconBuilder!(isHighlight)',
+            'item.iconBuilder!(false)',
+          ),
+          pairs: 1,
+          passes: false,
+          expected: {'test/render/toolbar/toolbar_item_widget_test.dart'},
+        ),
+    ]);
+  }
 
   final project = Directory.current.path;
   final selectorCommit = await run('git', [

@@ -1,0 +1,144 @@
+{
+  "scanned": 5067,
+  "packages": 84,
+  "command": [
+    "flutter",
+    "test",
+    "--no-pub",
+    "-j",
+    "4",
+    "--reporter=json"
+  ],
+  "cases": [
+    {
+      "case": "leaf",
+      "path": "packages/flutter/examples/api/lib/material/checkbox/checkbox.0.dart",
+      "base": "ab2912035e160d9cad6306df307576da6128ebdb",
+      "head": "ab2912035e160d9cad6306df307576da6128ebdb",
+      "mode": "selected",
+      "reason": "Tests that import the changed files.",
+      "selected": 1,
+      "total": 2256,
+      "first_ms": 932,
+      "warm_ms": [
+        778,
+        964,
+        827,
+        948,
+        990
+      ],
+      "rss_bytes": [
+        82264064,
+        71909376,
+        75546624,
+        75628544,
+        76103680,
+        72728576
+      ],
+      "run_ms": [
+        3899,
+        3748,
+        4484,
+        5564,
+        5537
+      ],
+      "forced_full_ms": []
+    },
+    {
+      "case": "shared",
+      "path": "dev/benchmarks/test_apps/stocks/lib/stock_data.dart",
+      "base": "ab2912035e160d9cad6306df307576da6128ebdb",
+      "head": "ab2912035e160d9cad6306df307576da6128ebdb",
+      "mode": "selected",
+      "reason": "Tests that import the changed files.",
+      "selected": 3,
+      "total": 2256,
+      "first_ms": 1365,
+      "warm_ms": [
+        1323,
+        1953,
+        2075,
+        1540,
+        1385
+      ],
+      "rss_bytes": [
+        71696384,
+        73515008,
+        71188480,
+        81641472,
+        72810496,
+        72007680
+      ],
+      "run_ms": [
+        12935,
+        6162,
+        4514,
+        4081,
+        3898
+      ],
+      "forced_full_ms": []
+    },
+    {
+      "case": "test",
+      "path": "packages/flutter/examples/api/test/material/checkbox/checkbox.0_test.dart",
+      "base": "ab2912035e160d9cad6306df307576da6128ebdb",
+      "head": "ab2912035e160d9cad6306df307576da6128ebdb",
+      "mode": "selected",
+      "reason": "Tests that import the changed files.",
+      "selected": 1,
+      "total": 2256,
+      "first_ms": 1152,
+      "warm_ms": [
+        1076,
+        1766,
+        1109,
+        1068,
+        1079
+      ],
+      "rss_bytes": [
+        76136448,
+        74579968,
+        74809344,
+        72646656,
+        82362368,
+        71892992
+      ],
+      "run_ms": [
+        5197,
+        6371,
+        4080,
+        4454,
+        4337
+      ],
+      "forced_full_ms": []
+    },
+    {
+      "case": "full",
+      "path": "pubspec.lock",
+      "base": "ab2912035e160d9cad6306df307576da6128ebdb",
+      "head": "ab2912035e160d9cad6306df307576da6128ebdb",
+      "mode": "full",
+      "reason": "Global input or path outside supported package sources: pubspec.lock.",
+      "selected": 2256,
+      "total": 2256,
+      "first_ms": 1087,
+      "warm_ms": [
+        1119,
+        902,
+        1102,
+        1319,
+        1305
+      ],
+      "rss_bytes": [
+        72679424,
+        71909376,
+        71778304,
+        82051072,
+        72318976,
+        75776000
+      ],
+      "run_ms": [],
+      "forced_full_ms": []
+    }
+  ]
+}

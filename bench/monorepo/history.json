@@ -1,0 +1,103 @@
+{
+  "repo": "dart-lang/tools",
+  "target": "pkgs/cli_util",
+  "tree": "934de5b34bb9b99518e987d08eaa17de2880b178",
+  "sha256": "50d5748650750d75899ad429f948567ae2d155834201f586d0df0e3fb74baef5",
+  "mode": "full",
+  "files": [
+    "test/base_directories_test.dart",
+    "test/cli_util_test.dart",
+    "test/select_dialog_test.dart",
+    "test/win32_stdin_test.dart"
+  ],
+  "passed": 165,
+  "fullMs": [
+    11780,
+    2961,
+    3001,
+    2815,
+    4224
+  ],
+  "commits": [
+    {
+      "head": "0869afe6a420f4a19d4c3c057863f3066c2dc824",
+      "reason": "Global input or path outside supported package sources: pkgs/html/lib/dom.dart."
+    },
+    {
+      "head": "5d317b2032fae948edcdfcdd2cfb8856383e0436",
+      "reason": "Global input or path outside supported package sources: pkgs/benchmark_harness/CHANGELOG.md."
+    },
+    {
+      "head": "ce182533e0e28bf2c582049fddcc7f0ffc5a45a2",
+      "reason": "Global input or path outside supported package sources: pkgs/html/CHANGELOG.md."
+    },
+    {
+      "head": "12e7fa29d6e820de2fe2669e56a58e170e0ff002",
+      "reason": "Global input or path outside supported package sources: pkgs/mime/CHANGELOG.md."
+    },
+    {
+      "head": "7ff27ff3381ed8d2e2ed88b017ece1bc47f3c3e7",
+      "reason": "Global input or path outside supported package sources: pkgs/yaml/CHANGELOG.md."
+    },
+    {
+      "head": "bf29ed2e7cc35a406e25b44a02bac46899f0ab33",
+      "reason": "Global input or path outside supported package sources: pkgs/unified_analytics/CHANGELOG.md."
+    },
+    {
+      "head": "ed388838141b44aebeb5391cf5649dec6cff813e",
+      "reason": "Global input or path outside supported package sources: pkgs/unified_analytics/CHANGELOG.md."
+    },
+    {
+      "head": "e65f9ab6fa88b897fdffcb7315f692063a97b093",
+      "reason": "Global input or path outside supported package sources: pkgs/stack_trace/CHANGELOG.md."
+    },
+    {
+      "head": "d7336daae749986ac15d1d32eb2495a0e6a84afc",
+      "reason": "Global input or path outside supported package sources: pkgs/unified_analytics/CHANGELOG.md."
+    },
+    {
+      "head": "7be52fba8d8e88174ec9749ea3957d491b1bfad8",
+      "reason": "Global input or path outside supported package sources: pkgs/html/CHANGELOG.md."
+    },
+    {
+      "head": "755dd0bb84da76ce7c20cdc56d24a3f5e4876139",
+      "reason": "Global input or path outside supported package sources: pkgs/markdown/lib/src/util.dart."
+    },
+    {
+      "head": "26fb2672aafd544daccec097c58f53c1773d35a7",
+      "reason": "Global input or path outside supported package sources: pkgs/markdown/CHANGELOG.md."
+    },
+    {
+      "head": "a7900cbeb86be60d7ede1abec942a6cf78a9664f",
+      "reason": "Global input or path outside supported package sources: .github/workflows/sigstore.yaml."
+    },
+    {
+      "head": "038f37c8c12082817b9e7234aff97bb8733541c2",
+      "reason": "Global input or path outside supported package sources: .github/workflows/boring.yaml."
+    },
+    {
+      "head": "38a3e384cbe0cba43c98755359d35f13f2639d38",
+      "reason": "Global input or path outside supported package sources: pkgs/markdown/CHANGELOG.md."
+    },
+    {
+      "head": "4d9f3f3e48f7dc3968ee88e5600f291a04618f64",
+      "reason": "Global input or path outside supported package sources: pkgs/coverage/CHANGELOG.md."
+    },
+    {
+      "head": "27a2c1dc64e49f71c985a2560b9c2f07b00b47fd",
+      "reason": "Global input or path outside supported package sources: pkgs/source_span/CHANGELOG.md."
+    },
+    {
+      "head": "8195bfc2b4871947bdbbb197dff670f347f86d2e",
+      "reason": "Global input or path outside supported package sources: pkgs/sigstore/CHANGELOG.md."
+    },
+    {
+      "head": "af1461b6e21297958d6ce9eaa630b65950e21427",
+      "reason": "Global input or path outside supported package sources: pkgs/boring/CHANGELOG.md."
+    },
+    {
+      "head": "8feaad7f608158d5fe08a2bd273d4f0fccbba505",
+      "reason": "Global input or path outside supported package sources: pkgs/sigstore/CHANGELOG.md."
+    }
+  ]
+}
