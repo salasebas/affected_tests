@@ -22,15 +22,13 @@ Future<Set<String>?> resolvedExtensionUsers(
   Set<String> libraries,
   Set<String> tests,
 ) async {
-  final sdk = cli.sdkPath;
-  if (sdk == null) return null;
   final paths = {file, ...libraries, ...tests};
   final graph = _Uses(paths, (file, offset));
   AnalysisContextCollection? collection;
   try {
     collection = AnalysisContextCollection(
       includedPaths: [repository],
-      sdkPath: sdk,
+      sdkPath: cli.sdkPath,
     );
     final context = collection.contexts
         .where((c) => paths.every(c.contextRoot.isAnalyzed))
