@@ -35,6 +35,15 @@ Future<void> main(List<String> args) async {
     ['lichess'] => lichess,
     _ => throw ArgumentError('Choose thunder or lichess.'),
   };
+  final reference =
+      jsonDecode(await File('bench/apps/${app.name}.json').readAsString())
+          as Map<String, dynamic>;
+  if (reference['revision'] != app.revision) {
+    throw StateError(
+      'Expected failure data for ${app.name} at ${app.revision}',
+    );
+  }
+  final cases = (reference['cases'] as List).cast<Map<String, dynamic>>();
   await fetch(app);
   await git(app, ['checkout', '--quiet', '--detach', app.revision]);
   Future<void> checkClean() async {
@@ -72,44 +81,40 @@ Future<void> main(List<String> args) async {
     String path,
     String before,
     String after,
-    String test,
   ) async {
     stderr.writeln('Comparing $path');
+    final expected = cases.singleWhere((row) => row['case'] == path);
     final result = await compare(
       app,
       path,
       path,
       (s) => s.replaceFirst(before, after),
+      baseline: baseline,
       pairs: 1,
       passes: false,
       expected: null,
+      expectedFailures: (expected['failures'] as List).cast<String>().toSet(),
     );
-    final failures = result['failures'] as List<String>;
-    if (result['total'] != files ||
-        !failures.any((name) => name.startsWith('$test: '))) {
-      throw StateError(
-        'Expected $test to fail in a suite of $files files: $result',
-      );
+    if (result['total'] != files) {
+      throw StateError('Expected $files test files for $path: $result');
     }
     await checkClean();
     return result;
   }
 
   final results = [
-    await defect(app.source, app.before, app.after, app.test),
+    await defect(app.source, app.before, app.after),
     if (app == thunder)
       await defect(
         'lib/src/features/feed/presentation/widgets/feed_scroll_body.dart',
         'FeedStatus.initial => FeedBodyPhase.loading',
         'FeedStatus.initial => FeedBodyPhase.content',
-        'test/src/features/feed/presentation/widgets/feed_scroll_body_test.dart',
       )
     else
       await defect(
         'lib/src/service/notification_service.dart',
         "@pragma('vm:entry-point')\nclass NotificationService",
         'class NotificationService',
-        'test/service/notification_service_test.dart',
       ),
   ];
   stdout.writeln(

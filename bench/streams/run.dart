@@ -66,7 +66,7 @@ Future<void> main(List<String> args) async {
   ).create(recursive: true);
   await fetch(streams);
   await checkout(streams, streams.revision, locks: locks);
-  await runTests(
+  final clean = await runTests(
     streams.root,
     streams.runner,
     [],
@@ -172,6 +172,11 @@ Future<void> main(List<String> args) async {
           times[key]!.add(result.ms);
           round[key] = result;
         }
+        verifyInventory(
+          clean,
+          round['full']!,
+          unloaded: allowLoadFailures ? required : const {},
+        );
         for (final key in binaries.keys) {
           verifyOutcomes(
             round['full']!.outcomes,
@@ -200,23 +205,9 @@ Future<void> main(List<String> args) async {
     }
   }
 
-  await replay(
-    streams.source,
-    streams.before,
-    streams.after,
-    {streams.test},
-    {
-      for (final name in [
-        'allows predicates that go through event loop',
-        'allows synchronous predicate',
-        'can result in empty stream',
-        'forwards errors emitted by the test callback',
-        'forwards only events that pass the predicate',
-        'forwards values to multiple listeners',
-      ])
-        '${streams.test}: $name',
-    },
-  );
+  await replay(streams.source, streams.before, streams.after, {
+    streams.test,
+  }, streamPredicateFailures);
   final buffer = aggregateFailures('buffer', 'asyncMapBuffer', [
     'general behavior groups values between trigger',
     'immediate polling emits empty list after emitting values',

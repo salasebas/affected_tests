@@ -47,6 +47,18 @@ const streams = Project(
   test: 'test/async_where_test.dart',
 );
 
+final streamPredicateFailures = {
+  for (final name in [
+    'allows predicates that go through event loop',
+    'allows synchronous predicate',
+    'can result in empty stream',
+    'forwards errors emitted by the test callback',
+    'forwards only events that pass the predicate',
+    'forwards values to multiple listeners',
+  ])
+    '${streams.test}: $name',
+};
+
 const editor = Project(
   name: 'appflowy_editor',
   repository: 'https://github.com/AppFlowy-IO/appflowy-editor.git',
@@ -58,6 +70,8 @@ const editor = Project(
   after: '..add(last + 2);',
   test: 'test/core/document/path_test.dart',
 );
+
+const leafTest = 'test/render/toolbar/toolbar_item_widget_test.dart';
 
 final selector = p.absolute('build', 'bench', 'selector');
 
@@ -220,15 +234,43 @@ Future<TestRun> runTests(
   );
 }
 
+void verifyInventory(
+  TestRun baseline,
+  TestRun suite, {
+  Set<String> unloaded = const {},
+}) {
+  final remaining = Map.of(baseline.outcomes)
+    ..removeWhere((test, _) => unloaded.contains(test.file));
+  for (final MapEntry(key: test, value: count) in suite.outcomes.entries) {
+    if (count == 1 &&
+        suite.loadErrors.containsKey('${test.file}: ${test.name}')) {
+      continue;
+    }
+    final clean = (
+      file: test.file,
+      name: test.name,
+      line: test.line,
+      column: test.column,
+      status: test.status == 'skipped' ? 'skipped' : 'success',
+    );
+    remaining[clean] = (remaining[clean] ?? 0) - count;
+  }
+  remaining.removeWhere((_, count) => count == 0);
+  if (remaining.isNotEmpty) {
+    throw StateError('Clean minus edited test counts: $remaining');
+  }
+}
+
 Future<Map<String, Object?>> compare(
   Project project,
   String name,
   String path,
   String Function(String) edit, {
+  required TestRun baseline,
   required int pairs,
   required bool passes,
   required Set<String>? expected,
-  Set<String>? expectedFailures,
+  Set<String> expectedFailures = const {},
   ({Set<String> keep, int total})? review,
 }) async {
   final file = File(p.join(project.root, path));
@@ -254,7 +296,6 @@ Future<Map<String, Object?>> compare(
     }
     final selectedTimes = <double>[];
     final completeTimes = <double>[];
-    var failures = expectedFailures;
     Future<TestRun> measure(bool full) async {
       final result = await runTests(
         project.root,
@@ -273,19 +314,20 @@ Future<Map<String, Object?>> compare(
       final (suite, selection) = i.isEven ? (first, second) : (second, first);
       final full = suite.failures;
       final subset = selection.failures;
-      if (failures != null &&
-          (failures.length != full.length || !failures.containsAll(full))) {
+      if (expectedFailures.length != full.length ||
+          !expectedFailures.containsAll(full)) {
         throw StateError(
           'Unexpected full suite failures for $name. '
-          'Missing ${failures.difference(full)}, extra ${full.difference(failures)}',
+          'Missing ${expectedFailures.difference(full)}, '
+          'extra ${full.difference(expectedFailures)}',
         );
       }
-      failures = full;
       if (full.length != subset.length || !full.containsAll(subset)) {
         throw StateError(
           'Missing failures: ${full.difference(subset)}; selected only: ${subset.difference(full)}',
         );
       }
+      verifyInventory(baseline, suite);
       verifyOutcomes(suite.outcomes, selection.outcomes, actual);
     }
     if (expected != null &&
@@ -309,7 +351,7 @@ Future<Map<String, Object?>> compare(
       'selector_ms': ms.round(),
       'selected_tests_ms': median(selectedTimes).round(),
       'complete_tests_ms': median(completeTimes).round(),
-      'failures': failures!.toList()..sort(),
+      'failures': expectedFailures.toList()..sort(),
     };
   } finally {
     await file.writeAsString(original);
@@ -488,6 +530,7 @@ Future<void> main(List<String> arguments) async {
         'test edit',
         project.test,
         (source) => '$source\n',
+        baseline: baseline,
         pairs: project == streams ? repetitions : 1,
         passes: true,
         expected: {project.test},
@@ -497,10 +540,11 @@ Future<void> main(List<String> arguments) async {
         'regression',
         project.source,
         (source) => source.replaceFirst(project.before, project.after),
+        baseline: baseline,
         pairs: project == streams ? repetitions : 1,
         passes: false,
         expected: path?.tests ?? {streams.test},
-        expectedFailures: path?.regression,
+        expectedFailures: path?.regression ?? streamPredicateFailures,
         review: review,
       ),
       if (path != null) ...[
@@ -512,6 +556,7 @@ Future<void> main(List<String> arguments) async {
             RegExp(r'  Path get next \{.*?\n  \}', dotAll: true),
             "  Path get next {\n    throw StateError('next');\n  }",
           ),
+          baseline: baseline,
           pairs: 1,
           passes: false,
           expected: path.tests,
@@ -526,9 +571,13 @@ Future<void> main(List<String> arguments) async {
             'item.iconBuilder!(isHighlight)',
             'item.iconBuilder!(false)',
           ),
+          baseline: baseline,
           pairs: 1,
           passes: false,
-          expected: {'test/render/toolbar/toolbar_item_widget_test.dart'},
+          expected: {leafTest},
+          expectedFailures: {
+            '$leafTest: toolbar_item_widget.dart test single toolbar item widget',
+          },
         ),
       ],
     ]);
