@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'harness.dart';
@@ -81,5 +82,48 @@ void main() {
       ['packages/b'],
       ['packages/custom'],
     ]);
+  });
+
+  test('--jobs overlaps packages, groups output, keeps exit order', () async {
+    const names = ['a', 'b'];
+    await repo.baseline({
+      for (final name in names) ...{
+        'packages/$name/pubspec.yaml': 'name: $name\n',
+        'packages/$name/test/value_test.dart': 'void main() {}',
+      },
+    });
+    await repo.resolve({'fixture': '.', 'a': 'packages/a', 'b': 'packages/b'});
+    await repo.write('.dart_tool/meet.dart', r"""
+import 'dart:io';
+Future<void> main() async {
+  final name = Directory.current.uri.pathSegments.lastWhere((s) => s != '');
+  print('$name starts');
+  await stdout.flush();
+  File.fromUri(Platform.script.resolve(name)).createSync();
+  final other = File.fromUri(Platform.script.resolve(name == 'a' ? 'b' : 'a'));
+  final watch = Stopwatch()..start();
+  while (!other.existsSync()) {
+    if (watch.elapsed > const Duration(seconds: 20)) exit(9);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  if (name == 'a') await Future<void>.delayed(const Duration(seconds: 1));
+  print('$name ends');
+  exitCode = name == 'a' ? 3 : 4;
+}
+""");
+    for (final name in names) {
+      await repo.write('packages/$name/test/value_test.dart', '//');
+    }
+    final result = await run(
+      [
+        Platform.resolvedExecutable,
+        p.join(repo.path, '.dart_tool', 'meet.dart'),
+      ],
+      ['--workspace', '--jobs', '2'],
+    );
+    expect(result.exitCode, 3, reason: '${result.stderr}');
+    for (final name in names) {
+      expect(result.stdout, contains('$name starts\n$name ends\n'));
+    }
   });
 }

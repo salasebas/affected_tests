@@ -123,7 +123,9 @@ void main(List<String> arguments) {
   test('passes every option and counts tests across packages', () async {
     await repo.write('lib/leaf.dart', 'int value = 2;\n');
     await repo.write('README.md', 'changed');
-    final run = await action(options: '--workspace\n--ignore=**.md\n');
+    final run = await action(
+      options: '--workspace\n--jobs=2\n--ignore=**.md\n',
+    );
     expect(run.result.exitCode, 7, reason: '${run.result.stderr}');
     expect(run.launched, ['test/leaf_test.dart']);
     expect(run.outputs['tests'], isEmpty);

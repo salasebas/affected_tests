@@ -52,6 +52,13 @@ Future<void> main(List<String> arguments) async {
       help:
           'Pass slower files first using timing history at this package-relative or absolute path.',
     )
+    ..addOption(
+      'jobs',
+      defaultsTo: '1',
+      valueHelp: 'count',
+      help:
+          'Packages that run tests at the same time with --workspace. Above 1, each prints its output when it ends. select ignores it.',
+    )
     ..addFlag(
       'allow-full',
       defaultsTo: true,
@@ -108,6 +115,13 @@ Future<void> main(List<String> arguments) async {
     if (workspace && timings != null) {
       throw const FormatException('Workspace timing is not supported.');
     }
+    if (options.wasParsed('jobs') && !workspace) {
+      throw const FormatException('--jobs requires --workspace.');
+    }
+    final jobs = int.tryParse(options.option('jobs')!);
+    if (jobs == null || jobs < 1) {
+      throw const FormatException('--jobs must be a positive integer.');
+    }
     final testDirectory = TestDirectory(options.option('test-dir')!);
     if (timings != null && !testDirectory.isStandard) {
       throw const FormatException('--timings supports only --test-dir test.');
@@ -163,7 +177,13 @@ Future<void> main(List<String> arguments) async {
       );
       return;
     }
-    exitCode = await runTests(root, plan, testCommand, testDirectory);
+    exitCode = await runTests(
+      root,
+      plan,
+      testCommand,
+      testDirectory,
+      jobs: jobs,
+    );
   } on FormatException catch (error) {
     stderr.writeln('affected_tests: ${error.message}\n${parser.usage}');
     exitCode = 64;
