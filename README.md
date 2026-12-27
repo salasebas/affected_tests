@@ -19,6 +19,11 @@ to your `PATH`.
 dart install affected_tests
 ```
 
+Install once and reuse `affected_tests` for repeated runs. If your project
+already pins the tool as a dev dependency, use `dart run affected_tests`
+to follow its lockfile. The [startup measurements](bench/startup/launch.md)
+show when the native executable pays for its build.
+
 The CLI and GitHub Action in `v0.2.0` do not support
 `--isolated-packages`.
 
