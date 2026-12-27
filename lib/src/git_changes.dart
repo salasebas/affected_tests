@@ -14,19 +14,22 @@ class GitChanges {
     String requestedBase,
     Future<T> Function(String repository, Future<GitChanges> changes) select,
   ) async {
-    final [repository, head, ref] = [
-      for (final output in await _gitAll(root, [
-        ['rev-parse', '--show-toplevel'],
-        ['rev-parse', '--verify', 'HEAD^{commit}'],
-        [
-          'rev-parse',
-          '--verify',
-          '--end-of-options',
-          '$requestedBase^{commit}',
-        ],
-      ]))
-        output.trim(),
-    ];
+    final requested = runGit(root, [
+      'rev-parse',
+      '--verify',
+      '--end-of-options',
+      '$requestedBase^{commit}',
+    ])..ignore();
+    final topAndHead = (await runGit(root, [
+      'rev-parse',
+      '--show-toplevel',
+      '--verify',
+      'HEAD^{commit}',
+    ])).trimRight();
+    final separator = topAndHead.lastIndexOf('\n');
+    final repository = topAndHead.substring(0, separator).trim();
+    final head = topAndHead.substring(separator + 1);
+    final ref = (await requested).trim();
     final changes = _compare(root, repository, head, ref)..ignore();
     try {
       return await select(repository, changes);
@@ -63,17 +66,6 @@ class GitChanges {
       ..remove('');
     return GitChanges(repository, base, head, paths.toList()..sort());
   }
-}
-
-/// Runs [commands] concurrently and throws the first failure in list order.
-Future<List<String>> _gitAll(
-  String workingDirectory,
-  List<List<String>> commands,
-) async {
-  final reads = [
-    for (final args in commands) runGit(workingDirectory, args)..ignore(),
-  ];
-  return [for (final read in reads) await read];
 }
 
 Future<String> runGit(String workingDirectory, List<String> args) async {
