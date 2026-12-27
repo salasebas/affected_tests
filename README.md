@@ -55,34 +55,44 @@ untracked files that Git doesn't ignore.
 - If a dependency imports your package, it must declare it in its
   `pubspec.yaml`. Otherwise, the CLI can miss the tests that reach your code
   through that dependency.
-- After you change a dependency to a local path, run `dart pub get` again. The CLI
-  follows the paths that the last resolution wrote.
+- After changing dependencies, run `dart pub get` or `flutter pub get` again.
+  A stale lockfile or package configuration can hide a path dependency.
 
 ## Check callers of an extension
 
-By default, a change to an extension method selects every test that loads
-the file. If tests use only static dependencies, you can check which tests
-could call the [edited member](bench/README.md#extension-members).
+By default, the CLI selects every test that loads the changed file.
+For edits inside one [extension member](bench/README.md#extension-members),
+you can check which tests could call it. Use this option only in trusted
+projects with static test dependencies.
 
 ```sh
 affected_tests select --base origin/main --check-extensions
 ```
 
-For example, changing the predicate in `asyncWhere` selects one file
-instead of 21. The extra check runs `dart analyze` on the changed file
-using the SDK on your PATH and the project's analyzer settings. It can
-cost more than the tests it saves. Use it only in trusted projects where
-analysis reports compilation errors for your test platform. Keep the
-default for runtime file reads, custom runners, reflection, or suppressed
-errors. Use `--full-on` for inputs the import graph cannot see.
+In our [AppFlowy Editor benchmark](bench/README.md#appflowy-editor), editing
+`PathExtensions.next` selected 181 of 196 files by default and 104 with
+the check. Resolving symbols and running `dart analyze` can
+[take longer than the tests you skip](bench/streams/README.md#why-fewer-files-can-take-longer).
+
+Use [`dart install`](#quick-start) so the CLI resolves its analyzer
+separately. Put your project's Dart SDK on `PATH`. If analysis fails or
+tests load the file under another path, the CLI keeps the default selection.
+
+Keep the default for custom runners, reflection, or analyzer settings
+that hide compiler errors on your test platform. Use `--full-on` for
+runtime file reads and other inputs the import graph cannot see.
 
 ## Select across packages
 
-The CLI follows imports into path dependencies and Dart workspace members. Add
-`--workspace` to select tests in every package of the repository. Resolve them
-all first, or skip one with `--ignore 'fixtures/app/**'`. `run` tests one package
-at a time. Add `--jobs 4` to test four at once if their tests share no ports,
-files, or other state. Each package then prints its output when it ends.
+The CLI follows imports into path dependencies and Dart workspace members.
+If a test reaches a broken export in a path dependency, the CLI requests
+a full run, even when that dependency lives outside the repository.
+
+Add `--workspace` to select tests across the repository. Resolve the packages
+first, or skip one with `--ignore 'fixtures/app/**'`. By default, `run` tests
+one package at a time. If packages share no ports, files, or other state,
+use `--jobs 4` to test up to four at once. Each package prints its output
+when it finishes.
 
 If tests, generators, and child processes cannot read unrelated packages,
 use `--isolated-packages` to skip changes in those packages.
@@ -91,17 +101,21 @@ use `--isolated-packages` to skip changes in those packages.
 affected_tests select --base origin/main --root packages/client --isolated-packages
 ```
 
-For example, editing `packages/server/lib/main.dart` normally requests a
-full run in `client`. With isolation, the plan selects zero files if
-`server` is a separate package outside the client's resolution and import
-graph. The plan lists paths that qualify for isolation in `isolated_files`
-and keeps both ends of renames in `changed_files`. A matching `--full-on`
-always wins, even for a path listed in `isolated_files`.
+Editing `packages/server/lib/main.dart` normally requests a full run in
+`client`. Isolation selects zero files if `server` is outside the client's
+resolution and import graph. The plan lists eligible paths in `isolated_files`
+and both ends of renames in `changed_files`. A matching `--full-on` wins.
+
+With `--workspace`, isolation keeps every package a full run would visit.
+That includes any package with the directory named by `--test-dir`, even
+if it has no `*_test.dart` files. Resolved dependencies and files the tests
+load stay in scope, even through symbolic links.
 
 Isolation covers Dart files under `lib/`, `bin/`, and `test/`, Markdown
 at the package root, and a standalone package's own manifest. Unknown
 inputs, assets, and shared configuration still request the full suite.
-See [the monorepo replay](bench/monorepo/README.md) for examples.
+See the [single-package](bench/monorepo/README.md) and
+[workspace](bench/monorepo/workspace.md) examples.
 
 Run `affected_tests --help` for all options.
 
@@ -151,8 +165,9 @@ jobs:
 Keep pull request text, including titles and branch names, out of `options`
 and `command`. The Action can't run Flutter tests on Windows.
 
-The `plan` output lists the tests of each package. With `--workspace`, the
-`tests` output is empty.
+The Action publishes the JSON `plan` and uses that same plan to run your
+`command`. Omit `command` to select only. With `--workspace`, read each
+package's tests from `plan`. The `tests` output is empty in that mode.
 See [action.yml](action.yml) for all inputs and outputs.
 
-[Benchmark results](bench/README.md) · [Contributing](CONTRIBUTING.md)
+[Benchmark results](bench/README.md) · [CLI startup times](bench/startup/README.md) · [Contributing](CONTRIBUTING.md)
