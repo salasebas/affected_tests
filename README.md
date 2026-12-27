@@ -20,7 +20,7 @@ dart install affected_tests
 ```
 
 The CLI and GitHub Action in `v0.2.0` do not support
-`--check-extensions` or `--isolated-packages`.
+`--isolated-packages`.
 
 In your package, fetch the base ref and resolve dependencies. For Flutter, use
 `flutter pub get` and replace `dart test` with `flutter test --no-pub`.
@@ -60,27 +60,6 @@ untracked files that Git doesn't ignore.
   through that dependency.
 - After changing dependencies, run `dart pub get` or `flutter pub get` again.
   A stale lockfile or package configuration can hide a path dependency.
-
-## Check callers of an extension
-
-By default, the CLI selects every test that loads the changed file.
-For edits inside one extension member,
-you can skip tests that never mention code that could call it. Use this
-option only in trusted projects with static test dependencies.
-
-```sh
-affected_tests select --base origin/main --check-extensions
-```
-
-Inverting the predicate in `asyncWhere` [selected one file instead of 21](bench/baseline.md).
-In [AppFlowy Editor](bench/baseline.md), editing
-`PathExtensions.next` dropped only two of 181 files. The check runs
-`dart analyze` with the SDK on your `PATH`, so it can take longer than the
-tests you skip. If analysis fails, the CLI keeps the default selection.
-
-Keep the default for custom runners, reflection, or analyzer settings
-that hide compiler errors on your test platform. Use `--full-on` for
-runtime file reads and other inputs the import graph cannot see.
 
 ## Select across packages
 

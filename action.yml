@@ -46,11 +46,9 @@ runs:
   using: composite
   steps:
     - shell: bash
-      env:
-        ENTRYPOINT: ${{ contains(inputs.options, '--check-extensions') && 'tool/github_action_extensions.dart' || 'tool/github_action.dart' }}
       run: |
         dart pub get --directory "$GITHUB_ACTION_PATH" --no-example
-        dart compile kernel "$GITHUB_ACTION_PATH/$ENTRYPOINT" -o "$RUNNER_TEMP/affected_tests.dill"
+        dart compile kernel "$GITHUB_ACTION_PATH/tool/github_action.dart" -o "$RUNNER_TEMP/affected_tests.dill"
     - id: affected
       shell: bash
       env:

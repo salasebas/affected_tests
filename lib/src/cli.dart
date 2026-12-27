@@ -12,7 +12,6 @@ typedef TestRun = ({List<String> command, bool allowFull});
 
 Future<void> runCli(
   List<String> arguments, {
-  required ExtensionCheck? checkExtensions,
   Future<TestRun> Function(Plan plan, bool workspace)? onSelected,
 }) async {
   final parser = ArgParser(allowTrailingOptions: false)
@@ -32,12 +31,6 @@ Future<void> runCli(
       'workspace',
       negatable: false,
       help: 'Select across resolved local packages.',
-    )
-    ..addFlag(
-      'check-extensions',
-      negatable: false,
-      help:
-          'Run dart analyze to narrow changes inside extension methods. Use only with static test dependencies.',
     )
     ..addFlag(
       'isolated-packages',
@@ -90,7 +83,7 @@ Future<void> runCli(
     final command = arguments.first;
     if (command == '--help' || command == '-h') {
       stdout.writeln(
-        'affected_tests <select|run> --base <ref> [--root <package>] [--check-extensions] [--isolated-packages] [--test-dir <name>] [--full-on <glob>] [--ignore <glob>] [--no-allow-full] [-- <test command>]\n${parser.usage}',
+        'affected_tests <select|run> --base <ref> [--root <package>] [--isolated-packages] [--test-dir <name>] [--full-on <glob>] [--ignore <glob>] [--no-allow-full] [-- <test command>]\n${parser.usage}',
       );
       return;
     }
@@ -161,10 +154,6 @@ Future<void> runCli(
     ];
     final fullOn = globs('full-on');
     final ignore = globs('ignore');
-    final check = options.flag('check-extensions');
-    if (check && checkExtensions == null) {
-      throw const FormatException('--check-extensions requires the analyzer.');
-    }
     final String repository;
     final Plan plan;
     final root = options.option('root')!;
@@ -173,7 +162,6 @@ Future<void> runCli(
         root,
         base,
         workspace: workspace,
-        checkExtensions: check ? checkExtensions : null,
         isolatedPackages: options.flag('isolated-packages'),
         fullOn: fullOn,
         ignore: ignore,

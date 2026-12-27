@@ -20,10 +20,12 @@ The command builds one native selector, prints `RUN`, `PASS`, `FAIL`, and
 `SKIP`, and exits nonzero on failure. A failed group skips its remaining
 edits. Other groups continue. To repeat individual groups, append their
 names, for example `dart run bench/run.dart stream_transform build`.
+On macOS, put `caffeinate -is` before the command. Bloc has a debounce
+test that fails if the Mac sleeps while it runs.
 
 | Group | What it checks |
 | --- | --- |
-| `stream_transform` | The predicate with and without extension checks, two aggregate defects, debounce, a helper, a test, and a compiler error |
+| `stream_transform` | The predicate, two aggregate defects, debounce, a helper, a test, and a compiler error |
 | `build` | A [part used by a second package](workspace/edits.dart) and an independent package |
 | `appflowy_editor` | A test, two edits to the same getter, and a toolbar widget |
 | `thunder` | Dropped URI ports across several files and a feed state change |
@@ -44,7 +46,7 @@ and the [Dart JSON reporter](https://github.com/dart-lang/test/blob/master/pkgs/
 To check the comparison itself, use a disposable copy. Insert
 `selected.remove('test/async_where_test.dart');` immediately before
 `final subset = await tests(` in [replay.dart](replay.dart). Run
-`dart run bench/run.dart stream_transform`. The default predicate case
+`dart run bench/run.dart stream_transform`. The predicate case
 must exit 1 and list six missing failures even though the other 20 files pass.
 
 ## What belongs in Git
@@ -78,7 +80,8 @@ The [previous driver](https://github.com/salasebas/affected_tests/tree/43fe9c42e
 includes the ten-commit AppFlowy history, the two-selector stream
 comparison, and the [extension analysis decision](https://github.com/salasebas/affected_tests/blob/43fe9c42ec50ab1635fc3c54d785d4a0e299f351/bench/README.md#already-tried).
 To replay those versions, fetch `refs/pull/85/head` and check out
-`43fe9c4` separately.
+`43fe9c4` separately. [Issue #90](https://github.com/salasebas/affected_tests/issues/90)
+explains why the CLI no longer checks extension callers.
 
 [Issue #79](https://github.com/salasebas/affected_tests/issues/79)
 found no repeatable end-to-end gain from persisting the graph.

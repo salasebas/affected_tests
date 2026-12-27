@@ -6,16 +6,16 @@ import 'package:affected_tests/src/cli.dart';
 import 'package:affected_tests/src/plan.dart';
 import 'package:path/path.dart' as p;
 
-Future<void> main({ExtensionCheck? checkExtensions}) async {
+Future<void> main() async {
   try {
-    await _run(checkExtensions);
+    await _run();
   } on FormatException catch (error) {
     stderr.writeln('affected_tests action: ${error.message}');
     exitCode = 64;
   }
 }
 
-Future<void> _run(ExtensionCheck? checkExtensions) async {
+Future<void> _run() async {
   final {
     'AFFECTED_OPTIONS': options,
     'AFFECTED_BASE': base,
@@ -49,7 +49,6 @@ Future<void> _run(ExtensionCheck? checkExtensions) async {
   };
   await runCli(
     ['select', '--base=$base', '--root=$root', ...extra],
-    checkExtensions: checkExtensions,
     onSelected: (plan, workspace) async {
       await _writeOutputs(File(output), plan, workspace: workspace);
       return (command: command, allowFull: allowFull);

@@ -80,8 +80,8 @@ class SourceGraph {
 
   /// Connects each loaded spelling of a changed file to its Git path. Resolve
   /// relative imports first, since they depend on the spelling Dart loads.
-  static bool linkAliases(List<SourceGraph> graphs, Iterable<String> changed) {
-    if (changed.isEmpty) return false;
+  static void linkAliases(List<SourceGraph> graphs, Iterable<String> changed) {
+    if (changed.isEmpty) return;
     final loaded = {
       for (final graph in graphs)
         for (final path in graph.files)
@@ -92,7 +92,6 @@ class SourceGraph {
       if (loaded.remove(file) case final size?) (bySize[size] ??= []).add(file);
     }
     final targets = <String, String>{};
-    var linked = false;
     for (final MapEntry(key: path, value: size) in loaded.entries) {
       final candidates = bySize[size];
       if (candidates == null) continue;
@@ -106,11 +105,9 @@ class SourceGraph {
         for (final graph in graphs) {
           if (graph.contains(path)) (graph._dependents[file] ??= {}).add(path);
         }
-        linked = true;
         break;
       }
     }
-    return linked;
   }
 
   /// Breadth-first search gives the shortest chain. Break ties by display path.
@@ -151,20 +148,13 @@ class SourceGraph {
   bool contains(String path) => _dependents.containsKey(path);
 
   /// The tests that load any of [changed].
-  Set<String> affected(Iterable<String> changed) =>
-      _dependentsOf(changed).intersection(_tests);
-
-  Iterable<String> importersOf(String file) => _dependentsOf(
-    _dependents[file] ?? const {},
-  ).where((path) => _dependents[path]!.any((from) => from != path));
-
-  Set<String> _dependentsOf(Iterable<String> changed) {
+  Set<String> affected(Iterable<String> changed) {
     final visited = <String>{};
     final pending = changed.toList();
     while (pending.isNotEmpty) {
       final source = pending.removeLast();
       if (visited.add(source)) pending.addAll(_dependents[source] ?? const {});
     }
-    return visited;
+    return visited.intersection(_tests);
   }
 }

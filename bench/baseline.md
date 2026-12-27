@@ -1,7 +1,7 @@
 # Selector baseline
 
 [Run the check](README.md) with `dart run bench/run.dart`.
-This run used [selector 556a412](https://github.com/salasebas/affected_tests/tree/556a412578afca4c08bb59d4dd1dc025587ec7a5),
+This run used [selector 8d8730c](https://github.com/salasebas/affected_tests/tree/8d8730c6046050a18dc136ff70b764f0185037c7),
 Dart 3.14.4, Flutter 3.50.4, Git 2.50.1, and macOS 26.7.3 on arm64
 with 18 logical CPUs. Other jobs shared the machine.
 
@@ -19,22 +19,20 @@ Flutter adds `--no-pub -j 4`. Setup and compilation are outside the pairs.
 
 | Project and edit | Flags | Files | Failures matched | Missed | Selector | Total | Full |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Streams, predicate | Default | 21/22 | 6 | 0 | 71 | 1871 | 1547 |
-| Streams, predicate | E | 1/22 | 6 | 0 | 2088 | 2908 | 1553 |
-| Streams, discard aggregate | E | 8/22 | 14 | 0 | 1846 | 2905 | 1503 |
-| Streams, keep first | E | 8/22 | 32 | 0 | 1921 | 2877 | 1473 |
-| Streams, debounce | E | 21/22 | 3 | 0 | 83 | 1447 | 1410 |
-| Streams, missing `await` | E | 21/22 | 21 load errors | 0 | 2211 | 3199 | 1099 |
-| Build, skip first element | W | 37/45 | 10 | 0 | 167 | 2923 | 5083 |
-| Editor, next path | C | 179/196 | 15 | 0 | 12600 | 67079 | 71346 |
-| Editor, next throws | C | 179/196 | 47 | 0 | 9498 | 65326 | 56294 |
-| Editor, toolbar | Default | 1/196 | 1 | 0 | 75 | 2406 | 53803 |
-| Thunder, URI port | Default | 38/68 | 7 | 0 | 87 | 10854 | 17935 |
-| Thunder, feed state | Default | 32/68 | 1 | 0 | 90 | 10103 | 18509 |
+| Streams, predicate | Default | 21/22 | 6 | 0 | 40 | 975 | 1067 |
+| Streams, discard aggregate | E | 21/22 | 14 | 0 | 57 | 1043 | 1273 |
+| Streams, keep first | E | 21/22 | 32 | 0 | 38 | 967 | 979 |
+| Streams, debounce | E | 21/22 | 3 | 0 | 39 | 1050 | 1082 |
+| Streams, missing `await` | Default | 21/22 | 21 load errors | 0 | 47 | 780 | 747 |
+| Build, skip first element | W | 37/45 | 10 | 0 | 99 | 2311 | 3179 |
+| Editor, next path | Default | 181/196 | 15 | 0 | 65 | 43233 | 49005 |
+| Editor, next throws | Default | 181/196 | 47 | 0 | 65 | 43078 | 45965 |
+| Editor, toolbar | Default | 1/196 | 1 | 0 | 65 | 2230 | 45272 |
+| Thunder, URI port | Default | 38/68 | 7 | 0 | 84 | 10688 | 17957 |
+| Thunder, feed state | Default | 32/68 | 1 | 0 | 83 | 9089 | 17229 |
 
-E uses `--check-extensions --explain`. C uses only `--check-extensions`.
-W uses `--workspace`. Build covers `built_collection`, `built_value`,
-and `build_config`. Nine failures came from `built_value`. The passing
+E uses `--explain`. W uses `--workspace`. Build covers
+`built_collection`, `built_value`, and `build_config`. Nine failures came from `built_value`. The passing
 controls selected 13 and 1 of 22 stream files, 2 of 45 build files, and
 1 of 196 editor files. The default getter plan of 181 comes from the
 [earlier import review](https://github.com/salasebas/affected_tests/blob/43fe9c42ec50ab1635fc3c54d785d4a0e299f351/bench/README.md#appflowy-editor).
@@ -54,6 +52,9 @@ ran all five files with every option. All 119 tests passed in each full run.
 The [four options](monorepo/README.md) gave five full plans and three
 empty selections per round. The separate `--full-on` probes forced full plans.
 
+The Mac slept during these two groups in the full run and `shared` failed.
+The rows below come from a second run under `caffeinate -is`, which passed.
+
 Times below are medians of five rounds in milliseconds. Brackets show
 the minimum and maximum. The selector column times a separate `select`.
 Total times the compiled `run --base HEAD^ -- dart test -r json`,
@@ -61,10 +62,10 @@ with `--isolated-packages` in the isolation rows. Full times `dart test -r json`
 
 | Change | Files | Selector | Total | Full |
 | --- | ---: | ---: | ---: | ---: |
-| Sibling, default | 5/5 | 58 | 3106 [3088, 3169] | 3105 [3020, 4979] |
-| Sibling, isolation | 0/5 | 60 | 62 [59, 62] | 3105 [3020, 4979] |
-| Shared, default | 5/5 | 163 | 3201 [3168, 3219] | 3071 [3004, 4860] |
-| Shared, isolation | 5/5 | 166 | 3207 [3180, 3241] | 3071 [3004, 4860] |
+| Sibling, default | 5/5 | 58 | 3090 [3076, 3106] | 3049 [3032, 3498] |
+| Sibling, isolation | 0/5 | 60 | 60 [59, 60] | 3049 [3032, 3498] |
+| Shared, default | 5/5 | 60 | 3097 [3082, 3103] | 3026 [3014, 3316] |
+| Shared, isolation | 5/5 | 61 | 3099 [3091, 3203] | 3026 [3014, 3316] |
 
 ## Time to run the check
 

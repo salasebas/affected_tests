@@ -10,13 +10,6 @@ import 'source_graph.dart';
 import 'test_directory.dart';
 
 typedef Plan = Map<String, Object>;
-typedef ExtensionCheck =
-    Future<String?> Function(
-      GitChanges changes,
-      Map<String, String> changed,
-      List<SourceGraph> graphs,
-      Set<String> selected,
-    );
 
 /// Selects tests for the package at [root], or for every package in the
 /// repository that contains it with [workspace].
@@ -28,7 +21,6 @@ Future<({String repository, Plan plan})> selectTests(
   required bool explain,
   required List<Glob> fullOn,
   required List<Glob> ignore,
-  ExtensionCheck? checkExtensions,
   bool isolatedPackages = false,
 }) async {
   root = await Directory(root).resolveSymbolicLinks();
@@ -61,10 +53,9 @@ Future<({String repository, Plan plan})> selectTests(
         _forced(changes.paths, fullOn) ??
         _workspaceProblem(packages) ??
         graphs.map((graph) => graph.problem).nonNulls.firstOrNull;
-    var hasAliases = false;
     if (fullReason == null) {
       try {
-        hasAliases = SourceGraph.linkAliases(graphs, changed.values);
+        SourceGraph.linkAliases(graphs, changed.values);
       } on FileSystemException catch (error) {
         fullReason = 'Cannot identify source file: ${error.path}.';
       }
@@ -101,16 +92,11 @@ Future<({String repository, Plan plan})> selectTests(
       else if (fullReason == null)
         for (final graph in graphs) ...graph.affected(changed.values),
     };
-    final member = checkExtensions == null || hasAliases
-        ? null
-        : await checkExtensions(changes, changed, graphs, selected);
     final Plan plan = {
       'mode': fullReason == null ? 'selected' : 'full',
       'reason':
           fullReason ??
           switch ((changes.paths.isEmpty, changed.isEmpty, selected.isEmpty)) {
-            _ when member != null =>
-              'Tests that can use the changed extension member $member.',
             (true, _, _) => 'No changed files; no tests to run.',
             (_, true, _) when isolated.isNotEmpty =>
               'No inputs remain after package isolation and ignores.',

@@ -265,7 +265,14 @@ dev_dependencies:
     '$repository/bench/startup/selector.lock',
   ).readAsStringSync().replaceAll(baseline, revision);
   File('$consumer/pubspec.lock').writeAsStringSync(lock);
-  await resolve(consumer);
+  await bench.run(dart, ['pub', 'get', '--no-example'], consumer);
+  Set<String?> hashes(String lock) => {
+    for (final match in RegExp('sha256: .*').allMatches(lock)) match[0],
+  };
+  final resolved = File('$consumer/pubspec.lock').readAsStringSync();
+  if (!hashes(lock).containsAll(hashes(resolved))) {
+    throw StateError('selector.lock lacks a dependency of $revision.');
+  }
   const config = '.dart_tool/package_config.json';
   final packages = await loadPackageConfig(File('$consumer/$config'));
   final source = p.fromUri(packages['affected_tests']!.root);

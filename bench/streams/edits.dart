@@ -66,13 +66,9 @@ final all = {
 
 List<Edit> streamEdits() {
   final barrelUsers = all.difference({'test/from_handlers_test.dart'});
-  const flags = ['--check-extensions', '--explain'];
-  Map<String, List<String>> chains(
-    Set<String> extras,
-    String path, [
-    String? via,
-  ]) => {
-    for (final file in extras)
+  const flags = ['--explain'];
+  Map<String, List<String>> chains(String path, [String? via]) => {
+    for (final file in barrelUsers)
       file: [
         file,
         'lib/stream_transform.dart',
@@ -98,29 +94,14 @@ List<Edit> streamEdits() {
   };
 
   const aggregate = 'lib/src/aggregate_sample.dart';
-  const extra = {
-    'test/audit_test.dart',
-    'test/concurrent_async_map_test.dart',
-    'test/debounce_test.dart',
-    'test/throttle_test.dart',
-  };
   return [
     Edit(
-      'predicate (default)',
+      'predicate',
       streams.source,
       streams.before,
       streams.after,
       failures: streamPredicateFailures,
       expected: barrelUsers,
-    ),
-    Edit(
-      'predicate (extensions)',
-      streams.source,
-      streams.before,
-      streams.after,
-      failures: streamPredicateFailures,
-      expected: {streams.test},
-      flags: flags,
     ),
     for (final (name, edit, failures) in [
       ('discard aggregate', 'currentResults = aggregate(value, null)', buffer),
@@ -135,16 +116,10 @@ List<Edit> streamEdits() {
         aggregate,
         'currentResults = aggregate(value, currentResults)',
         edit,
-        expected: {
-          'test/async_map_buffer_test.dart',
-          'test/async_map_sample_test.dart',
-          'test/buffer_test.dart',
-          'test/sample_test.dart',
-          ...extra,
-        },
+        expected: barrelUsers,
         failures: failures,
         flags: flags,
-        chains: chains(extra, aggregate, 'lib/src/async_map.dart'),
+        chains: chains(aggregate, 'lib/src/async_map.dart'),
       ),
     Edit(
       'debounce',
@@ -154,10 +129,7 @@ List<Edit> streamEdits() {
       expected: barrelUsers,
       failures: debounceFailures,
       flags: flags,
-      chains: chains(
-        barrelUsers.difference({debounce}),
-        'lib/src/rate_limit.dart',
-      ),
+      chains: chains('lib/src/rate_limit.dart'),
     ),
     Edit(
       'shared helper',
@@ -182,7 +154,6 @@ List<Edit> streamEdits() {
       'if (test(element))',
       expected: barrelUsers,
       failures: [for (final test in barrelUsers) '$test: loading $test'],
-      flags: flags,
       loadErrors: true,
     ),
   ];
