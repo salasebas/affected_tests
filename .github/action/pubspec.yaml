@@ -1,0 +1,9 @@
+name: affected_tests_action
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  affected_tests:
+    path: ../..

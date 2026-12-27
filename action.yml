@@ -47,8 +47,10 @@ runs:
   steps:
     - shell: bash
       run: |
-        dart pub get --directory "$GITHUB_ACTION_PATH" --no-example
-        dart compile kernel "$GITHUB_ACTION_PATH/tool/github_action.dart" -o "$RUNNER_TEMP/affected_tests.dill"
+        dart pub get --directory "$GITHUB_ACTION_PATH/.github/action"
+        dart compile kernel --no-link-platform \
+          --packages="$GITHUB_ACTION_PATH/.github/action/.dart_tool/package_config.json" \
+          "$GITHUB_ACTION_PATH/tool/github_action.dart" -o "$RUNNER_TEMP/affected_tests.dill"
     - id: affected
       shell: bash
       env:
