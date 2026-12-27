@@ -9,9 +9,9 @@ repeated tests. A `full` plan cannot demonstrate that selection worked.
 | Question | Evidence |
 | --- | --- |
 | Did selection miss a failure? | [Dart and Flutter results](results.json) and [a cross-package change to a Dart part](workspace/README.md) |
-| Which files can we skip? | [AppFlowy Editor](#appflowy-editor), [stream helpers](streams/README.md), and [list sorting](#fast_immutable_collections) |
+| Which files can we skip? | [AppFlowy Editor](#appflowy-editor), [stream helpers](streams/README.md), and [a list toggle](#a-historical-fix-in-fast_immutable_collections) |
 | When does a sibling force a full run? | [Single-package replays](monorepo/README.md) and [a workspace with two sample apps](monorepo/workspace.md) |
-| How much time does selection add? | [Cold and warm launches](startup/README.md) and [six pairs per AppFlowy edit](path_comparison.json) |
+| How much time does selection add? | [Cold and warm launches](startup/README.md) |
 | Do the same checks work on real apps? | [Thunder and Lichess, including two limits of automatic discovery](apps/README.md) |
 | What happens above 5,000 Dart files? | [Flutter SDK, 5,067 scanned](large_flutter/README.md) and [Dart SDK, 5,555 scanned](large_dart/README.md) |
 | Should the CLI persist the graph? | [Repeated edits and cache invalidation](cache/README.md) |
@@ -19,25 +19,16 @@ repeated tests. A `full` plan cannot demonstrate that selection worked.
 ## Replay the measured revision
 
 To test your current `HEAD`, run the benchmarks in your clean checkout.
-The Windows path fix changed `lib` after we measured `89079f9`. To replay
-that version after a squash, run these commands from the repository root.
-They fetch the history of PR #85 and create a separate checkout.
+Two revisions of the CLI produced the published results. The
+[monorepo replays](monorepo/README.md) used `89079f9`. The rest used
+`556a412`, which removed the [analyzer-based check](#already-tried).
+Isolation does not use that check. To replay either one after a squash,
+fetch the history of PR #85 and create a separate checkout. Use `bb82eec`
+for the monorepo replays. It has the sources of `89079f9` and their scripts.
 
 ```sh
 git fetch https://github.com/salasebas/affected_tests.git refs/pull/85/head
-git worktree add --detach ../affected-tests-replay bb82eecfaa3fdfe063e43de4716fceec8bfdbc49
-cd ../affected-tests-replay
-git ls-tree HEAD -- bin lib pubspec.yaml
-```
-
-`bb82eec` has the same selector sources as `89079f9` and the same benchmark
-scripts as `897c28a`. The selector IDs match `production_git_objects.final`
-in the [AppFlowy comparison](path_comparison.json).
-
-```text
-040000 tree 070a6f6e590cd2793a40022ad264a881ce9fdece	bin
-040000 tree ec55c8444334dd2c8e824094f3b96fc9baaab647	lib
-100644 blob eadb97849d8d05ea68b49014fdf5855f5d29e152	pubspec.yaml
+git worktree add --detach ../affected-tests-replay 556a412578afca4c08bb59d4dd1dc025587ec7a5
 ```
 
 ## Replay the defects
@@ -62,14 +53,14 @@ commit with its first parent. Six plans selected files and four were full.
 
 The script writes `build/bench/results.json`. It estimates total time by
 adding the median of five fresh selections to the median runner time.
-The [recorded results](results.json) use selector `89079f9`. We paired
+The [recorded results](results.json) use selector `556a412`. We paired
 selected and full runs five times per Dart edit and once per Flutter edit.
 
 | Edit | Files selected | Failures in both runs |
 | --- | ---: | ---: |
 | Invert the `asyncWhere` predicate | 1/22 | 6 |
-| Increment the next document path by two | 104/196 | 15 |
-| Make `PathExtensions.next` throw | 104/196 | 47 |
+| Increment the next document path by two | 179/196 | 15 |
+| Make `PathExtensions.next` throw | 179/196 | 47 |
 | Disable the toolbar highlight | 1/196 | 1 |
 
 Each test-only edit selected one file and passed. The separate
@@ -84,11 +75,10 @@ The [startup driver](startup/run.dart) compared a locked `dart run` with
 a compiled executable. Both returned identical plans for six cases with
 `--base HEAD`. Neither used `--check-extensions`.
 
-At `89079f9`, all 240 warm native calls in the [reference run](startup/samples.csv)
-finished within 100 ms. In the [busier run](startup/README.md#sensitivity-to-machine-load),
-223 of 240 did. No warm `dart run` call met that target. Compiling took
-9.66 seconds. The [estimated break-even point](startup/README.md#first-launch-and-build-cost)
-was 46 to 70 calls, depending on the edit.
+At `556a412`, 232 of 240 warm native calls finished within 100 ms, up
+from 186 at `f62fa2b`. No warm `dart run` call met that target. Compiling
+took 4.78 seconds. The [estimated break-even point](startup/README.md#first-launch-and-build-cost)
+was 8 to 21 calls, depending on the edit.
 
 ## Package isolation
 
@@ -123,145 +113,70 @@ which exports `document/path.dart`. Another 14 files load the path library
 by other routes. The default plan selects 181 of 196 files.
 The [remaining 15](path_unrelated.txt) have no route to the library.
 
-### Why the extension check keeps 104 files
+### What the extension check skips
 
-For both edits to `PathExtensions.next`, `--check-extensions` selects
-104 files at `89079f9`. The [source review](path_review.md) traces calls,
-arguments, and callbacks independently of selection. It explains why
-75 of the 179 files selected at `f62fa2b` dropped out.
+For edits to `PathExtensions.next`, `--check-extensions` selects 179 files.
+It skips two that reach the getter's file through exports alone. In both
+explanations, the first unnecessary step is the export of
+`document/path.dart` from `core.dart`.
 
-We recorded reads of the [getter](https://github.com/AppFlowy-IO/appflowy-editor/blob/01eccc6ee36bd07698bd80915289fe7070478cd2/lib/src/core/document/path.dart#L67-L77)
-without changing its return value. All 948 tests passed. The 79 reads
-came from 47 tests in 21 files, including the layout-dependent Shift+Down
-case. Those same 47 tests failed with `throw StateError('next');` as the
-getter body. Changing `last + 1` to `last + 2` broke 15 of them in ten files.
+- [attributes_test.dart](https://github.com/AppFlowy-IO/appflowy-editor/blob/01eccc6ee36bd07698bd80915289fe7070478cd2/test/core/document/attributes_test.dart)
+  uses three [map functions](https://github.com/AppFlowy-IO/appflowy-editor/blob/01eccc6ee36bd07698bd80915289fe7070478cd2/lib/src/core/document/attributes.dart).
+- [keybinding_test.dart](https://github.com/AppFlowy-IO/appflowy-editor/blob/01eccc6ee36bd07698bd80915289fe7070478cd2/test/service/shortcut_event/keybinding_test.dart)
+  uses [Keybinding](https://github.com/AppFlowy-IO/appflowy-editor/blob/01eccc6ee36bd07698bd80915289fe7070478cd2/lib/src/service/shortcut_event/keybinding.dart).
+  Its imports lead to a key map, Flutter services, and Dart's JSON codec.
 
-None of the 322 tests in the other 83 selected files read the getter with
-these inputs. The graph still links each file to a read during
-[selection deletion](https://github.com/AppFlowy-IO/appflowy-editor/blob/01eccc6ee36bd07698bd80915289fe7070478cd2/lib/src/editor/command/selection_commands.dart#L139-L154)
-or [newline insertion](https://github.com/AppFlowy-IO/appflowy-editor/blob/01eccc6ee36bd07698bd80915289fe7070478cd2/lib/src/editor/command/text_commands.dart#L25-L39).
-Other tests executed both sites. A test can register a handler for Enter
-without ever pressing the key.
+Most of the 179 files do not need to run for these inputs. Changing
+`last + 1` to `last + 2` broke 15 tests in ten files. With
+`throw StateError('next');` as the getter body, 47 tests in 21 files
+[failed](path_failures.json). [Issue #76](https://github.com/salasebas/affected_tests/issues/76)
+tracks a smaller selection.
 
-With the getter set to throw, group the [review rows](path_review.tsv) by
-`selected` and `throw`. Add the [15 unlisted files](path_unrelated.txt)
-to the group with two dashes. Pass each group's files to
-`flutter test --no-pub -j 4 --test-randomize-ordering-seed=761226`.
-Test order changed in 106 files. The 21 files with reads reproduced all
-[47 failures](path_failures.json). The 83 extras and 92 omitted files had none.
+## A historical fix in fast_immutable_collections
 
-### Comparing two versions of `--check-extensions`
-
-The [six pairs per edit](path_comparison.json) compare `f62fa2b` with
-`89079f9`. Both used `--check-extensions` without `--explain`. They ran
-179 and 104 files respectively, alternating which version ran first.
-Both matched the full suite's failures in all six accepted pairs per edit.
-This comparison checked the default 181-file plan without timing its tests.
-
-Times are medians in seconds on a shared machine. Each run started five
-fresh selector processes. The direct total spans the fifth launch, plan
-validation, and Flutter execution with four workers. The estimate adds
-the median of the five selections to that run's Flutter time.
-
-| Edit | Selector | Flutter | Direct total | Estimated total | Faster pairs at `89079f9` |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Add two | 1.63 → 4.94 | 48.91 → 34.95 | 50.59 → 39.85 | 50.55 → 39.78 | 5/6 |
-| Throw | 1.66 → 4.87 | 46.10 → 36.82 | 47.90 → 41.78 | 47.84 → 41.69 | 6/6 |
-
-We subtracted the direct totals within each pair. The median savings
-were 8.51 s for the increment and 8.77 s for the exception. We kept the
-5.42 s slowdown in the fifth increment pair. For the exception, we
-repeated the fifth pair after an unrelated [150 ms performance test](https://github.com/AppFlowy-IO/appflowy-editor/blob/01eccc6ee36bd07698bd80915289fe7070478cd2/test/performance/selection_update_performance_test.dart#L77-L83)
-took 250 ms. The medians use the retry. The record includes both attempts.
-
-The full suite ran once per edit, taking 55.55 s and 47.52 s respectively.
-The [main replay results](results.json) use the first pair's `89079f9`
-measurements.
-
-## When fewer stream tests take longer
-
-The [stream replay](streams/run.dart) above compares the current selector
-with the full suite. To compare [two executables](streams/README.md#replay),
-pass the older one as an argument. Both `f62fa2b` and `89079f9` used
-`--check-extensions --explain`. The [five-round medians](streams/results.json)
-include selection, plan checks, test execution, and reading the report.
-
-- Discarding the previous debounce buffer cut the selection from 21 files
-  to one and the elapsed time from 983 to 882 ms. All three failures remained.
-- Both `aggregateSample` edits cut the selection from eight files to four.
-  Elapsed time rose from 838 to 1005 ms and from 851 to 1011 ms.
-- Inverting the `asyncWhere` predicate still selected one file. Elapsed time
-  rose from 583 to 807 ms. [Time outside the runner](streams/README.md#why-fewer-files-can-take-longer)
-  includes resolving references and checking the edited file.
-
-## fast_immutable_collections
-
-On [the pinned revision](https://github.com/marcglasberg/fast_immutable_collections/tree/2f9245f53ca8a948bd54ce9aaeb7f387e63f5656),
-run `dart pub get` and `dart test`. All 103 files passed. Apply each edit
-separately in `lib/src/ilist/list_extension.dart`. Compare `dart test` with
-`affected_tests run --base HEAD --check-extensions -- dart test`. Omit
-`--check-extensions` when you run the older CLI at `139c6c5`.
-
-- Add `end: 0` to [the `mergeSort` call in `sortOrdered`](https://github.com/marcglasberg/fast_immutable_collections/blob/2f9245f53ca8a948bd54ce9aaeb7f387e63f5656/lib/src/ilist/list_extension.dart#L67-L69).
-  The check selected 89 of 101 importers and caught all seven failures.
-  Two came through [callers in the same extension](https://github.com/marcglasberg/fast_immutable_collections/blob/2f9245f53ca8a948bd54ce9aaeb7f387e63f5656/lib/src/ilist/list_extension.dart#L110-L136).
-  The 12 omitted files cover other operations, including `List.sort`.
-- For the [historical comparison](comparison.json), reverse the list half
-  of [a toggle fix](https://github.com/marcglasberg/fast_immutable_collections/commit/48b11dd3a52b3eb2a79fcbcb67c15333be000638).
-  Change `return !result;` to `return result;` in `FicListExtension.toggle`.
-  The default at `139c6c5` selected 101 files. The check at `f62fa2b`
-  selected 95. Both caught the single failure in `list_extension_test.dart`.
-  Planning took 83 ms and 2899 ms respectively. The full suite took 9803 ms.
+We reversed the list half of [a real toggle fix](https://github.com/marcglasberg/fast_immutable_collections/commit/48b11dd3a52b3eb2a79fcbcb67c15333be000638)
+on a [Dart 3 revision](https://github.com/marcglasberg/fast_immutable_collections/tree/2f9245f53ca8a948bd54ce9aaeb7f387e63f5656).
+Run `dart pub get` and `dart test` at that revision. All 103 files passed.
+Change `return !result;` to `return result;` in `FicListExtension.toggle`
+in `lib/src/ilist/list_extension.dart`. Compare `dart test` with
+`affected_tests run --base HEAD -- dart test`, then repeat with
+`--check-extensions` before `--`. The full suite and both selections
+failed only `test/ilist/list_extension_test.dart: toggle`. The six omitted
+files exercise map entries, numbers, objects, and fixed-length lists.
+This run saved files but took longer. Analysis brought planning from
+83 ms to 2899 ms, and the full suite took 9803 ms.
 
 ## Extension members
 
 [Dart resolves extension methods statically](https://dart.dev/language/extension-methods).
-By default, the CLI selects every test that loads the edited file.
-The CLI excludes ignored and isolated paths before it checks extension
-members. For `--check-extensions` to narrow the selection, all remaining
-changes since the merge base must fit inside the body of one extension
-method, getter, or setter. The member needs an explicit return type.
-Both versions must parse. Operators and `call` keep the original selection.
+With `--check-extensions`, the selector compares the working source and
+merge base. The entire change must fit inside one explicitly typed
+extension method or getter. Both versions must parse. Operators, implicit
+`call`, and edits outside the body keep the original selection. Before
+dropping a file, the selector runs [dart analyze](https://dart.dev/tools/dart-analyze)
+on the changed source. A nonzero exit keeps the original selection,
+including all [21 load errors](streams/README.md) after removing `await`.
+Analysis does not compile every target. A different SDK, build flags,
+analyzer exclusions, or ignored diagnostics can hide compiler errors.
 
-The CLI follows resolved references through functions, variables, and
-extension members, even when the edited name repeats in the same file.
-For example, `debounce` and `debounceBuffer` both call the private
-[`_debounceAggregate` helper](streams/README.md#why-these-files).
-Only `debounce_test.dart` uses those methods.
-
-AppFlowy's [node iterator](https://github.com/AppFlowy-IO/appflowy-editor/blob/01eccc6ee36bd07698bd80915289fe7070478cd2/lib/src/core/document/node_iterator.dart#L50-L59)
-reads `LinkedListEntry.next`, a different getter from `PathExtensions.next`.
-The check groups class members together, so constructing a class can keep
-a test in the plan even if it never calls the affected method.
-`--explain` still shows the shortest file chain.
-
-The CLI runs [`dart analyze`](https://dart.dev/tools/dart-analyze) on the
-changed file with `dart` from `PATH`. If it cannot locate the Dart SDK
-or analysis fails, it keeps the original selection. Removing `await`,
-for example, kept all [21 files that failed to load](streams/README.md).
-A different SDK, build flags, analyzer exclusions, or ignored diagnostics
-can hide compiler errors.
-
-The 104-file plan used a separate CLI build with
-[`analyzer` 14.8.0](startup/selector.lock) and [`cli_util` 0.6.2](startup/cli_util.lock).
-On Flutter 3.50.0 with [AppFlowy's dependencies](locks/appflowy_editor.lock),
-`analyzer` 8.4.0 reported errors at [`Focus` and `Shortcuts`](https://github.com/AppFlowy-IO/appflowy-editor/blob/01eccc6ee36bd07698bd80915289fe7070478cd2/lib/src/editor/editor_component/service/keyboard_service_widget.dart#L135-L145).
-That run kept 181 files. So did a native build with `cli_util` 0.4.2
-that could not locate the SDK.
-
-The CLI keeps the original selection if it finds an alias for the changed
-file, needs multiple analysis contexts, or finds no callers. The same
-applies to conditional imports or exports, `flutter_test_config.dart`, and
-[parts](https://dart.dev/language/libraries) in the files under analysis.
+The selector keeps the import graph. It checks test tokens against the
+edited member and declarations in libraries that can call it. A helper
+can pass on the change through a class, function, variable, or extension.
+Name collisions keep extra tests. A parse error, a changed declaration
+with other references in the same file, or a library split across
+[parts](https://dart.dev/language/libraries) keeps the file-level plan.
+So does a changed file that tests also load through a link.
 [Thunder's state extension](https://github.com/thunder-app/thunder/blob/6618c0433f6a5fe5eb7364d4ad7f857625960a19/lib/src/features/settings/application/state/theme_preferences_cubit/theme_preferences_state.dart#L216-L228)
-shows how a part can declare members missing from its library file.
+shows why a part can expose names that the importing file never declares.
 
-Some tests [export their entry point](https://github.com/PlugFox/spinify/blob/fa9b24a6ad926c47e55c37dd30c156556dd49ddd/test/smoke/platform_smoke_test.dart)
-or [start a server in a separate isolate](https://github.com/grpc/grpc-dart/blob/bb2598507160effa853fe684b48cc44208761282/test/grpc_web_test.dart).
-Even when the check narrows the plan, it keeps tests that export a library,
-import `dart:io` directly, or depend on [platform-specific receiver types](../test/selection_test.dart#L157-L263).
-It also keeps tests that reach local references to `Process`, `Isolate`,
-`spawnHybridUri`, or `spawnHybridCode`.
+Tests can [export their entry point](https://github.com/PlugFox/spinify/blob/fa9b24a6ad926c47e55c37dd30c156556dd49ddd/test/smoke/platform_smoke_test.dart)
+without naming the changed member. The selector keeps tests with exports.
+The class name can follow `const` in a
+[primary constructor](https://github.com/sass/migrator/blob/62e88cbe2cbba12f52edd0a63b4b3fd46c07f642/lib/src/patch.dart).
+Tests can also start a [server in a separate isolate](https://github.com/grpc/grpc-dart/blob/bb2598507160effa853fe684b48cc44208761282/test/grpc_web_test.dart).
+The check retains tests that reach local references to `Process`, `Isolate`,
+`spawnHybridUri`, or `spawnHybridCode`. External packages and arbitrary
+file reads can still hide runtime dependencies.
 
 ## What the graph cannot prove
 
@@ -301,6 +216,15 @@ The [earlier runner measurements](comparison.json) compare `139c6c5` with
 the name check at `f62fa2b`. The [historical tables](https://github.com/salasebas/affected_tests/blob/f62fa2b5c738ce3552f3dd42d05134832f159381/bench/README.md#runner-measurements)
 cover the change from 181 to 179 AppFlowy files and the cost of adding
 the analyzer to the CLI.
+
+**Resolving callers with the analyzer.** For the same edits to
+`PathExtensions.next`, this check cut the plan from 179 files to 104 and
+saved about 8.5 seconds per run with a native build. Every executable
+included it, even without the flag. The binary grew from 9.4 to 19.6 MB
+and took 9.7 seconds to compile instead of 4.2. With the flag, the Action
+took 14.0 seconds to build and plan instead of 7.4. If a conditional import changed
+an inferred type, it could skip a failing test. The code, the review of
+all 196 files, and the measurements are at [8a782b9](https://github.com/salasebas/affected_tests/tree/8a782b9ef9a0346015a7c3b3d76f79b92d488775/bench).
 
 See the [experiment reports](https://github.com/salasebas/affected_tests/blob/00d411412f21e7160f5e7219e1f948a8a5e1ef13/bench/findings.md)
 for the measurements.

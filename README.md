@@ -65,21 +65,18 @@ untracked files that Git doesn't ignore.
 
 By default, the CLI selects every test that loads the changed file.
 For edits inside one [extension member](bench/README.md#extension-members),
-you can check which tests could call it. Use this option only in trusted
-projects with static test dependencies.
+you can skip tests that never mention code that could call it. Use this
+option only in trusted projects with static test dependencies.
 
 ```sh
 affected_tests select --base origin/main --check-extensions
 ```
 
-In our [AppFlowy Editor benchmark](bench/README.md#appflowy-editor), editing
-`PathExtensions.next` selected 181 of 196 files by default and 104 with
-the check. Resolving symbols and running `dart analyze` can
-[take longer than the tests you skip](bench/streams/README.md#why-fewer-files-can-take-longer).
-
-Use [`dart install`](#quick-start) so the CLI resolves its analyzer
-separately. Put your project's Dart SDK on `PATH`. If analysis fails or
-tests load the file under another path, the CLI keeps the default selection.
+Inverting the predicate in `asyncWhere` [selected one file instead of 21](bench/streams/README.md).
+In [AppFlowy Editor](bench/README.md#appflowy-editor), editing
+`PathExtensions.next` dropped only two of 181 files. The check runs
+`dart analyze` with the SDK on your `PATH`, so it can take longer than the
+tests you skip. If analysis fails, the CLI keeps the default selection.
 
 Keep the default for custom runners, reflection, or analyzer settings
 that hide compiler errors on your test platform. Use `--full-on` for
@@ -92,7 +89,8 @@ If a test reaches a broken export in a path dependency, the CLI requests
 a full run, even when that dependency lives outside the repository.
 
 Add `--workspace` to select tests across the repository. First resolve
-dependencies for every package with the requested test directory.
+dependencies for every package with the requested test directory, or skip
+a package with `--ignore 'fixtures/app/**'`.
 By default, `run` tests one package at a time. If packages share no ports,
 files, or other state, use `--jobs 4` to test up to four at once. Each
 package prints its output when it finishes.
