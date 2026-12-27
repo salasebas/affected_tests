@@ -20,6 +20,8 @@ The command builds one native selector, prints `RUN`, `PASS`, `FAIL`, and
 `SKIP`, and exits nonzero on failure. A failed group skips its remaining
 edits. Other groups continue. To repeat individual groups, append their
 names, for example `dart run bench/run.dart stream_transform build`.
+On macOS, put `caffeinate -is` before the command. Bloc has a debounce
+test that fails if the Mac sleeps while it runs.
 
 | Group | What it checks |
 | --- | --- |
@@ -78,7 +80,8 @@ The [previous driver](https://github.com/salasebas/affected_tests/tree/43fe9c42e
 includes the ten-commit AppFlowy history, the two-selector stream
 comparison, and the [extension analysis decision](https://github.com/salasebas/affected_tests/blob/43fe9c42ec50ab1635fc3c54d785d4a0e299f351/bench/README.md#already-tried).
 To replay those versions, fetch `refs/pull/85/head` and check out
-`43fe9c4` separately.
+`43fe9c4` separately. [Issue #90](https://github.com/salasebas/affected_tests/issues/90)
+explains why the CLI no longer checks extension callers.
 
 [Issue #79](https://github.com/salasebas/affected_tests/issues/79)
 found no repeatable end-to-end gain from persisting the graph.
