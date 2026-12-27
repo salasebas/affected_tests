@@ -25,12 +25,12 @@ Future<({String repository, Plan plan})> selectTests(
 }) async {
   root = await Directory(root).resolveSymbolicLinks();
   bool ignored(String path) => ignore.any((glob) => glob.matches(path));
-  return GitChanges.readDuring(root, base, (repository, pending) async {
+  return GitChanges.readDuring(root, base, (repo, pending) async {
     final directives = <String, List<String?>>{};
     final lengths = <String, int>{};
     var foundDirectory = testDirectory.isStandard;
     final packages = await readPackages(
-      repository,
+      repo,
       workspace ? null : root,
       ignored,
       testDirectory,
@@ -52,6 +52,7 @@ Future<({String repository, Plan plan})> selectTests(
     }
     final graphs = await _buildGraphs(packages, directives, lengths);
     final changes = await pending;
+    final repository = changes.repository;
     final changed = {
       for (final path in changes.paths)
         if (!ignored(path)) path: p.normalize(p.join(repository, path)),

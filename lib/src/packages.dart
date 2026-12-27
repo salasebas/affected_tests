@@ -17,7 +17,7 @@ class Resolution {
   final Set<String> _traced;
   final _files = <Uri, Uri?>{};
 
-  static Future<Resolution> read(File file, String repository) async {
+  static Future<Resolution> read(File file, Future<String> repo) async {
     final config = await loadPackageConfig(file);
     // Dart 3.8 and later write this file next to the package configuration. One
     // written by hand lacks it: https://github.com/dart-lang/build has some.
@@ -25,6 +25,7 @@ class Resolution {
     final fixed = graph.existsSync()
         ? await _fixedPackages(file.parent.parent)
         : const <String>{};
+    final repository = await repo;
     final traced = {
       for (final package in config.packages)
         if (!fixed.contains(package.name) ||
@@ -195,7 +196,7 @@ class LocalPackage {
 /// Reads the package at [root], or every package in the repository if it is
 /// null. A package that [ignored] matches can be unresolved.
 Future<List<LocalPackage>> readPackages(
-  String repository,
+  Future<String> repo,
   String? root,
   bool Function(String manifest) ignored,
   TestDirectory directory, {
@@ -208,7 +209,7 @@ Future<List<LocalPackage>> readPackages(
       if (file.existsSync()) {
         final resolution = resolutions[folder] ??= await Resolution.read(
           file,
-          repository,
+          repo,
         );
         final name = resolution.nameOf(root);
         return name == null
@@ -225,6 +226,7 @@ Future<List<LocalPackage>> readPackages(
     return packages;
   }
 
+  final repository = await repo;
   Future<String> manifests(String kind) => runGit(repository, [
     'ls-files',
     '-z',

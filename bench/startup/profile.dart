@@ -61,6 +61,11 @@ stderr.writeln(jsonEncode({'entry': probe.entry, ...probe.marks}));
 ''');
     }
     if (file == git) {
+      final compare = nodes.whereType<MethodDeclaration>().singleWhere(
+        (method) => method.name.lexeme == '_compare',
+      );
+      final body = compare.body as BlockFunctionBody;
+      insert(body.block.leftBracket.end, "probe.mark('refs');");
       final constructor = nodes.whereType<ConstructorDeclaration>().single;
       replace(
         constructor.body as EmptyFunctionBody,

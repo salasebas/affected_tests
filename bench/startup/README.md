@@ -24,9 +24,13 @@ The driver checks identical plans. It runs no tests.
 
 Open the output directory printed at startup. In `samples.csv`, use
 `plain` for elapsed time and `profile` for instrumented phases. Round zero
-is the first launch. The remaining 40 plain and 20 profile rounds reverse
-command order each time. Only the package and native executable run with
-phase markers. `results.json` records build inputs, native and Kernel
+is the first launch. The remaining 40 plain and 20 profile rounds alternate
+revision order within each launch method. This keeps the same binary from
+running twice in a row across rounds. Only the package and native executable
+run with phase markers. `results.json` records build inputs, native and Kernel
 compilation times in microseconds, and launch summaries.
+The `refs` phase ends when Git starts comparing revisions. It can overlap
+with `packages`, which includes time spent waiting for the repository root.
+Use `toScan` for the elapsed time from Git startup to source discovery.
 If source changes invalidate a phase marker, update [the probe](profile.dart)
 before comparing. See the [historical analysis](https://github.com/salasebas/affected_tests/blob/43fe9c42ec50ab1635fc3c54d785d4a0e299f351/bench/startup/README.md).

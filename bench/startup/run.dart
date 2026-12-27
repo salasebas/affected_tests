@@ -148,9 +148,14 @@ Future<Map<String, dynamic>> measure(
     final trials = {
       for (final command in commands.keys) command: <Map<String, int>>[],
     };
-    final order = commands.keys.toList();
+    final methods = commands.keys.map((key) => key.$2).toSet();
+    final ids = selectors.toList();
     for (var i = 0; i <= count; i++) {
-      for (final command in i.isEven ? order : order.reversed) {
+      final order = i.isEven ? ids : ids.reversed;
+      for (final command in [
+        for (final method in methods)
+          for (final id in order) (id, method),
+      ]) {
         final (id, method) = command;
         final [executable, ...args] = commands[command]!;
         final cwd = '$batch/$id-$build-$key';
@@ -216,7 +221,8 @@ Map<String, int> phases(String output, int launch) {
     'startup': t['entry']! - launch,
     'setup': t['git']!,
     'git': t['gitDone']! - t['git']!,
-    'refs': t['packages']! - t['git']!,
+    'refs': t['refs']! - t['git']!,
+    'toScan': t['scan']! - t['git']!,
     'packages': t['scan']! - t['packages']!,
     'discovery': t['parse']! - t['scan']!,
     'parse': t['walk']! - t['parse']!,
