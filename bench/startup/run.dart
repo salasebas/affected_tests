@@ -140,6 +140,9 @@ Future<Map<String, dynamic>> measure(
       }
       await resolve(cwd);
       commands[(id, 'dart')] = [dart, 'run', 'affected_tests', ...select];
+      if (build == 'plain') {
+        commands[(id, 'kernel')] = [dart, '$template/selector.dill', ...select];
+      }
       commands[(id, 'aot')] = ['$template/selector', ...select];
     }
     final trials = {
@@ -289,25 +292,35 @@ dev_dependencies:
   ).writeAsStringSync('$manifest    path: ../${p.basename(probe)}\n');
   File('$profile/pubspec.lock').writeAsStringSync(lock);
   await bench.run(dart, ['pub', 'get', '--offline'], profile);
-  const graph = '.dart_tool/package_graph.json';
-  if (File('$consumer/$graph').readAsStringSync() !=
-      File('$profile/$graph').readAsStringSync()) {
+  String dependencyGraph(String directory) {
+    final file = File('$directory/.dart_tool/package_graph.json');
+    final graph = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+    final packages = (graph['packages'] as List).cast<Map<String, dynamic>>();
+    packages.sort(
+      (a, b) => (a['name'] as String).compareTo(b['name'] as String),
+    );
+    return jsonEncode(graph);
+  }
+
+  if (dependencyGraph(consumer) != dependencyGraph(profile)) {
     throw StateError('Profile dependency versions differ.');
   }
-  Future<int> compile(String cwd, String root) async {
+
+  Future<int> compile(String cwd, String root, {bool kernel = false}) async {
     final timer = Stopwatch()..start();
     await bench.run(dart, [
       'compile',
-      'exe',
+      if (kernel) ...['kernel', '--no-link-platform'] else 'exe',
       '--packages=$config',
       '$root/bin/affected_tests.dart',
       '-o',
-      'selector',
+      kernel ? 'selector.dill' : 'selector',
     ], cwd);
     return timer.elapsedMicroseconds;
   }
 
   final duration = await compile(consumer, source);
+  final kernel = await compile(consumer, source, kernel: true);
   await compile(profile, probe);
   final inputs = await bench.run('git', [
     'ls-tree',
@@ -320,5 +333,6 @@ dev_dependencies:
     'revision': revision,
     'inputs': LineSplitter.split(inputs).toList(),
     'compile_us': duration,
+    'kernel_compile_us': kernel,
   };
 }
