@@ -7,7 +7,7 @@ import 'package:args/args.dart';
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
-import 'run.dart' show run, start;
+import 'project.dart' show run, start;
 
 Future<void> main(List<String> args) async {
   final options =

@@ -1,8 +1,6 @@
 [
   {
     "repo": "felangel/bloc",
-    "lock": "pubspec.lock",
-    "sha256": "6941e32baec11caca1d9ef810d41e2a6cfdefa3395f860df5b98a424be95e4d1",
     "ignore": [
       "packages/hydrated_bloc/example/lib/main.dart"
     ],
@@ -27,40 +25,12 @@
           ],
           "total_tests": 5
         }
-      ],
-      "planMs": [
-        72,
-        67,
-        67,
-        67,
-        67
-      ],
-      "runMs": [
-        3038,
-        3008,
-        3017,
-        3027,
-        3041
       ]
     },
     "scoped": {
       "mode": "selected",
       "reason": "Every changed file is ignored; no tests to run.",
-      "files": [],
-      "planMs": [
-        67,
-        67,
-        67,
-        67,
-        67
-      ],
-      "runMs": [
-        82,
-        66,
-        79,
-        67,
-        81
-      ]
+      "files": []
     },
     "isolated": {
       "mode": "selected",
@@ -68,60 +38,22 @@
       "files": [],
       "isolated_files": [
         "packages/hydrated_bloc/example/lib/main.dart"
-      ],
-      "planMs": [
-        69,
-        70,
-        71,
-        70,
-        69
-      ],
-      "runMs": [
-        75,
-        70,
-        67,
-        70,
-        73
       ]
     },
     "combined": {
       "mode": "selected",
       "reason": "Every changed file is ignored; no tests to run.",
-      "files": [],
-      "planMs": [
-        66,
-        67,
-        67,
-        67,
-        67
-      ],
-      "runMs": [
-        67,
-        67,
-        63,
-        63,
-        66
-      ]
+      "files": []
     },
     "probes": {
       "force sibling": "packages/hydrated_bloc/example/lib/main.dart matches --full-on 'packages/hydrated_bloc/example/lib/main.dart'."
     },
     "passed": {
       "full": 119
-    },
-    "fullMs": [
-      5167,
-      3021,
-      2961,
-      2950,
-      2991
-    ],
-    "selectedMs": []
+    }
   },
   {
     "repo": "felangel/bloc",
-    "lock": "packages/bloc_test/pubspec.lock",
-    "sha256": "8673e70bb9ce03b0d5edcb2ca1b386545e14b5a0b2f4f79d62174848d00e3659",
     "ignore": [
       "docs/astro.config.mjs",
       "docs/src/content/docs/linting/*.mdx",
@@ -155,40 +87,12 @@
           ],
           "total_tests": 4
         }
-      ],
-      "planMs": [
-        66,
-        67,
-        69,
-        68,
-        77
-      ],
-      "runMs": [
-        3043,
-        2997,
-        3003,
-        2998,
-        3011
       ]
     },
     "scoped": {
       "mode": "selected",
       "reason": "Every changed file is ignored; no tests to run.",
-      "files": [],
-      "planMs": [
-        67,
-        67,
-        66,
-        64,
-        76
-      ],
-      "runMs": [
-        81,
-        81,
-        82,
-        82,
-        81
-      ]
+      "files": []
     },
     "isolated": {
       "mode": "full",
@@ -198,40 +102,12 @@
         "test/cubit_bloc_test_test.dart",
         "test/mock_bloc_test.dart",
         "test/when_listen_test.dart"
-      ],
-      "planMs": [
-        67,
-        67,
-        66,
-        68,
-        77
-      ],
-      "runMs": [
-        3010,
-        3000,
-        2990,
-        3058,
-        2993
       ]
     },
     "combined": {
       "mode": "selected",
       "reason": "Every changed file is ignored; no tests to run.",
-      "files": [],
-      "planMs": [
-        67,
-        66,
-        66,
-        68,
-        76
-      ],
-      "runMs": [
-        83,
-        71,
-        82,
-        66,
-        80
-      ]
+      "files": []
     },
     "probes": {
       "omit docs/src/content/docs/linting/*.mdx": "Global input or path outside supported package sources: docs/src/content/docs/linting/configuration.mdx.",
@@ -241,20 +117,10 @@
     },
     "passed": {
       "full": 112
-    },
-    "fullMs": [
-      5077,
-      2940,
-      2925,
-      2924,
-      2931
-    ],
-    "selectedMs": []
+    }
   },
   {
     "repo": "felangel/bloc",
-    "lock": "pubspec.lock",
-    "sha256": "963d4340f07ab44a254dfef16ead6ddbccdefc015353e5494f9cd7dedd3740d0",
     "ignore": [
       "examples/flutter_counter/README.md"
     ],
@@ -290,20 +156,6 @@
           ],
           "total_tests": 5
         }
-      ],
-      "planMs": [
-        68,
-        68,
-        69,
-        68,
-        74
-      ],
-      "runMs": [
-        3016,
-        3008,
-        2995,
-        3014,
-        3015
       ]
     },
     "scoped": {
@@ -315,20 +167,6 @@
         "test/cubit_bloc_test_test.dart",
         "test/mock_bloc_test.dart",
         "test/when_listen_test.dart"
-      ],
-      "planMs": [
-        71,
-        68,
-        69,
-        69,
-        84
-      ],
-      "runMs": [
-        3008,
-        3007,
-        3005,
-        3018,
-        3009
       ]
     },
     "isolated": {
@@ -340,20 +178,6 @@
         "test/cubit_bloc_test_test.dart",
         "test/mock_bloc_test.dart",
         "test/when_listen_test.dart"
-      ],
-      "planMs": [
-        71,
-        73,
-        70,
-        70,
-        81
-      ],
-      "runMs": [
-        3013,
-        3007,
-        2998,
-        3031,
-        3005
       ]
     },
     "combined": {
@@ -365,20 +189,6 @@
         "test/cubit_bloc_test_test.dart",
         "test/mock_bloc_test.dart",
         "test/when_listen_test.dart"
-      ],
-      "planMs": [
-        71,
-        70,
-        70,
-        70,
-        82
-      ],
-      "runMs": [
-        3012,
-        3010,
-        3006,
-        3006,
-        3009
       ]
     },
     "probes": {
@@ -386,20 +196,10 @@
     },
     "passed": {
       "full": 119
-    },
-    "fullMs": [
-      5085,
-      2940,
-      2945,
-      2945,
-      2946
-    ],
-    "selectedMs": []
+    }
   },
   {
     "repo": "dart-lang/test",
-    "lock": "pubspec.lock",
-    "sha256": "8d80af7163060e39bf61fb74fdc48b149077fb37666b146d951ca59a85d8aa46",
     "ignore": [
       "pkgs/matcher/CHANGELOG.md"
     ],
@@ -436,20 +236,6 @@
           ],
           "total_tests": 16
         }
-      ],
-      "planMs": [
-        66,
-        62,
-        61,
-        61,
-        61
-      ],
-      "runMs": [
-        2130,
-        2213,
-        2207,
-        2203,
-        2203
       ]
     },
     "scoped": {
@@ -458,20 +244,6 @@
       "files": [
         "test/example_test.dart",
         "test/fix_data_test.dart"
-      ],
-      "planMs": [
-        65,
-        61,
-        61,
-        62,
-        61
-      ],
-      "runMs": [
-        1974,
-        2013,
-        1991,
-        1993,
-        2064
       ]
     },
     "isolated": {
@@ -494,20 +266,6 @@
         "test/fix_data_test.dart",
         "test/pretty_print_test.dart",
         "test/soft_check_test.dart"
-      ],
-      "planMs": [
-        65,
-        65,
-        64,
-        64,
-        60
-      ],
-      "runMs": [
-        2256,
-        2190,
-        2205,
-        2280,
-        2287
       ]
     },
     "combined": {
@@ -516,46 +274,16 @@
       "files": [
         "test/example_test.dart",
         "test/fix_data_test.dart"
-      ],
-      "planMs": [
-        64,
-        64,
-        63,
-        62,
-        63
-      ],
-      "runMs": [
-        1984,
-        2007,
-        1974,
-        2006,
-        2061
       ]
     },
     "probes": {},
     "passed": {
       "full": 495,
       "selected": 85
-    },
-    "fullMs": [
-      4489,
-      2059,
-      2048,
-      2037,
-      2061
-    ],
-    "selectedMs": [
-      1857,
-      1835,
-      1830,
-      1835,
-      1836
-    ]
+    }
   },
   {
     "repo": "dart-lang/test",
-    "lock": "pubspec.lock",
-    "sha256": "dc89c7734b0e65aa793d89396cfaccfba6adb69cef0922b9a52cf03de36fcb34",
     "ignore": [
       "pkgs/checks/CHANGELOG.md"
     ],
@@ -596,20 +324,6 @@
           ],
           "total_tests": 16
         }
-      ],
-      "planMs": [
-        73,
-        67,
-        61,
-        57,
-        55
-      ],
-      "runMs": [
-        2124,
-        1913,
-        1906,
-        2205,
-        2165
       ]
     },
     "scoped": {
@@ -632,20 +346,6 @@
         "test/fix_data_test.dart",
         "test/pretty_print_test.dart",
         "test/soft_check_test.dart"
-      ],
-      "planMs": [
-        70,
-        66,
-        67,
-        59,
-        56
-      ],
-      "runMs": [
-        2032,
-        1897,
-        1941,
-        2250,
-        2149
       ]
     },
     "isolated": {
@@ -668,20 +368,6 @@
         "test/fix_data_test.dart",
         "test/pretty_print_test.dart",
         "test/soft_check_test.dart"
-      ],
-      "planMs": [
-        69,
-        65,
-        69,
-        68,
-        56
-      ],
-      "runMs": [
-        1901,
-        1924,
-        1895,
-        2196,
-        2174
       ]
     },
     "combined": {
@@ -704,20 +390,6 @@
         "test/fix_data_test.dart",
         "test/pretty_print_test.dart",
         "test/soft_check_test.dart"
-      ],
-      "planMs": [
-        64,
-        63,
-        69,
-        61,
-        60
-      ],
-      "runMs": [
-        1898,
-        1895,
-        1957,
-        1966,
-        2163
       ]
     },
     "probes": {
@@ -725,20 +397,10 @@
     },
     "passed": {
       "full": 489
-    },
-    "fullMs": [
-      4725,
-      2147,
-      2148,
-      2040,
-      2040
-    ],
-    "selectedMs": []
+    }
   },
   {
     "repo": "dart-lang/tools",
-    "lock": "pkgs/cli_util/pubspec.lock",
-    "sha256": "50d5748650750d75899ad429f948567ae2d155834201f586d0df0e3fb74baef5",
     "ignore": [
       "pkgs/cli_util/CHANGELOG.md"
     ],
@@ -765,20 +427,6 @@
           ],
           "total_tests": 5
         }
-      ],
-      "planMs": [
-        65,
-        63,
-        67,
-        72,
-        66
-      ],
-      "runMs": [
-        1810,
-        1786,
-        1809,
-        1837,
-        1807
       ]
     },
     "scoped": {
@@ -787,20 +435,6 @@
       "files": [
         "test/keys_test.dart",
         "test/select_dialog_test.dart"
-      ],
-      "planMs": [
-        62,
-        62,
-        60,
-        68,
-        65
-      ],
-      "runMs": [
-        917,
-        958,
-        900,
-        898,
-        910
       ]
     },
     "isolated": {
@@ -812,20 +446,6 @@
         "test/keys_test.dart",
         "test/select_dialog_test.dart",
         "test/win32_stdin_test.dart"
-      ],
-      "planMs": [
-        61,
-        62,
-        60,
-        77,
-        64
-      ],
-      "runMs": [
-        1812,
-        1801,
-        1806,
-        1803,
-        1800
       ]
     },
     "combined": {
@@ -834,20 +454,6 @@
       "files": [
         "test/keys_test.dart",
         "test/select_dialog_test.dart"
-      ],
-      "planMs": [
-        62,
-        62,
-        74,
-        76,
-        67
-      ],
-      "runMs": [
-        909,
-        889,
-        908,
-        905,
-        933
       ]
     },
     "probes": {},
@@ -855,20 +461,6 @@
       "full": 172,
       "selected": 149
     },
-    "fullMs": [
-      3881,
-      1730,
-      1727,
-      1750,
-      1714
-    ],
-    "selectedMs": [
-      827,
-      831,
-      819,
-      825,
-      836
-    ],
     "regression": {
       "plan": {
         "mode": "selected",
@@ -891,7 +483,6 @@
         ]
       },
       "full": {
-        "ms": 10526,
         "passed": 167,
         "failed": [
           "test/keys_test.dart: keys keeps reading keys after a split escape sequence",
@@ -899,28 +490,10 @@
           "test/keys_test.dart: keys maps page down split after \"esc [ 6\"",
           "test/keys_test.dart: keys maps page up split after \"esc [ 5\"",
           "test/keys_test.dart: keys maps page up split after \"esc [\""
-        ],
-        "files": [
-          "test/base_directories_test.dart",
-          "test/cli_util_test.dart",
-          "test/keys_test.dart",
-          "test/select_dialog_test.dart",
-          "test/win32_stdin_test.dart"
         ]
       },
       "selected": {
-        "ms": 10470,
-        "passed": 2,
-        "failed": [
-          "test/keys_test.dart: keys keeps reading keys after a split escape sequence",
-          "test/keys_test.dart: keys maps an escape sequence split after \"esc [\"",
-          "test/keys_test.dart: keys maps page down split after \"esc [ 6\"",
-          "test/keys_test.dart: keys maps page up split after \"esc [ 5\"",
-          "test/keys_test.dart: keys maps page up split after \"esc [\""
-        ],
-        "files": [
-          "test/keys_test.dart"
-        ]
+        "passed": 2
       }
     }
   }

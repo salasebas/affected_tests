@@ -41,7 +41,9 @@ void main() {
   ];
   final options = variants(ignore, combinedIgnore: reviewed);
   final reference =
-      jsonDecode(File('bench/monorepo/history.json').readAsStringSync())
+      jsonDecode(
+            File('bench/monorepo/history_expected.json').readAsStringSync(),
+          )
           as Json;
   final expected = (reference['commits'] as List<dynamic>).cast<Json>();
   final all = (reference['files'] as List<dynamic>).cast<String>();
