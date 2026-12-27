@@ -83,8 +83,8 @@ versions, including analyzer 14.8.0. The
 [stream_transform lockfile](../locks/stream_transform.lock) pins the
 test dependencies. Use Git, jq and a clone containing `f62fa2b`.
 
-The commands use `HEAD` so they also work after a squash. Before building,
-check that the selector and replay match the Git objects from `89079f9`.
+The commands build the second selector from `HEAD`. To match the selector
+and replay IDs below, [use the measured revision](../README.md#replay-the-measured-revision).
 
 ```sh
 git ls-tree HEAD bin lib pubspec.yaml bench/run.dart bench/test_results.dart \

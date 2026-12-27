@@ -67,12 +67,13 @@ for the ignored path forced all four files in all three binaries.
 
 ## Replay
 
-Use Dart 3.14.0 from Flutter 3.50.0 with `FLUTTER_ROOT` set. Build the
-CLI in separate clean copies of `f62fa2b` and
-`89079f912f272a0f3c4b09834f52b35407bf828d`. If a squash removed the
-latter commit, compare `git ls-tree HEAD bin lib pubspec.yaml` with
-`builds.after` in the results. Include `22d0858` for `select` only if
-that local revision is available.
+Use Dart 3.14.0 from Flutter 3.50.0 with `FLUTTER_ROOT` set.
+[Fetch the PR history](../README.md#replay-the-measured-revision) and
+build the CLI in separate clean copies of `f62fa2b` and
+`89079f912f272a0f3c4b09834f52b35407bf828d`. Check the second revision's
+source IDs against `builds.after` in the results.
+To test the current CLI, use your own `HEAD` for the second build.
+Include `22d0858` for `select` only if that local revision is available.
 
 ```sh
 dart pub get --no-example

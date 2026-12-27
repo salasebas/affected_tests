@@ -200,17 +200,9 @@ Flutter 3.50.0. Set `FLUTTER_ROOT` to the SDK. Run from the repository
 root. The driver restores disposable checkouts under
 `build/startup80/build/bench/.cache` and can overwrite local edits there.
 
-If the local commit `89079f9` is unavailable after a squash, you can run
-`dart bench/startup/run.dart f62fa2b HEAD` after setup. First check
-`git ls-tree HEAD bin lib pubspec.yaml`. `HEAD` reproduces the measured CLI
-only if all three object IDs match `selectors.v1.inputs` from the original
-`results.json`. You can substitute another ref for `HEAD` in both commands.
-
-```text
-040000 tree 070a6f6e590cd2793a40022ad264a881ce9fdece    bin
-040000 tree ec55c8444334dd2c8e824094f3b96fc9baaab647    lib
-100644 blob eadb97849d8d05ea68b49014fdf5855f5d29e152    pubspec.yaml
-```
+[Fetch the PR history](../README.md#replay-the-measured-revision) to
+recover both revisions. To test your current `HEAD`, stay in your original
+checkout and replace the last command with `dart bench/startup/run.dart f62fa2b HEAD`.
 
 ```sh
 export PATH="$FLUTTER_ROOT/bin/cache/dart-sdk/bin:$FLUTTER_ROOT/bin:$PATH"

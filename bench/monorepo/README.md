@@ -163,15 +163,8 @@ names and direct test times. The tables exclude these deliberate failures.
 
 We compiled the selector at `89079f912f272a0f3c4b09834f52b35407bf828d`
 and used the benchmark scripts at `897c28ae36b0c880ec8d5d0b901930b14fe32a00`.
-If a squash removed those local commits, use the scripts in this directory.
-Check the selector sources with `git ls-tree HEAD bin lib pubspec.yaml`
-in a clean checkout. The output should match these three objects.
-
-```text
-040000 tree 070a6f6e590cd2793a40022ad264a881ce9fdece	bin
-040000 tree ec55c8444334dd2c8e824094f3b96fc9baaab647	lib
-100644 blob eadb97849d8d05ea68b49014fdf5855f5d29e152	pubspec.yaml
-```
+[Use the measured revision](../README.md#replay-the-measured-revision)
+to repeat that combination, or run the commands at your current `HEAD`.
 
 Run the following commands at the repository root with Git, Flutter
 3.50.0, and Dart 3.14.0. Start with a fresh `build/mono77` directory.

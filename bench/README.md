@@ -16,6 +16,30 @@ repeated tests. A `full` plan cannot demonstrate that selection worked.
 | What happens above 5,000 Dart files? | [Flutter SDK, 5,067 scanned](large_flutter/README.md) and [Dart SDK, 5,555 scanned](large_dart/README.md) |
 | Should the CLI persist the graph? | [Repeated edits and cache invalidation](cache/README.md) |
 
+## Replay the measured revision
+
+To test your current `HEAD`, run the benchmarks in your clean checkout.
+The Windows path fix changed `lib` after we measured `89079f9`. To replay
+that version after a squash, run these commands from the repository root.
+They fetch the history of PR #85 and create a separate checkout.
+
+```sh
+git fetch https://github.com/salasebas/affected_tests.git refs/pull/85/head
+git worktree add --detach ../affected-tests-replay bb82eecfaa3fdfe063e43de4716fceec8bfdbc49
+cd ../affected-tests-replay
+git ls-tree HEAD -- bin lib pubspec.yaml
+```
+
+`bb82eec` has the same selector sources as `89079f9` and the same benchmark
+scripts as `897c28a`. The selector IDs match `production_git_objects.final`
+in the [AppFlowy comparison](path_comparison.json).
+
+```text
+040000 tree 070a6f6e590cd2793a40022ad264a881ce9fdece	bin
+040000 tree ec55c8444334dd2c8e824094f3b96fc9baaab647	lib
+100644 blob eadb97849d8d05ea68b49014fdf5855f5d29e152	pubspec.yaml
+```
+
 ## Replay the defects
 
 We used Git, Dart 3.14.0, and Flutter 3.50.0. Put Flutter's matching
@@ -152,9 +176,7 @@ took 250 ms. The medians use the retry. The record includes both attempts.
 
 The full suite ran once per edit, taking 55.55 s and 47.52 s respectively.
 The [main replay results](results.json) use the first pair's `89079f9`
-measurements. To check the CLI after a squash, compare the output of
-`git ls-tree HEAD -- bin lib pubspec.yaml` with `production_git_objects.final`
-in the [pair record](path_comparison.json).
+measurements.
 
 ## When fewer stream tests take longer
 
