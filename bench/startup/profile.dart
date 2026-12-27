@@ -72,7 +72,6 @@ stderr.writeln(jsonEncode({'entry': probe.entry, ...probe.marks}));
           insert(statement(prefix).offset, "probe.mark('$phase');");
       before('return GitChanges.readDuring(', 'git');
       before('final packages = await readPackages(', 'packages');
-      before('final graphs = await _buildGraphs(', 'scan');
       final pending = statement('final changes = await pending;');
       insert(pending.offset, "probe.mark('built');");
       insert(pending.end, "probe.mark('joined');");
@@ -84,7 +83,7 @@ stderr.writeln(jsonEncode({'entry': probe.entry, ...probe.marks}));
       final parse = statement('await readDirectives(');
       insert(
         parse.offset,
-        "final inputs = ${sources.toSource()}; probe.mark('parse');",
+        "probe.mark('scan'); final inputs = ${sources.toSource()}; probe.mark('parse');",
       );
       replace(sources, 'inputs');
       insert(parse.end, "probe.mark('walk');");

@@ -305,6 +305,15 @@ void main() {
     await repo.write('packages/c/lib/value.dart', 'int value = 2;');
     expect(await repo.selected(['--workspace']), all);
     expect(await repo.selected(), {'.': all['.']});
+
+    await repo.write('packages/d/pubspec.yaml', manifest('d'));
+    await repo.write('packages/d/test/new_test.dart', 'void main() {}');
+    await pubGet('packages/d');
+    expect(testsByRoot(await repo.plan(['--workspace'])), {
+      ...all,
+      '.': ['test/leaf_test.dart', 'test/other_test.dart'],
+      'packages/d': ['test/new_test.dart'],
+    });
   });
 
   test('selects only tests whose own resolution reaches the change', () async {

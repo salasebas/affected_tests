@@ -26,24 +26,31 @@ Future<({String repository, Plan plan})> selectTests(
   root = await Directory(root).resolveSymbolicLinks();
   bool ignored(String path) => ignore.any((glob) => glob.matches(path));
   return GitChanges.readDuring(root, base, (repository, pending) async {
+    final directives = <String, List<String?>>{};
+    final lengths = <String, int>{};
+    var foundDirectory = testDirectory.isStandard;
     final packages = await readPackages(
       repository,
       workspace ? null : root,
       ignored,
       testDirectory,
+      scan: (batch) async {
+        if (!testDirectory.isStandard) {
+          for (final package in batch) {
+            if (await testDirectory.existsIn(package.root)) {
+              foundDirectory = true;
+            }
+          }
+        }
+        await readDirectives(directives, lengths: lengths, {
+          for (final package in batch) ...package.sources,
+        });
+      },
     );
-    if (!testDirectory.isStandard) {
-      final roots = [
-        for (final package in packages)
-          if (await testDirectory.existsIn(package.root)) package.root,
-      ];
-      if (roots.isEmpty) {
-        throw FormatException(
-          'Missing test directory: ${testDirectory.name}/.',
-        );
-      }
+    if (!foundDirectory) {
+      throw FormatException('Missing test directory: ${testDirectory.name}/.');
     }
-    final graphs = await _buildGraphs(packages);
+    final graphs = await _buildGraphs(packages, directives, lengths);
     final changes = await pending;
     final changed = {
       for (final path in changes.paths)
@@ -135,14 +142,11 @@ Future<({String repository, Plan plan})> selectTests(
 
 /// One graph for each resolution, because packages of a workspace share theirs.
 /// They share the directives, because a file has the same ones in all of them.
-/// Reads every source first and together, because that is faster than reading
-/// each file when an import leads to it.
-Future<List<SourceGraph>> _buildGraphs(List<LocalPackage> packages) async {
-  final directives = <String, List<String?>>{};
-  final lengths = <String, int>{};
-  await readDirectives(directives, lengths: lengths, {
-    for (final package in packages) ...package.sources,
-  });
+Future<List<SourceGraph>> _buildGraphs(
+  List<LocalPackage> packages,
+  Map<String, List<String?>> directives,
+  Map<String, int> lengths,
+) async {
   return [
     for (final resolution in {
       for (final package in packages) package.resolution,
