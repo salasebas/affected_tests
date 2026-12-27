@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
-import '../run.dart' show benchmarkEnvironment, repetitions;
+import '../project.dart' show benchmarkEnvironment, repetitions, selector;
 import '../test_results.dart';
 
 const test = 'dart-lang/test';
@@ -12,10 +12,12 @@ const tools = 'dart-lang/tools';
 const keysFix = '23cb6c3dc0c6ab6199b12f989ed804cd4341e96d';
 const bloc = (repo: 'felangel/bloc', target: 'packages/bloc_test');
 const checks = (repo: test, target: 'pkgs/checks');
+const sibling = '57a02264a155b6146deffbce7c0f19a4d8b2bbb5';
+const shared = '078e69bb6d8aa215c5f77734732b3e46fcf15182';
 const targets = {
-  '57a02264a155b6146deffbce7c0f19a4d8b2bbb5': bloc,
+  sibling: bloc,
   '99700429111dadd642c11853031aa0f606a379be': bloc,
-  '078e69bb6d8aa215c5f77734732b3e46fcf15182': bloc,
+  shared: bloc,
   '5dd63dd4cdaaf57039a264c751ab0a7f40a8c27e': checks,
   'cd776c8b24fb2856782490dac69bbb0381095687': checks,
   keysFix: (repo: tools, target: 'pkgs/cli_util'),
@@ -23,7 +25,6 @@ const targets = {
 const siblingApp = 'packages/hydrated_bloc/example/lib/main.dart';
 const oldDocs = 'docs/src/content/docs/linting/*.mdx';
 const newDocs = 'docs/src/content/docs/lint/*.mdx';
-final selector = p.absolute('build/mono77/selector');
 typedef Json = Map<String, dynamic>;
 
 ProcessResult execute(String cwd, String executable, List<String> args) =>
@@ -231,6 +232,13 @@ class Revision {
 }
 
 void main() {
+  final results = [for (final sha in targets.keys) replay(sha)];
+  File('build/mono77/results.json').writeAsStringSync(
+    '${const JsonEncoder.withIndent('  ').convert(results)}\n',
+  );
+}
+
+Json replay(String sha) {
   final cases =
       jsonDecode(File('bench/monorepo/results.json').readAsStringSync())
           as List<dynamic>;
@@ -245,182 +253,189 @@ void main() {
       'Expected the six pinned commits and the keys regression.',
     );
   }
-  final results = <Json>[];
-  for (final MapEntry(key: sha, value: (:repo, :target)) in targets.entries) {
-    final fixture = byHead[sha]!;
-    final reference = fixture['default'] as Json;
-    final ignore = (fixture['ignore'] as List<dynamic>).cast<String>();
-    final dir = 'build/mono77/${sha.substring(0, 7)}';
-    stderr.writeln(dir);
-    String git(List<String> args) => run(dir, 'git', args);
-    if (!Directory(dir).existsSync()) {
-      Directory(dir).createSync(recursive: true);
-      git(['init', '-q']);
-      git(['fetch', '-q', '--depth=2', 'https://github.com/$repo.git', sha]);
-      git(['checkout', '-q', '--detach', sha]);
+  final (:repo, :target) = targets[sha]!;
+  final fixture = byHead[sha]!;
+  final reference = fixture['default'] as Json;
+  final ignore = (fixture['ignore'] as List<dynamic>).cast<String>();
+  final dir = 'build/mono77/${sha.substring(0, 7)}';
+  stderr.writeln(dir);
+  String git(List<String> args) => run(dir, 'git', args);
+  if (!Directory(dir).existsSync()) {
+    Directory(dir).createSync(recursive: true);
+    git(['init', '-q']);
+    git(['fetch', '-q', '--depth=2', 'https://github.com/$repo.git', sha]);
+    git(['checkout', '-q', '--detach', sha]);
+  }
+  final root = '$dir/$target';
+  final pinned = sha == sibling || sha == shared;
+  if (pinned) {
+    File(
+      'bench/locks/${sha.substring(0, 7)}.lock',
+    ).copySync('$dir/pubspec.lock');
+  }
+  run(root, Platform.resolvedExecutable, [
+    'pub',
+    'get',
+    '--no-example',
+    if (pinned) '--enforce-lockfile',
+  ]);
+  final lock = File(
+    File('$dir/pubspec.lock').existsSync()
+        ? '$dir/pubspec.lock'
+        : '$root/pubspec.lock',
+  );
+  String digest() => sha256.convert(lock.readAsBytesSync()).toString();
+  final hash = digest();
+  void check() {
+    if (git(['rev-parse', 'HEAD']) != sha ||
+        git(['status', '--porcelain']).isNotEmpty ||
+        digest() != hash) {
+      throw StateError('Checkout or lock drift in $dir');
     }
-    final root = '$dir/$target';
-    run(root, Platform.resolvedExecutable, ['pub', 'get', '--no-example']);
-    final lock = File(
-      File('$dir/pubspec.lock').existsSync()
-          ? '$dir/pubspec.lock'
-          : '$root/pubspec.lock',
-    );
-    String digest() => sha256.convert(lock.readAsBytesSync()).toString();
-    final hash = digest();
-    void check() {
-      if (git(['rev-parse', 'HEAD']) != sha ||
-          git(['status', '--porcelain']).isNotEmpty ||
-          digest() != hash) {
-        throw StateError('Checkout or lock drift in $dir');
-      }
-    }
+  }
 
-    check();
-    final all = files(reference);
-    final revision = Revision(sha, target, all.length, git);
-    revision.checkInputs(reference);
-    final options = variants(ignore);
-    final plans = compare(root, options);
-    final baseline = plans['default']!;
-    for (final MapEntry(:key, :value) in plans.entries) {
-      final pinned = fixture[key] as Json;
-      revision.verify(
-        value,
-        pinned,
-        key == 'default'
-            ? all
-            : (pinned['files'] as List<dynamic>).cast<String>(),
-        isolatedFiles: pinned['isolated_files'] as List<dynamic>?,
-      );
-    }
-    final some = files(plans['scoped']!);
-    final extra = <String, String>{};
-    void probe(String label, List<String> patterns, [String? force]) {
-      final args = [
-        ...exclusions(patterns),
-        if (force != null) ...['--full-on', force],
-      ];
-      final original = plan(root, args);
-      final current = plan(root, [isolated, ...args]);
-      final reason = (fixture['probes'] as Json)[label] as String;
-      final expected = {'mode': 'full', 'reason': reason};
-      revision.verify(original, expected, all);
-      revision.verify(
-        current,
-        expected,
-        all,
-        isolatedFiles:
-            (fixture['isolated'] as Json)['isolated_files'] as List<dynamic>?,
-      );
-      extra[label] = current['reason'] as String;
-    }
-
-    if (ignore.contains(siblingApp)) probe('force sibling', [], siblingApp);
-    if (ignore.contains(oldDocs)) {
-      for (final glob in [oldDocs, newDocs]) {
-        probe('omit $glob', ignore.where((g) => g != glob).toList());
-        probe('force $glob', ignore, glob);
-      }
-    }
-    if (repo == test && ignore.first.contains('checks')) {
-      probe('force examples', ignore, 'pkgs/checks/example/**');
-    }
-    if (ignore.first.startsWith('examples/')) {
-      probe('force manifest', ignore, 'pubspec.yaml');
-    }
-    final fullMs = <int>[], selectedMs = <int>[];
-    final counts = <String, int>{};
-    TestResults? complete;
-    void measure(bool subset) {
-      final (result, ms) = suite(root, subset ? some : []);
-      final name = subset ? 'selected' : 'full';
-      if (!subset) complete ??= result;
-      result.verify(
-        complete!,
-        subset ? some : all,
-        (fixture['passed'] as Json)[name] as int,
-      );
-      counts[name] = result.passed;
-      (subset ? selectedMs : fullMs).add(ms);
-    }
-
-    for (var i = 0; i < repetitions; i++) {
-      final subset = some.isNotEmpty && some.length < all.length;
-      if (subset && i.isOdd) measure(true);
-      measure(false);
-      if (subset && i.isEven) measure(true);
-    }
-    final times = measureRuns(root, options, plans, counts, full: complete);
-    final row = <String, dynamic>{
-      'repo': repo,
-      'lock': p.relative(lock.path, from: dir),
-      'sha256': hash,
-      'ignore': ignore,
-      'default': {...baseline, 'runMs': times['default']!},
-      for (final key in ['scoped', 'isolated', 'combined'])
-        key: {
-          'mode': plans[key]!['mode'],
-          'reason': plans[key]!['reason'],
-          'files': files(plans[key]!),
-          'isolated_files': ?plans[key]!['isolated_files'],
-          'planMs': plans[key]!['planMs'],
-          'runMs': times[key]!,
-        },
-      'probes': extra,
-      'passed': counts,
-      'fullMs': fullMs,
-      'selectedMs': selectedMs,
-    };
-    results.add(row);
-    if (sha == keysFix) {
-      const path = 'pkgs/cli_util/lib/src/components/keys.dart';
-      git(['restore', '--source=HEAD^', '--worktree', path]);
-      try {
-        final broken = plan(root, [isolated, ...exclusions(ignore)]);
-        final regression = fixture['regression'] as Json;
-        final pinned = regression['plan'] as Json;
-        final selected = files(broken);
-        final defect = Revision(sha, target, all.length, git);
-        defect.checkInputs(pinned);
-        defect.verify(broken, pinned, files(pinned));
-        defect.verify(plan(root, exclusions(ignore)), pinned, files(pinned));
-        defect.verify(plan(root, [isolated]), reference, all);
-        final (full, fullTime) = suite(root, [], broken: true);
-        final (subset, subsetTime) = suite(root, selected, broken: true);
-        final failures = (regression['full'] as Json)['failed'];
-        for (final (key, name, direct, expected, paths) in [
-          ('default', 'full', full, reference, all),
-          ('combined', 'selected', subset, pinned, selected),
-        ]) {
-          final count = (regression[name] as Json)['passed'] as int;
-          direct.verify(full, paths, count);
-          if (jsonEncode(direct.sortedFailures) != jsonEncode(failures)) {
-            throw StateError('Unexpected $name failures: ${direct.failures}');
-          }
-          final result = _run(root, options[key]!, broken: true);
-          defect.verify(_runPlan(result), expected, paths);
-          final actual = readTestResults(root, result, passes: false);
-          actual.verify(full, paths, count);
-          if (actual.exitCode != direct.exitCode ||
-              jsonEncode(actual.sortedFailures) != jsonEncode(failures)) {
-            throw StateError(
-              'Unexpected $key run: ${actual.exitCode} ${actual.failures}',
-            );
-          }
-        }
-        row['regression'] = {
-          'plan': broken,
-          'full': full.report(fullTime),
-          'selected': subset.report(subsetTime),
-        };
-      } finally {
-        git(['restore', '--worktree', path]);
-      }
-    }
-    check();
-    File('build/mono77/results.json').writeAsStringSync(
-      '${const JsonEncoder.withIndent('  ').convert(results)}\n',
+  check();
+  final all = files(reference);
+  final revision = Revision(sha, target, all.length, git);
+  revision.checkInputs(reference);
+  final options = variants(ignore);
+  final plans = compare(root, options);
+  final baseline = plans['default']!;
+  for (final MapEntry(:key, :value) in plans.entries) {
+    final pinned = fixture[key] as Json;
+    revision.verify(
+      value,
+      pinned,
+      key == 'default'
+          ? all
+          : (pinned['files'] as List<dynamic>).cast<String>(),
+      isolatedFiles: pinned['isolated_files'] as List<dynamic>?,
     );
   }
+  final some = files(plans['scoped']!);
+  final extra = <String, String>{};
+  void probe(String label, List<String> patterns, [String? force]) {
+    final args = [
+      ...exclusions(patterns),
+      if (force != null) ...['--full-on', force],
+    ];
+    final original = plan(root, args);
+    final current = plan(root, [isolated, ...args]);
+    final reason = (fixture['probes'] as Json)[label] as String;
+    final expected = {'mode': 'full', 'reason': reason};
+    revision.verify(original, expected, all);
+    revision.verify(
+      current,
+      expected,
+      all,
+      isolatedFiles:
+          (fixture['isolated'] as Json)['isolated_files'] as List<dynamic>?,
+    );
+    extra[label] = current['reason'] as String;
+  }
+
+  if (ignore.contains(siblingApp)) probe('force sibling', [], siblingApp);
+  if (ignore.contains(oldDocs)) {
+    for (final glob in [oldDocs, newDocs]) {
+      probe('omit $glob', ignore.where((g) => g != glob).toList());
+      probe('force $glob', ignore, glob);
+    }
+  }
+  if (repo == test && ignore.first.contains('checks')) {
+    probe('force examples', ignore, 'pkgs/checks/example/**');
+  }
+  if (ignore.first.startsWith('examples/')) {
+    probe('force manifest', ignore, 'pubspec.yaml');
+  }
+  final fullMs = <int>[], selectedMs = <int>[];
+  final counts = <String, int>{};
+  TestResults? complete;
+  void measure(bool subset) {
+    final (result, ms) = suite(root, subset ? some : []);
+    final name = subset ? 'selected' : 'full';
+    if (!subset) complete ??= result;
+    result.verify(
+      complete!,
+      subset ? some : all,
+      (fixture['passed'] as Json)[name] as int,
+    );
+    counts[name] = result.passed;
+    (subset ? selectedMs : fullMs).add(ms);
+  }
+
+  for (var i = 0; i < repetitions; i++) {
+    final subset = some.isNotEmpty && some.length < all.length;
+    if (subset && i.isOdd) measure(true);
+    measure(false);
+    if (subset && i.isEven) measure(true);
+  }
+  final times = measureRuns(root, options, plans, counts, full: complete);
+  final row = <String, dynamic>{
+    'repo': repo,
+    'lock': p.relative(lock.path, from: dir),
+    'sha256': hash,
+    'ignore': ignore,
+    'default': {...baseline, 'runMs': times['default']!},
+    for (final key in ['scoped', 'isolated', 'combined'])
+      key: {
+        'mode': plans[key]!['mode'],
+        'reason': plans[key]!['reason'],
+        'files': files(plans[key]!),
+        'isolated_files': ?plans[key]!['isolated_files'],
+        'planMs': plans[key]!['planMs'],
+        'runMs': times[key]!,
+      },
+    'probes': extra,
+    'passed': counts,
+    'fullMs': fullMs,
+    'selectedMs': selectedMs,
+  };
+
+  if (sha == keysFix) {
+    const path = 'pkgs/cli_util/lib/src/components/keys.dart';
+    git(['restore', '--source=HEAD^', '--worktree', path]);
+    try {
+      final broken = plan(root, [isolated, ...exclusions(ignore)]);
+      final regression = fixture['regression'] as Json;
+      final pinned = regression['plan'] as Json;
+      final selected = files(broken);
+      final defect = Revision(sha, target, all.length, git);
+      defect.checkInputs(pinned);
+      defect.verify(broken, pinned, files(pinned));
+      defect.verify(plan(root, exclusions(ignore)), pinned, files(pinned));
+      defect.verify(plan(root, [isolated]), reference, all);
+      final (full, fullTime) = suite(root, [], broken: true);
+      final (subset, subsetTime) = suite(root, selected, broken: true);
+      final failures = (regression['full'] as Json)['failed'];
+      for (final (key, name, direct, expected, paths) in [
+        ('default', 'full', full, reference, all),
+        ('combined', 'selected', subset, pinned, selected),
+      ]) {
+        final count = (regression[name] as Json)['passed'] as int;
+        direct.verify(full, paths, count);
+        if (jsonEncode(direct.sortedFailures) != jsonEncode(failures)) {
+          throw StateError('Unexpected $name failures: ${direct.failures}');
+        }
+        final result = _run(root, options[key]!, broken: true);
+        defect.verify(_runPlan(result), expected, paths);
+        final actual = readTestResults(root, result, passes: false);
+        actual.verify(full, paths, count);
+        if (actual.exitCode != direct.exitCode ||
+            jsonEncode(actual.sortedFailures) != jsonEncode(failures)) {
+          throw StateError(
+            'Unexpected $key run: ${actual.exitCode} ${actual.failures}',
+          );
+        }
+      }
+      row['regression'] = {
+        'plan': broken,
+        'full': full.report(fullTime),
+        'selected': subset.report(subsetTime),
+      };
+    } finally {
+      git(['restore', '--worktree', path]);
+    }
+  }
+  check();
+  return row;
 }

@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
 
-import '../run.dart' as bench;
+import '../project.dart' as bench;
 import 'profile.dart';
 
 const baseline = 'f62fa2b5c738ce3552f3dd42d05134832f159381';
@@ -25,7 +25,7 @@ Future<void> main(List<String> refs) async {
   final projects = [bench.streams, bench.editor];
   for (final project in projects) {
     await bench.fetch(project);
-    await bench.checkout(project, project.revision, locks: locks);
+    await bench.checkout(project, locks: locks);
   }
   final builds = {
     for (final (i, ref) in (refs.isEmpty ? [baseline] : refs).indexed)

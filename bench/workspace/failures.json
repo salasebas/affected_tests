@@ -1,0 +1,12 @@
+[
+  "built_types/built_collection/test/list/built_list_test.dart: BuiltList implements Iterable.map",
+  "built_types/built_value/test/built_list_multimap_serializer_test.dart: BuiltListMultimap with known specifiedType and correct builder can be serialized",
+  "built_types/built_value/test/built_list_serializer_test.dart: BuiltList nested with known specifiedType and correct builders can be serialized",
+  "built_types/built_value/test/built_list_serializer_test.dart: BuiltList with known specifiedType and correct builder can be serialized",
+  "built_types/built_value/test/built_list_serializer_test.dart: BuiltList with unknown specifiedType and no builders can be serialized",
+  "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and known specifiedType can take a list and serialize it",
+  "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and known specifiedType can take a nested list and serialize it",
+  "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and unknown specifiedType can take a list and serialize it",
+  "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and unknown specifiedType can take a list of length 1 and serialize it",
+  "built_types/built_value/test/standard_json_plugin_test.dart: Serializers with StandardJsonPlugin and unknown specifiedType can take a nested list and serialize it"
+]
