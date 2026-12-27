@@ -1,33 +1,8 @@
-# Dart SDK workspace
+# Measure the Dart SDK workspace
 
-[SDK 3.14.0](https://github.com/dart-lang/sdk/tree/fa8c1270c374c1346931583a17c3b7f278d3822d)
-tracks 25,762 Dart files. The sparse checkout contains 5,788 of them.
-The workspace includes the analyzer, analysis server, VM service, and related packages.
-The [driver](../scale.dart) counted 5,555 distinct Dart files in the selector's
-source sets across 19 packages, including 2,565 test files.
-
-## Results
-
-The three selected plans passed five times each. The full suite failed,
-so these results cannot establish a speedup. Other benchmarks ran on the same
-18-core Apple M5 Pro with macOS 26.7.3. The one-minute load average was 14.50
-at the start.
-
-The first selection starts a new process after each edit with the OS cache
-intact. Warm selection and selection plus tests show the median and range
-of five runs in milliseconds. Peak RSS is the largest of six selector
-measurements in MiB. See the [individual runs](results.json).
-
-| Edit | Tests | First, ms | Warm, ms | Peak RSS, MiB | Selection + tests, ms |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| HTML parser | 1 | 518 | 730 (503 to 771) | 65.2 | 2,698 (2,207 to 6,025) |
-| Shared test helper | 5 | 566 | 639 (544 to 765) | 65.7 | 6,614 (6,291 to 7,310) |
-| Server test | 1 | 808 | 776 (633 to 920) | 64.0 | 2,693 (2,415 to 2,839) |
-| Client manifest | 2,565 | 778 | 830 (580 to 941) | 66.3 | Unavailable |
-
-A shared library can reach many more tests than the helper. In a separate
-selection check, `dependency_walker.dart` reached 2,123 files. That check
-did not run the tests.
+Use macOS, GitHub CLI, and jq. The driver uses BSD `time -l` for peak
+memory. See the [historical measurements](https://github.com/salasebas/affected_tests/blob/43fe9c42ec50ab1635fc3c54d785d4a0e299f351/bench/large_dart/README.md).
+The full suite fails outside the SDK root, so keep `--skip-full`.
 
 ## Replay
 
@@ -39,6 +14,8 @@ Git ignores the fixed root manifest change during measurement. The full-plan
 edit changes a member manifest.
 
 ```sh
+set -e
+mkdir -p build/large_dart
 base=fa8c1270c374c1346931583a17c3b7f278d3822d
 sdk=build/large_dart/sdk
 gh repo clone dart-lang/sdk "$sdk" -- --depth=1 --branch=3.14.0 --filter=blob:none --sparse

@@ -54,13 +54,13 @@ Future<void> prepare(Project app) async {
 List<Edit> appEdits(Project app) {
   final reference =
       jsonDecode(File('bench/apps/${app.name}.json').readAsStringSync())
-          as Map<String, dynamic>;
+          as Json;
   if (reference['revision'] != app.revision) {
     throw StateError(
       'Expected failure data for ${app.name} at ${app.revision}',
     );
   }
-  final cases = (reference['cases'] as List).cast<Map<String, dynamic>>();
+  final cases = (reference['cases'] as List).cast<Json>();
 
   Edit defect(String path, String before, String after) {
     final expected = cases.singleWhere((row) => row['case'] == path);

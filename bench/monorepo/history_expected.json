@@ -1,0 +1,390 @@
+{
+  "files": [
+    "test/base_directories_test.dart",
+    "test/cli_util_test.dart",
+    "test/select_dialog_test.dart",
+    "test/win32_stdin_test.dart"
+  ],
+  "commits": [
+    {
+      "head": "0869afe6a420f4a19d4c3c057863f3066c2dc824",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/html/lib/dom.dart."
+      },
+      "scoped": {
+        "mode": "selected",
+        "reason": "Every changed file is ignored; no tests to run."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "5d317b2032fae948edcdfcdd2cfb8856383e0436",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/benchmark_harness/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/benchmark_harness/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "ce182533e0e28bf2c582049fddcc7f0ffc5a45a2",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/html/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/html/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "12e7fa29d6e820de2fe2669e56a58e170e0ff002",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/mime/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/mime/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "7ff27ff3381ed8d2e2ed88b017ece1bc47f3c3e7",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/yaml/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/yaml/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "bf29ed2e7cc35a406e25b44a02bac46899f0ab33",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/unified_analytics/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/unified_analytics/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "ed388838141b44aebeb5391cf5649dec6cff813e",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/unified_analytics/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/unified_analytics/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "e65f9ab6fa88b897fdffcb7315f692063a97b093",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/stack_trace/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/stack_trace/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "d7336daae749986ac15d1d32eb2495a0e6a84afc",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/unified_analytics/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/unified_analytics/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "7be52fba8d8e88174ec9749ea3957d491b1bfad8",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/html/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/html/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "755dd0bb84da76ce7c20cdc56d24a3f5e4876139",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/markdown/lib/src/util.dart."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/markdown/lib/src/util.dart."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "26fb2672aafd544daccec097c58f53c1773d35a7",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/markdown/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/markdown/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "a7900cbeb86be60d7ede1abec942a6cf78a9664f",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: .github/workflows/sigstore.yaml."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: .github/workflows/sigstore.yaml."
+      },
+      "isolated": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: .github/workflows/sigstore.yaml."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "Every changed file is ignored; no tests to run."
+      }
+    },
+    {
+      "head": "038f37c8c12082817b9e7234aff97bb8733541c2",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: .github/workflows/boring.yaml."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: .github/workflows/boring.yaml."
+      },
+      "isolated": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: .github/workflows/boring.yaml."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "38a3e384cbe0cba43c98755359d35f13f2639d38",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/markdown/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/markdown/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "4d9f3f3e48f7dc3968ee88e5600f291a04618f64",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/coverage/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/coverage/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "27a2c1dc64e49f71c985a2560b9c2f07b00b47fd",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/source_span/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/source_span/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/source_span/analysis_options.yaml."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "8195bfc2b4871947bdbbb197dff670f347f86d2e",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/sigstore/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/sigstore/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "af1461b6e21297958d6ce9eaa630b65950e21427",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/boring/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/boring/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    },
+    {
+      "head": "8feaad7f608158d5fe08a2bd273d4f0fccbba505",
+      "default": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/sigstore/CHANGELOG.md."
+      },
+      "scoped": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/sigstore/CHANGELOG.md."
+      },
+      "isolated": {
+        "mode": "full",
+        "reason": "Global input or path outside supported package sources: pkgs/sigstore/LICENSE."
+      },
+      "combined": {
+        "mode": "selected",
+        "reason": "No inputs remain after package isolation and ignores."
+      }
+    }
+  ]
+}

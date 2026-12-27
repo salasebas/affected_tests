@@ -240,7 +240,7 @@ void main() {
 
 Json replay(String sha) {
   final cases =
-      jsonDecode(File('bench/monorepo/results.json').readAsStringSync())
+      jsonDecode(File('bench/monorepo/expected.json').readAsStringSync())
           as List<dynamic>;
   final byHead = {
     for (final row in cases.cast<Json>())

@@ -64,7 +64,7 @@ untracked files that Git doesn't ignore.
 ## Check callers of an extension
 
 By default, the CLI selects every test that loads the changed file.
-For edits inside one [extension member](bench/README.md#extension-members),
+For edits inside one extension member,
 you can skip tests that never mention code that could call it. Use this
 option only in trusted projects with static test dependencies.
 
@@ -72,8 +72,8 @@ option only in trusted projects with static test dependencies.
 affected_tests select --base origin/main --check-extensions
 ```
 
-Inverting the predicate in `asyncWhere` [selected one file instead of 21](bench/streams/README.md).
-In [AppFlowy Editor](bench/README.md#appflowy-editor), editing
+Inverting the predicate in `asyncWhere` [selected one file instead of 21](bench/baseline.md).
+In [AppFlowy Editor](bench/baseline.md), editing
 `PathExtensions.next` dropped only two of 181 files. The check runs
 `dart analyze` with the SDK on your `PATH`, so it can take longer than the
 tests you skip. If analysis fails, the CLI keeps the default selection.
@@ -116,7 +116,7 @@ Isolation covers Dart files under `lib/`, `bin/`, and `test/`, Markdown
 at the package root, and a standalone package's own manifest. Unknown
 inputs, assets, and shared configuration still request the full suite.
 See the [single-package](bench/monorepo/README.md) and
-[workspace](bench/monorepo/workspace.md) examples.
+[workspace](https://github.com/salasebas/affected_tests/blob/43fe9c42ec50ab1635fc3c54d785d4a0e299f351/bench/monorepo/workspace.md) examples.
 
 Run `affected_tests --help` for all options.
 
@@ -174,4 +174,4 @@ With `--workspace`, read each package's tests from `plan`. The `tests`
 output is empty in that mode.
 See [action.yml](action.yml) for all inputs and outputs.
 
-[Benchmark results](bench/README.md) · [CLI startup times](bench/startup/README.md) · [Contributing](CONTRIBUTING.md)
+[Benchmark results](bench/baseline.md) · [Profile CLI startup](bench/startup/README.md) · [Contributing](CONTRIBUTING.md)
