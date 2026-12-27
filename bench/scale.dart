@@ -158,7 +158,7 @@ Future<void> main(List<String> args) async {
     }
   }
   final packages = await readPackages(
-    repository,
+    Future.value(repository),
     options.flag('workspace') ? null : cwd,
     (path) => ignores.any((glob) => glob.matches(path)),
     TestDirectory('test'),

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+typedef _Revisions = ({String repository, String head, String ref});
+
 class GitChanges {
   GitChanges(this.repository, this.base, this.head, this.paths);
   final String repository;
@@ -12,8 +14,20 @@ class GitChanges {
   static Future<T> readDuring<T>(
     String root,
     String requestedBase,
-    Future<T> Function(String repository, Future<GitChanges> changes) select,
+    Future<T> Function(Future<String> repo, Future<GitChanges> changes) select,
   ) async {
+    final revisions = _resolve(root, requestedBase);
+    final changes = revisions.then((refs) => _compare(root, refs))..ignore();
+    final repository = revisions.then((refs) => refs.repository)..ignore();
+    try {
+      return await select(repository, changes);
+    } catch (_) {
+      await changes;
+      rethrow;
+    }
+  }
+
+  static Future<_Revisions> _resolve(String root, String requestedBase) async {
     final requested = runGit(root, [
       'rev-parse',
       '--verify',
@@ -30,21 +44,11 @@ class GitChanges {
     final repository = topAndHead.substring(0, separator).trim();
     final head = topAndHead.substring(separator + 1);
     final ref = (await requested).trim();
-    final changes = _compare(root, repository, head, ref)..ignore();
-    try {
-      return await select(repository, changes);
-    } catch (_) {
-      await changes;
-      rethrow;
-    }
+    return (repository: repository, head: head, ref: ref);
   }
 
-  static Future<GitChanges> _compare(
-    String root,
-    String repository,
-    String head,
-    String ref,
-  ) async {
+  static Future<GitChanges> _compare(String root, _Revisions revisions) async {
+    final (:repository, :head, :ref) = revisions;
     final untracked = runGit(repository, [
       'ls-files',
       '--others',
