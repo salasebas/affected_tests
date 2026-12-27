@@ -81,8 +81,8 @@ Future<void> main(List<String> args) async {
     String after,
     Set<String> required,
     Set<String> failures, {
-    Set<String> beforeExtras = const {},
-    String? beforeVia,
+    Set<String> extras = const {},
+    String? via,
     bool allowLoadFailures = false,
   }) async {
     final file = File(p.join(streams.root, path));
@@ -112,9 +112,7 @@ Future<void> main(List<String> args) async {
             final plan = jsonDecode(output) as Map<String, dynamic>;
             final package = (plan['packages'] as List).single as Map;
             final tests = (package['tests'] as List).cast<String>();
-            final expected = key == 'before'
-                ? {...required, ...beforeExtras}
-                : required;
+            final expected = {...required, ...extras};
             if (plan['mode'] != 'selected' ||
                 package['total_tests'] != all.length ||
                 tests.length != expected.length ||
@@ -128,7 +126,7 @@ Future<void> main(List<String> args) async {
               final wanted = [
                 test,
                 'lib/stream_transform.dart',
-                ?beforeVia,
+                ?via,
                 path,
               ].map((file) => '${streams.package}/$file').join(' ');
               if (chain != wanted) {
@@ -235,13 +233,13 @@ Future<void> main(List<String> args) async {
         'test/sample_test.dart',
       },
       failures,
-      beforeExtras: {
+      extras: {
         'test/audit_test.dart',
         'test/concurrent_async_map_test.dart',
         'test/debounce_test.dart',
         'test/throttle_test.dart',
       },
-      beforeVia: 'lib/src/async_map.dart',
+      via: 'lib/src/async_map.dart',
     );
   }
   const debounce = 'test/debounce_test.dart';
@@ -256,7 +254,7 @@ Future<void> main(List<String> args) async {
     'soFar = collect(value, null)',
     {debounce},
     debounceFailures,
-    beforeExtras: barrelUsers.difference({debounce}),
+    extras: barrelUsers.difference({debounce}),
   );
   await replay(
     'test/utils.dart',

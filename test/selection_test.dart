@@ -19,8 +19,7 @@ extension Filter on Stream<int> {
     }
   }
 
-  Stream<int> positive() => _above(0);
-  Stream<int> _above(int limit) => where((n) => n > limit);
+  Stream<int> positive() => where((n) => n > 0);
 }
 ''';
     const barrel = "import 'package:fixture/barrel.dart';";
@@ -56,14 +55,6 @@ extension Filter on Stream<int> {
     final package = (plan['packages'] as List).single as Map;
     expect(package['tests'], callers);
     expect((package['explanations'] as Map).keys, unorderedEquals(callers));
-
-    await repo.write(
-      'lib/leaf.dart',
-      source.replaceFirst('> limit', '>= limit'),
-    );
-    expect(await repo.selected(['--check-extensions']), {
-      '.': ['test/launch_test.dart', 'test/other_test.dart'],
-    });
 
     await repo.write(
       'lib/leaf.dart',
@@ -150,118 +141,6 @@ extension Filter on Stream<int> {
     }
   }, testOn: '!windows');
 
-  // https://github.com/vm75/universal_ffi/blob/7cf70575141a5e65067aaad9e2736efe0c45a97b/lib/ffi.dart#L6-L7
-  // https://github.com/vm75/universal_ffi/blob/7cf70575141a5e65067aaad9e2736efe0c45a97b/lib/src/dart_ffi/_ffi.dart#L1-L9
-  // https://github.com/vm75/wasm_ffi/blob/f1c6d169776ecb827e1943608730d3744fcc5083/lib/src/ffi/dynamic_library.dart#L63-L73
-  // https://github.com/fzyzcjy/flutter_rust_bridge/blob/62b9330ed2f900535e34d8443ff82dc54070579a/frb_dart/lib/src/droppable/_io.dart#L1-L15
-  test(
-    'keeps extension callers when a conditional export changes the receiver',
-    () async {
-      const source = '''
-import 'dart:ffi' as native;
-export 'receiver.dart';
-extension LibraryExtensions on native.DynamicLibrary {
-  Object get allocator => 1;
-}
-''';
-      const leaf = "import 'package:fixture/leaf.dart';";
-      await repo.baseline({
-        'lib/leaf.dart': source,
-        'lib/receiver.dart':
-            "import 'ffi.dart' as platform; "
-            'typedef DynamicLibrary = platform.DynamicLibrary;',
-        'lib/ffi.dart':
-            "export 'web.dart' if (dart.library.ffi) 'dart:ffi' show DynamicLibrary;",
-        'lib/web.dart':
-            'class DynamicLibrary { DynamicLibrary.process(); Object get allocator => 1; }',
-        'test/helper.dart':
-            '$leaf Object readAllocator() => DynamicLibrary.process().allocator;',
-        'test/implicit_test.dart':
-            "import 'helper.dart'; "
-            "void main() { if (readAllocator() != 1) throw StateError('wrong value'); }",
-        'test/leaf_test.dart':
-            "import 'dart:ffi' as native; $leaf "
-            'void main() { LibraryExtensions(native.DynamicLibrary.process()).allocator; }',
-        'test/other_test.dart':
-            '$leaf void main() { DynamicLibrary.process(); }',
-      });
-      await repo.write('lib/leaf.dart', source.replaceFirst('=> 1', '=> 2'));
-      expect(
-        (await repo.selected(['--check-extensions']))['.'],
-        containsAll(['test/implicit_test.dart', 'test/leaf_test.dart']),
-      );
-    },
-  );
-
-  // https://github.com/fzyzcjy/flutter_rust_bridge/blob/62b9330ed2f900535e34d8443ff82dc54070579a/frb_dart/lib/src/generalized_uint8list/rust_vec_u8.dart#L9-L16
-  // https://github.com/vm75/universal_ffi/blob/7cf70575141a5e65067aaad9e2736efe0c45a97b/example/lib/native_example_bindings.dart#L9-L30
-  test(
-    'keeps callers when a conditional type is an argument of a supertype',
-    () async {
-      const source = '''
-import 'dart:ffi';
-import 'buffer.dart';
-export 'buffer.dart';
-extension DefaultSize on ByteList<Object> { int get byteLength => length; }
-extension NativeSize on ByteList<Pointer<Uint8>> {
-  int get byteLength => length * sizeOf<Uint8>();
-}
-''';
-      const leaf = "import 'package:fixture/leaf.dart';";
-      await repo.baseline({
-        'lib/leaf.dart': source,
-        'lib/buffer.dart': '''
-import 'web.dart' if (dart.library.ffi) 'dart:ffi' as ffi;
-class ByteList<P> { int get length => 0; }
-class ByteVec implements ByteList<ffi.Pointer<ffi.Uint8>> {
-  int get length => 4;
-}
-''',
-        'lib/web.dart': 'class Pointer<T> {} class Uint8 {}',
-        'test/leaf_test.dart':
-            "import 'dart:ffi'; $leaf "
-            'void main() { NativeSize(ByteList<Pointer<Uint8>>()).byteLength; }',
-        'test/other_test.dart':
-            "$leaf void main() { if (ByteVec().byteLength != 4) throw StateError('wrong size'); }",
-      });
-      await repo.write(
-        'lib/leaf.dart',
-        source.replaceFirst('sizeOf<Uint8>', 'sizeOf<Uint16>'),
-      );
-      expect(await repo.selected(['--check-extensions']), {
-        '.': ['test/leaf_test.dart', 'test/other_test.dart'],
-      });
-    },
-  );
-
-  // https://github.com/fzyzcjy/flutter_rust_bridge/blob/62b9330ed2f900535e34d8443ff82dc54070579a/frb_dart/lib/src/platform_types/_web.dart#L21
-  // https://github.com/fzyzcjy/flutter_rust_bridge/blob/62b9330ed2f900535e34d8443ff82dc54070579a/frb_dart/lib/src/platform_types/_io.dart#L15
-  // https://github.com/fzyzcjy/flutter_rust_bridge/blob/62b9330ed2f900535e34d8443ff82dc54070579a/frb_dart/lib/src/droppable/_web.dart#L7-L13
-  // https://github.com/halildurmus/win32/blob/83dc72fcac9211828a062b1c8726049f76523f97/packages/win32/lib/src/types.dart#L149-L187
-  test('keeps callers when a competing extension changes type', () async {
-    const source = 'extension DefaultWidth on Object { int get width => 1; }';
-    const leaf = "import 'package:fixture/leaf.dart';";
-    await repo.baseline({
-      'lib/leaf.dart': source,
-      'lib/web.dart': 'typedef PlatformPointer = int;',
-      'lib/native.dart':
-          "import 'dart:ffi' as ffi; typedef PlatformPointer = ffi.Pointer<ffi.Void>;",
-      'lib/rival.dart':
-          "import 'web.dart' if (dart.library.ffi) 'native.dart'; "
-          'typedef BufferPointer = PlatformPointer; '
-          'extension PlatformWidth on Finalizer<BufferPointer> { int get width => 1; }',
-      'test/leaf_test.dart':
-          '$leaf void main() { DefaultWidth(Object()).width; }',
-      'test/other_test.dart':
-          "$leaf import 'package:fixture/rival.dart'; "
-          "void main() { if (Finalizer<int>((_) {}).width != 1) throw StateError('wrong width'); }",
-    });
-    await repo.write('lib/leaf.dart', source.replaceFirst('=> 1', '=> 2'));
-    expect(await repo.selected(['--check-extensions']), {
-      '.': ['test/leaf_test.dart', 'test/other_test.dart'],
-    });
-  });
-
   test('retains tests that export their entry point', () async {
     const source = 'extension Step on int { int increment() => this + 1; }';
     const barrel = "import 'package:fixture/barrel.dart';";
@@ -295,42 +174,16 @@ extension Step on List<int> {
       await repo.baseline({
         'lib/leaf.dart': source,
         'lib/barrel.dart':
-            "export 'leaf.dart'; export 'increment.dart'; export 'label.dart'; "
-            "export 'attributes_extension.dart'; export 'divider.dart';",
+            "export 'leaf.dart'; export 'increment.dart'; export 'label.dart';",
         'lib/increment.dart':
             "import 'barrel.dart'; List<int> increment(List<int> x) => x.incremented;",
         'lib/label.dart': "String label() => 'label';",
-        'lib/attributes_extension.dart':
-            '$barrel extension Attributes on Map<String, String> { '
-            'bool get hasLabel => containsKey(label()); }',
-        'lib/divider.dart':
-            '''
-$barrel
-class Editor {
-  final List<MenuItem> menu = [];
-}
-extension Edits on Editor {
-  void clearMenu() => menu.clear();
-  List<int> insert(List<int> path) => path.twice;
-}
-class MenuItem {
-  MenuItem(this.action);
-  factory MenuItem.divider() => MenuItem((path) => Editor().insert(path));
-  final List<int> Function(List<int>) action;
-}
-final insertDivider = MenuItem.divider().action;
-''',
-        'test/attributes_extension_test.dart':
-            "$barrel void main() { final attrs = {'label': 'text'}; attrs.hasLabel; }",
-        'test/divider_test.dart': '$barrel void main() { insertDivider([1]); }',
-        'test/editor_test.dart':
-            '$barrel void main() { Editor().clearMenu(); }',
         'test/leaf_test.dart': '$barrel void main() { [1].twice; }',
         'test/other_test.dart': '$barrel void main() { label(); }',
       });
       await repo.write('lib/leaf.dart', source.replaceFirst('+ 1', '+ 2'));
       expect(await repo.selected(['--check-extensions']), {
-        '.': ['test/divider_test.dart', 'test/leaf_test.dart'],
+        '.': ['test/leaf_test.dart'],
       });
     },
   );

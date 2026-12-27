@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:analyzer/dart/analysis/utilities.dart';
@@ -7,7 +6,6 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:path/path.dart' as p;
 
 import 'git_changes.dart';
-import 'resolved_extension_users.dart';
 import 'source_graph.dart';
 
 Future<String?> narrowExtensionTests(
@@ -41,29 +39,13 @@ Future<String?> narrowExtensionTests(
     )) {
       return null;
     }
-    final member = _changedMember(unit, current, before);
-    if (member == null) return null;
+    final name = _changedMember(unit, current, before);
+    if (name == null) return null;
     final libraries = {
       for (final graph in graphs) ...graph.importersOf(file.path),
     };
-    // Analyzer 8.1.1 prints SDK metadata errors. Both CLI streams carry data.
-    var analyzerPrinted = false;
-    final users = await runZoned(
-      () => resolvedExtensionUsers(
-        changes.repository,
-        file.path,
-        member.name.offset,
-        libraries,
-        selected,
-      ),
-      zoneSpecification: ZoneSpecification(
-        print: (_, _, _, _) => analyzerPrinted = true,
-      ),
-    );
-    if (analyzerPrinted ||
-        users == null ||
-        users.isEmpty ||
-        users.length == selected.length) {
+    final users = _extensionUsers(name, libraries, selected);
+    if (users == null || users.isEmpty || users.length == selected.length) {
       return null;
     }
     for (final graph in graphs) {
@@ -77,8 +59,15 @@ Future<String?> narrowExtensionTests(
       );
     }
     if (selected.every(users.contains)) return null;
+    final result = await Process.run('dart', [
+      'analyze',
+      '--format',
+      'machine',
+      file.path,
+    ], workingDirectory: file.parent.path);
+    if (result.exitCode != 0) return null;
     selected.retainAll(users);
-    return member.name.lexeme;
+    return name;
   } on ProcessException {
     return null;
   } on ArgumentError {
@@ -114,11 +103,7 @@ class _Methods extends RecursiveAstVisitor<void> {
   }
 }
 
-MethodDeclaration? _changedMember(
-  CompilationUnit unit,
-  String current,
-  String before,
-) {
+String? _changedMember(CompilationUnit unit, String current, String before) {
   final edited = _Methods();
   unit.accept(edited);
   if (edited.methods.isEmpty) return null;
@@ -136,7 +121,83 @@ MethodDeclaration? _changedMember(
         before.substring(previous.body.end) != current.substring(body.end)) {
       continue;
     }
-    return method;
+    for (var token = unit.beginToken; !token.isEof; token = token.next!) {
+      if (token != method.name && token.lexeme == name) return null;
+    }
+    return name;
   }
   return null;
+}
+
+Set<String>? _extensionUsers(
+  String name,
+  Iterable<String> libraries,
+  Set<String> tests,
+) {
+  final api = _PublicNames()..names.add(name);
+  for (final path in libraries) {
+    if (p.basename(path) == 'flutter_test_config.dart') return null;
+    final unit = parseString(content: File(path).readAsStringSync()).unit;
+    if (unit.directives.any((d) => d is PartDirective)) return null;
+    for (final declaration in unit.declarations) {
+      switch (declaration) {
+        case ClassDeclaration():
+          final token = declaration.classKeyword.next!;
+          api.names.add(
+            token.lexeme == 'const' ? token.next!.lexeme : token.lexeme,
+          );
+        case MixinDeclaration():
+          api.names.add(declaration.mixinKeyword.next!.lexeme);
+        case EnumDeclaration():
+          api.names.add(declaration.enumKeyword.next!.lexeme);
+        case FunctionDeclaration():
+          api.names.add(declaration.name.lexeme);
+        case TopLevelVariableDeclaration():
+          for (final variable in declaration.variables.variables) {
+            api.names.add(variable.name.lexeme);
+          }
+        case TypeAlias():
+          api.names.add(declaration.name.lexeme);
+        case ExtensionDeclaration():
+          if (declaration.name case final name?) api.names.add(name.lexeme);
+          declaration.accept(api);
+        default:
+          return null;
+      }
+    }
+  }
+  if (api.names.contains('call')) return null;
+  final selected = <String>{};
+  for (final test in tests) {
+    final unit = parseString(content: File(test).readAsStringSync()).unit;
+    if (unit.directives.any(
+      (d) =>
+          d is PartDirective ||
+          d is ExportDirective ||
+          d is ImportDirective && d.uri.stringValue == 'dart:io',
+    )) {
+      selected.add(test);
+      continue;
+    }
+    for (var token = unit.beginToken; !token.isEof; token = token.next!) {
+      if (api.names.contains(token.lexeme) ||
+          (token.lexeme.isNotEmpty &&
+              api.operators.contains(token.lexeme[0]))) {
+        selected.add(test);
+        break;
+      }
+    }
+  }
+  return selected;
+}
+
+class _PublicNames extends RecursiveAstVisitor<void> {
+  final names = <String>{};
+  final operators = <String>{};
+
+  @override
+  void visitMethodDeclaration(MethodDeclaration node) {
+    if (node.isOperator) operators.add(node.name.lexeme[0]);
+    names.add(node.name.lexeme);
+  }
 }

@@ -237,16 +237,6 @@ Future<String> resolve(String directory) => bench.run(dart, [
   '--no-example',
 ], directory);
 
-String selectorLock(String repository, String revision, String pubspec) {
-  final root = '$repository/bench/startup';
-  final lock = File(
-    '$root/selector.lock',
-  ).readAsStringSync().replaceAll(baseline, revision);
-  if (!RegExp(r'^  cli_util:', multiLine: true).hasMatch(pubspec)) return lock;
-  final extra = File('$root/cli_util.lock').readAsStringSync();
-  return lock.replaceFirst('packages:\n', 'packages:\n$extra');
-}
-
 Future<Map<String, Object>> prepare(
   String repository,
   String prefix,
@@ -271,11 +261,9 @@ dev_dependencies:
       url: ../../../..
       ref: $revision
 ''');
-  final pubspec = await bench.run('git', [
-    'show',
-    '$revision:pubspec.yaml',
-  ], repository);
-  final lock = selectorLock(repository, revision, pubspec);
+  final lock = File(
+    '$repository/bench/startup/selector.lock',
+  ).readAsStringSync().replaceAll(baseline, revision);
   File('$consumer/pubspec.lock').writeAsStringSync(lock);
   await resolve(consumer);
   const config = '.dart_tool/package_config.json';
