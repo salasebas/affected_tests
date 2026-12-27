@@ -198,8 +198,9 @@ Future<List<LocalPackage>> readPackages(
   String repository,
   String? root,
   bool Function(String manifest) ignored,
-  TestDirectory directory,
-) async {
+  TestDirectory directory, {
+  Future<void> Function(List<LocalPackage>)? scan,
+}) async {
   final resolutions = <String, Resolution>{};
   Future<LocalPackage?> read(String root) async {
     for (var folder = root; ; folder = p.dirname(folder)) {
@@ -218,27 +219,40 @@ Future<List<LocalPackage>> readPackages(
     }
   }
 
-  if (root != null) return [await read(root) ?? _unresolved(root)];
-  final manifests = await runGit(repository, const [
+  if (root != null) {
+    final packages = [await read(root) ?? _unresolved(root)];
+    await scan?.call(packages);
+    return packages;
+  }
+
+  Future<String> manifests(String kind) => runGit(repository, [
     'ls-files',
     '-z',
-    '--cached',
-    '--others',
+    kind,
     '--exclude-standard',
     '--',
     'pubspec.yaml',
     '**/pubspec.yaml',
   ]);
+
+  final others = manifests('--others')..ignore();
   final packages = <LocalPackage>[];
-  for (final manifest in manifests.split('\x00').toSet()..remove('')) {
-    final root = p.dirname(p.normalize(p.join(repository, manifest)));
-    final package = await read(root);
-    if (package != null) {
-      packages.add(package);
-    } else if (!ignored(manifest) &&
-        Directory(p.join(root, directory.name)).existsSync()) {
-      _unresolved(root);
+  final seen = <String>{};
+  for (final paths in [manifests('--cached'), others]) {
+    final batch = <LocalPackage>[];
+    for (final manifest in (await paths).split('\x00')) {
+      if (manifest.isEmpty || !seen.add(manifest)) continue;
+      final root = p.dirname(p.normalize(p.join(repository, manifest)));
+      final package = await read(root);
+      if (package != null) {
+        batch.add(package);
+      } else if (!ignored(manifest) &&
+          Directory(p.join(root, directory.name)).existsSync()) {
+        _unresolved(root);
+      }
     }
+    if (batch.isNotEmpty) await scan?.call(batch);
+    packages.addAll(batch);
   }
   packages.sort((a, b) => a.root.compareTo(b.root));
   final byRoot = PackagesByRoot(packages);

@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
+import 'dart:typed_data';
 
 const _maxWorkers = 4;
 const _minBytesPerWorker = 128 * 1024;
@@ -41,12 +43,42 @@ Future<void> readDirectives(
 Future<Map<String, List<String?>>> _parseBatch(List<String> paths) =>
     Isolate.run(() => _parseAll(paths));
 
-Map<String, List<String?>> _parseAll(Iterable<String> paths) => {
-  for (final path in paths) path: _parse(path),
-};
+Map<String, List<String?>> _parseAll(Iterable<String> paths) {
+  late final buffer = Uint8List(32 * 1024);
+  return {for (final path in paths) path: _parse(path, buffer)};
+}
 
-List<String?> _parse(String path) =>
-    _DirectiveReader(File(path).readAsStringSync()).read();
+List<String?> _parse(String path, Uint8List buffer) {
+  final input = File(path).openSync();
+  try {
+    final count = input.readIntoSync(buffer);
+    if (count < buffer.length && count == input.lengthSync()) {
+      return _DirectiveReader(utf8.decoder.convert(buffer, 0, count)).read();
+    }
+
+    final source = StringBuffer();
+    final decoder = utf8.decoder.startChunkedConversion(
+      StringConversionSink.fromStringSink(source),
+    );
+    decoder.addSlice(buffer, 0, count, false);
+    final prefix = _DirectiveReader(source.toString()).readPrefix();
+    while (true) {
+      final size = input.readIntoSync(buffer);
+      if (size == 0) break;
+      if (prefix != null) source.clear();
+      decoder.addSlice(buffer, 0, size, false);
+    }
+    decoder.close();
+    return prefix ?? _DirectiveReader(source.toString()).read();
+  } on FormatException {
+    throw FileSystemException(
+      "Failed to decode data using encoding 'utf-8'",
+      path,
+    );
+  } finally {
+    input.closeSync();
+  }
+}
 
 /// Reads directives up to the first declaration, because Dart allows none after
 /// it.
@@ -83,6 +115,11 @@ class _DirectiveReader {
 
   final String _source;
   var _offset = 0;
+
+  List<String?>? readPrefix() {
+    final uris = read();
+    return _offset == _source.length || uris.contains(null) ? null : uris;
+  }
 
   List<String?> read() {
     final uris = <String?>[];
