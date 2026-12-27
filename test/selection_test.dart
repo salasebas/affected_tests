@@ -234,23 +234,27 @@ void main() {
       await File(
         p.join(cache, 'indirect/lib/indirect.dart'),
       ).writeAsString("export 'package:fixture/leaf.dart';");
+    });
+
+    Future<void> resolve(
+      Map<String, List<String>> dependencies, {
+      String lock =
+          'packages:\n'
+          '  direct:\n    source: hosted\n'
+          '  indirect:\n    source: hosted\n',
+    }) async {
       await repo.baseline({
-        'pubspec.lock':
-            'packages:\n'
-            '  direct:\n    source: hosted\n'
-            '  indirect:\n    source: hosted\n',
+        'pubspec.lock': lock,
         'test/other_test.dart':
             "import 'package:direct/direct.dart'; void main() {}",
       });
       await repo.write('lib/leaf.dart', 'int value = 2;');
-    });
-
-    Future<void> resolve(Map<String, List<String>> dependencies) =>
-        repo.resolve({
-          'fixture': '.',
-          'direct': p.join(cache, 'direct'),
-          'indirect': p.join(cache, 'indirect'),
-        }, dependencies: dependencies);
+      await repo.resolve({
+        'fixture': '.',
+        'direct': p.join(cache, 'direct'),
+        'indirect': p.join(cache, 'indirect'),
+      }, dependencies: dependencies);
+    }
 
     // package:test imports package:async, which its own tests change.
     test('leads back to the package if it depends on it', () async {
@@ -271,14 +275,35 @@ void main() {
       });
     });
 
-    test('is not read otherwise', () async {
-      await resolve({
-        'direct': ['indirect'],
+    for (final (format, lock, followsPath) in [
+      (
+        'a Pub lockfile with CRLF',
+        'packages:\r\n  direct:\r\n    source: hosted\r\n'
+            '  indirect:\r\n    source: hosted\r\n',
+        false,
+      ),
+      (
+        'a Flutter JSON lockfile',
+        '{"packages":{"direct":{"source":"hosted"},'
+            '"indirect":{"source":"hosted"}}}',
+        false,
+      ),
+      (
+        'a transitive path override',
+        'packages:\n  direct:\n    source: hosted\n'
+            '  indirect:\n    source: path\n',
+        true,
+      ),
+    ]) {
+      test('traces only mutable dependencies with $format', () async {
+        await resolve({
+          'direct': ['indirect'],
+        }, lock: lock);
+        expect(await repo.selected(), {
+          '.': ['test/leaf_test.dart', if (followsPath) 'test/other_test.dart'],
+        });
       });
-      expect(await repo.selected(), {
-        '.': ['test/leaf_test.dart'],
-      });
-    });
+    }
   });
 
   test('sources large enough to parse in parallel keep their plans', () async {
