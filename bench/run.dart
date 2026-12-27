@@ -12,13 +12,10 @@ List<Edit> editorEdits(Set<String> files) {
   final failures =
       jsonDecode(File('bench/path_failures.json').readAsStringSync()) as Json;
   final regression = (failures['regression'] as List).cast<String>();
-  final expected = files.difference({
-    ...File('bench/path_unrelated.txt').readAsLinesSync(),
-    'test/core/document/attributes_test.dart',
-    'test/service/shortcut_event/keybinding_test.dart',
-  });
+  final expected = files.difference(
+    File('bench/path_unrelated.txt').readAsLinesSync().toSet(),
+  );
   const leaf = 'test/render/toolbar/toolbar_item_widget_test.dart';
-  const flags = ['--check-extensions'];
   return [
     Edit(
       'test edit',
@@ -35,7 +32,6 @@ List<Edit> editorEdits(Set<String> files) {
       editor.after,
       expected: expected,
       failures: regression,
-      flags: flags,
     ),
     Edit(
       'next throws',
@@ -47,7 +43,6 @@ List<Edit> editorEdits(Set<String> files) {
         ...regression,
         ...(failures['throw_only'] as List).cast<String>(),
       ],
-      flags: flags,
     ),
     Edit(
       'toolbar',

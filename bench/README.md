@@ -23,7 +23,7 @@ names, for example `dart run bench/run.dart stream_transform build`.
 
 | Group | What it checks |
 | --- | --- |
-| `stream_transform` | The predicate with and without extension checks, two aggregate defects, debounce, a helper, a test, and a compiler error |
+| `stream_transform` | The predicate, two aggregate defects, debounce, a helper, a test, and a compiler error |
 | `build` | A [part used by a second package](workspace/edits.dart) and an independent package |
 | `appflowy_editor` | A test, two edits to the same getter, and a toolbar widget |
 | `thunder` | Dropped URI ports across several files and a feed state change |
@@ -44,7 +44,7 @@ and the [Dart JSON reporter](https://github.com/dart-lang/test/blob/master/pkgs/
 To check the comparison itself, use a disposable copy. Insert
 `selected.remove('test/async_where_test.dart');` immediately before
 `final subset = await tests(` in [replay.dart](replay.dart). Run
-`dart run bench/run.dart stream_transform`. The default predicate case
+`dart run bench/run.dart stream_transform`. The predicate case
 must exit 1 and list six missing failures even though the other 20 files pass.
 
 ## What belongs in Git

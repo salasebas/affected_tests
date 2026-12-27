@@ -76,7 +76,7 @@ stderr.writeln(jsonEncode({'entry': probe.entry, ...probe.marks}));
       final pending = statement('final changes = await pending;');
       insert(pending.offset, "probe.mark('built');");
       insert(pending.end, "probe.mark('joined');");
-      before('final member =', 'selected');
+      insert(statement('final selected =').end, "probe.mark('selected');");
       final read = nodes.whereType<MethodInvocation>().singleWhere(
         (call) => call.methodName.name == 'readDirectives',
       );
