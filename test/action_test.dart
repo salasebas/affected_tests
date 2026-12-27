@@ -17,6 +17,7 @@ void main() {
     final build = await Process.run(Platform.resolvedExecutable, [
       'compile',
       'kernel',
+      '--no-link-platform',
       p.join(project, 'tool', 'github_action.dart'),
       '-o',
       kernel,
