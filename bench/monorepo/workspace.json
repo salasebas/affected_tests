@@ -1,0 +1,258 @@
+{
+  "repo": "google-gemini/deprecated-generative-ai-dart",
+  "base": "0af0d5339c27dc64a55b20a008a20d7fa6791eb6",
+  "before": "f62fa2b5c738ce3552f3dd42d05134832f159381",
+  "parent": "22d085830218af98dbf578780047eab64b0621db",
+  "pilot": "41e6d8e1620bc2c299b2d121174b03cff8593662",
+  "after": "89079f912f272a0f3c4b09834f52b35407bf828d",
+  "environment": {
+    "os": "macOS 26.7.3 arm64",
+    "dart": "3.14.0",
+    "flutter": "3.50.0",
+    "test": "1.34.0",
+    "http": "1.7.0"
+  },
+  "builds": {
+    "before": {
+      "bin": "207c5bf40b054056bc3c9f0caaf5429d66c84286",
+      "lib": "f0d2e89a38760780e876ee427814e358c96888bb",
+      "pubspec.yaml": "11b51b72d07059e6671470d169a12885229640ba",
+      "lockSha256": "5d8927535b4eef93bd0241e4844d62d348389fbf5ba60fadac9920246d2ad9ed"
+    },
+    "parent": {
+      "bin": "070a6f6e590cd2793a40022ad264a881ce9fdece",
+      "lib": "e015b28e15594cc9e964d7aac7db329f5d8bd454",
+      "pubspec.yaml": "7b571751cb6dc8d91dae643764e5c5bbca51e6f1",
+      "lockSha256": "62f2e7addc3f388e8dd1d9ecc4bf334ce7e7e76b9da53f27e7d36dc34b7a193f"
+    },
+    "after": {
+      "bin": "070a6f6e590cd2793a40022ad264a881ce9fdece",
+      "lib": "ec55c8444334dd2c8e824094f3b96fc9baaab647",
+      "pubspec.yaml": "eadb97849d8d05ea68b49014fdf5855f5d29e152",
+      "lockSha256": "1d82b9ca7e049ab03f026dd98e2ec5fc9055c0d69916dde79b720849e2c93023"
+    }
+  },
+  "versionsSha256": "7d5c74b941c897f66bdc3e64f4240aae32aaa26b09c652775b5090b0b4af7c6f",
+  "packages": {
+    "pkgs/google_generative_ai": {
+      "lockSha256": "e90fe31aa2c5adf45195937059788f32f4af7f8e94e4aacf44dbc0b69174074c",
+      "localRoots": ["pkgs/google_generative_ai"]
+    },
+    "samples/dart": {
+      "lockSha256": "e47d3423a5de58eb7f80c4e6916bce71d0fe6fd0b3f2930f1752de51b89473c9",
+      "localRoots": ["pkgs/google_generative_ai", "samples/dart"]
+    },
+    "samples/flutter_app": {
+      "lockSha256": "8cfd8a89e1db728bdde7f7b39b30ac8d8fd4d4b1f5721d6069ada92c7b525721",
+      "localRoots": ["pkgs/google_generative_ai", "samples/flutter_app"]
+    }
+  },
+  "testedPackage": "pkgs/google_generative_ai",
+  "tree": "5b3ef51bd4137fb96f4757895e26157d46a95709",
+  "tests": {
+    "test/chat_test.dart": 4,
+    "test/generative_model_test.dart": 18,
+    "test/http_api_client_test.dart": 5,
+    "test/response_parsing_test.dart": 9
+  },
+  "variants": ["workspace", "ignore", "isolated", "both"],
+  "ignore": "samples/dart/bin/count_tokens.dart",
+  "plans": {
+    "source": {
+      "mode": "full",
+      "reasonField": "sourceReason",
+      "files": 4,
+      "isolatedFiles": []
+    },
+    "image": {
+      "mode": "full",
+      "reasonField": "imageReason",
+      "files": 4,
+      "isolatedFiles": "all changed Dart paths"
+    },
+    "isolated": {
+      "mode": "selected",
+      "reason": "No inputs remain after package isolation and ignores.",
+      "files": 0,
+      "isolatedFiles": "all changed Dart paths"
+    },
+    "ignored": {
+      "mode": "selected",
+      "reason": "Every changed file is ignored; no tests to run.",
+      "files": 0,
+      "isolatedFiles": []
+    }
+  },
+  "commits": [
+    {
+      "head": "6d2a0020506ba1452db7a659cae6c70b335e83ce",
+      "changed": [
+        "samples/dart/bin/text_generation.dart",
+        "samples/dart/resources/firefighter.jpg",
+        "samples/dart/resources/jetpack.jpg",
+        "samples/dart/resources/piranha.jpg"
+      ],
+      "sourceReason": "Global input or path outside supported package sources: samples/dart/bin/text_generation.dart.",
+      "imageReason": "Global input or path outside supported package sources: samples/dart/resources/firefighter.jpg.",
+      "before": ["source", "source", "source", "source"],
+      "parent": ["source", "source", "source", "source"],
+      "after": ["source", "source", "image", "image"]
+    },
+    {
+      "head": "d975bf635625d418b4d41e28b0fa991d106c19a0",
+      "changed": ["samples/dart/bin/function_calling.dart"],
+      "sourceReason": "Global input or path outside supported package sources: samples/dart/bin/function_calling.dart.",
+      "before": ["source", "source", "source", "source"],
+      "parent": ["source", "source", "source", "source"],
+      "after": ["source", "source", "isolated", "isolated"]
+    },
+    {
+      "head": "a64e68e3f1b83d6ee0aed40b9ec727ee6881f494",
+      "changed": ["samples/dart/bin/controlled_generation.dart"],
+      "sourceReason": "Global input or path outside supported package sources: samples/dart/bin/controlled_generation.dart.",
+      "before": ["source", "source", "source", "source"],
+      "parent": ["source", "source", "source", "source"],
+      "after": ["source", "source", "isolated", "isolated"]
+    },
+    {
+      "head": "37f0c6d903b2f458dddaf44b7f36e5118bd1aa09",
+      "changed": [
+        "samples/dart/bin/configure_model_parameters.dart",
+        "samples/dart/bin/safety_settings.dart",
+        "samples/dart/bin/system_instructions.dart"
+      ],
+      "sourceReason": "Global input or path outside supported package sources: samples/dart/bin/configure_model_parameters.dart.",
+      "before": ["source", "source", "source", "source"],
+      "parent": ["source", "source", "source", "source"],
+      "after": ["source", "source", "isolated", "isolated"]
+    },
+    {
+      "head": "9d2f9ea352943b4479a8c2e48f18567ec206329c",
+      "changed": ["samples/dart/bin/chat.dart", "samples/dart/resources/organ.jpg"],
+      "sourceReason": "Global input or path outside supported package sources: samples/dart/bin/chat.dart.",
+      "imageReason": "Global input or path outside supported package sources: samples/dart/resources/organ.jpg.",
+      "before": ["source", "source", "source", "source"],
+      "parent": ["source", "source", "source", "source"],
+      "after": ["source", "source", "image", "image"]
+    },
+    {
+      "head": "8a58d778e2ef254901e3319f238b147788211ecf",
+      "changed": ["samples/dart/bin/count_tokens.dart"],
+      "sourceReason": "Global input or path outside supported package sources: samples/dart/bin/count_tokens.dart.",
+      "before": ["source", "ignored", "source", "ignored"],
+      "parent": ["source", "ignored", "source", "ignored"],
+      "after": ["source", "ignored", "isolated", "ignored"]
+    },
+    {
+      "head": "5494cd50f0091e977136c90efeaef9f8e773bf19",
+      "changed": ["samples/dart/bin/count_tokens.dart"],
+      "sourceReason": "Global input or path outside supported package sources: samples/dart/bin/count_tokens.dart.",
+      "before": ["source", "ignored", "source", "ignored"],
+      "parent": ["source", "ignored", "source", "ignored"],
+      "after": ["source", "ignored", "isolated", "ignored"]
+    }
+  ],
+  "controls": {
+    "head": "5494cd50f0091e977136c90efeaef9f8e773bf19",
+    "standalonePassed": 36,
+    "fullOn": {
+      "glob": "samples/dart/bin/count_tokens.dart",
+      "reason": "samples/dart/bin/count_tokens.dart matches --full-on 'samples/dart/bin/count_tokens.dart'.",
+      "files": 4
+    },
+    "mutation": {
+      "path": "pkgs/google_generative_ai/lib/src/client.dart",
+      "from": "http.Request('POST', uri)",
+      "to": "http.Request('PUT', uri)",
+      "variants": ["workspace", "isolated", "both"],
+      "files": 4,
+      "passed": 33,
+      "exit": 1,
+      "failedIn": "test/http_api_client_test.dart",
+      "failures": [
+        "HttpApiClient can make streaming request with custom client",
+        "HttpApiClient can make streaming request with default client",
+        "HttpApiClient parses non-SSE JSON error object at the top level"
+      ],
+      "before": ["full", "full", "selected"],
+      "after": ["full", "selected", "selected"]
+    }
+  },
+  "timing": {
+    "rounds": 5,
+    "before": {
+      "workspace": {
+        "fullRuns": 7,
+        "selectMs": [438, 448, 460, 432, 427],
+        "runMs": [4290, 4297, 4191, 4121, 4162]
+      },
+      "ignore": {
+        "fullRuns": 5,
+        "selectMs": [442, 438, 435, 427, 427],
+        "runMs": [3167, 3324, 3208, 3078, 3136]
+      },
+      "isolated": {
+        "fullRuns": 7,
+        "selectMs": [454, 436, 450, 442, 431],
+        "runMs": [4235, 4283, 4362, 4117, 4087]
+      },
+      "both": {
+        "fullRuns": 5,
+        "selectMs": [467, 443, 461, 427, 429],
+        "runMs": [3112, 3191, 3227, 3095, 3031]
+      }
+    },
+    "after": {
+      "workspace": {
+        "fullRuns": 7,
+        "selectMs": [440, 443, 441, 444, 421],
+        "runMs": [4167, 4306, 4112, 4051, 4054]
+      },
+      "ignore": {
+        "fullRuns": 5,
+        "selectMs": [440, 436, 477, 428, 431],
+        "runMs": [3015, 3149, 3130, 3015, 2997]
+      },
+      "isolated": {
+        "fullRuns": 2,
+        "selectMs": [467, 441, 459, 428, 431],
+        "runMs": [1499, 1497, 1484, 1449, 1452]
+      },
+      "both": {
+        "fullRuns": 2,
+        "selectMs": [465, 446, 445, 425, 430],
+        "runMs": [1530, 1547, 1496, 1464, 1465]
+      }
+    },
+    "pairedDeltaMs": {
+      "workspace": {
+        "selectMs": [2.381, -4.683, -19.222, 12.039, -6.022],
+        "runMs": [-123.312, 9.627, -79.554, -70.061, -107.93]
+      },
+      "ignore": {
+        "selectMs": [-1.531, -2.889, 41.407, 0.75, 3.919],
+        "runMs": [-151.411, -175.387, -78.76, -62.969, -138.669]
+      },
+      "isolated": {
+        "selectMs": [12.89, 5.072, 8.698, -13.981, 0.041],
+        "runMs": [-2735.591, -2786.349, -2877.96, -2668.11, -2635.172]
+      },
+      "both": {
+        "selectMs": [-1.857, 3.052, -15.873, -2.148, 1.496],
+        "runMs": [-1582.006, -1644.919, -1730.797, -1631.751, -1566.198]
+      }
+    },
+    "afterIsolated": {
+      "selected": {
+        "count": 25,
+        "medianSelectMs": 61.808,
+        "medianRunMs": 62.799
+      },
+      "full": {
+        "count": 10,
+        "medianSelectMs": 62.321,
+        "medianRunMs": 582.6755
+      }
+    }
+  }
+}
