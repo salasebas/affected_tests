@@ -10,6 +10,9 @@ const _testConfig = 'flutter_test_config.dart';
 
 /// The files that a set of tests loads, by absolute path.
 class SourceGraph {
+  SourceGraph([this._lengths = const {}]);
+
+  final Map<String, int> _lengths;
   final _tests = <String>{};
   final _dependents = <String, Set<String>>{};
 
@@ -25,8 +28,9 @@ class SourceGraph {
     Set<String> otherTests,
     Map<String, List<String?>> directives,
     Resolution resolution,
+    Map<String, int> lengths,
   ) async {
-    final graph = SourceGraph();
+    final graph = SourceGraph(lengths);
     var pending = <String>[];
     void edge(String from, String to) {
       final dependents = graph._dependents[to];
@@ -34,22 +38,34 @@ class SourceGraph {
       (dependents ?? (graph._dependents[to] = {})).add(from);
     }
 
+    final configs = <String, String?>{};
+    String? configFor(String folder) => configs.putIfAbsent(folder, () {
+      final config = p.join(folder, _testConfig);
+      if (File(config).existsSync()) return config;
+      final parent = p.dirname(folder);
+      if (folder == parent ||
+          File(p.join(folder, 'pubspec.yaml')).existsSync()) {
+        return null;
+      }
+      return configFor(parent);
+    });
+
     graph._tests.addAll(tests);
     for (final roots in [tests, otherTests]) {
       for (final test in roots) {
         edge(test, test);
-        if (_testConfigFor(test) case final config?) edge(test, config);
+        if (configFor(p.dirname(test)) case final config?) edge(test, config);
       }
       while (pending.isNotEmpty) {
         final paths = pending;
         pending = [];
-        await readDirectives(directives, paths);
+        await readDirectives(directives, paths, lengths: lengths);
         for (final path in paths) {
           final base = resolution.uriOf(path);
           for (final uri in directives[path]!) {
             final target = uri == null ? null : resolution.locate(base, uri);
             if (target == null) {
-              if (roots == tests && resolution.isLocal(path)) {
+              if (roots == tests) {
                 graph.problem ??= 'Unresolved import in $path: $uri.';
               }
             } else if (target.scheme == 'file') {
@@ -60,6 +76,41 @@ class SourceGraph {
       }
     }
     return graph;
+  }
+
+  /// Connects each loaded spelling of a changed file to its Git path. Resolve
+  /// relative imports first, since they depend on the spelling Dart loads.
+  static bool linkAliases(List<SourceGraph> graphs, Iterable<String> changed) {
+    if (changed.isEmpty) return false;
+    final loaded = {
+      for (final graph in graphs)
+        for (final path in graph.files)
+          path: graph._lengths[path] ?? File(path).lengthSync(),
+    };
+    final bySize = <int, List<String>>{};
+    for (final file in changed) {
+      if (loaded.remove(file) case final size?) (bySize[size] ??= []).add(file);
+    }
+    final targets = <String, String>{};
+    var linked = false;
+    for (final MapEntry(key: path, value: size) in loaded.entries) {
+      final candidates = bySize[size];
+      if (candidates == null) continue;
+      final source = File(path).resolveSymbolicLinksSync();
+      for (final file in candidates) {
+        final target = targets.putIfAbsent(
+          file,
+          () => File(file).resolveSymbolicLinksSync(),
+        );
+        if (!FileSystemEntity.identicalSync(source, target)) continue;
+        for (final graph in graphs) {
+          if (graph.contains(path)) (graph._dependents[file] ??= {}).add(path);
+        }
+        linked = true;
+        break;
+      }
+    }
+    return linked;
   }
 
   /// Breadth-first search gives the shortest chain. Break ties by display path.
@@ -115,17 +166,5 @@ class SourceGraph {
       if (visited.add(source)) pending.addAll(_dependents[source] ?? const {});
     }
     return visited;
-  }
-}
-
-/// The configuration that `flutter test` loads implicitly for [test].
-String? _testConfigFor(String test) {
-  for (var folder = p.dirname(test); ; folder = p.dirname(folder)) {
-    final config = p.join(folder, _testConfig);
-    if (File(config).existsSync()) return config;
-    if (folder == p.dirname(folder) ||
-        File(p.join(folder, 'pubspec.yaml')).existsSync()) {
-      return null;
-    }
   }
 }

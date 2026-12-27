@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-
-import '../run.dart' hide main;
+import '../project.dart';
+import '../replay.dart';
 
 const thunder = Project(
   name: 'thunder',
@@ -29,12 +28,7 @@ const lichess = Project(
   test: 'test/widgets/clock_test.dart',
 );
 
-Future<void> main(List<String> args) async {
-  final app = switch (args) {
-    ['thunder'] => thunder,
-    ['lichess'] => lichess,
-    _ => throw ArgumentError('Choose thunder or lichess.'),
-  };
+Future<void> prepare(Project app) async {
   await fetch(app);
   await git(app, ['checkout', '--quiet', '--detach', app.revision]);
   Future<void> checkClean() async {
@@ -55,69 +49,43 @@ Future<void> main(List<String> args) async {
     await git(app, ['restore', '--', 'lib/l10n/generated']);
   }
   await checkClean();
-  final files = Directory(p.join(app.root, 'test'))
-      .listSync(recursive: true)
-      .whereType<File>()
-      .where((f) => f.path.endsWith('_test.dart'))
-      .length;
-  final baseline = await runTests(
-    app.root,
-    'flutter',
-    [],
-    files: files,
-    passes: true,
-  );
-  stderr.writeln('${app.name}: $files files passed');
-  Future<Map<String, Object?>> defect(
-    String path,
-    String before,
-    String after,
-    String test,
-  ) async {
-    stderr.writeln('Comparing $path');
-    final result = await compare(
-      app,
-      path,
-      path,
-      (s) => s.replaceFirst(before, after),
-      pairs: 1,
-      passes: false,
-      expected: null,
+}
+
+List<Edit> appEdits(Project app) {
+  final reference =
+      jsonDecode(File('bench/apps/${app.name}.json').readAsStringSync())
+          as Json;
+  if (reference['revision'] != app.revision) {
+    throw StateError(
+      'Expected failure data for ${app.name} at ${app.revision}',
     );
-    final failures = result['failures'] as List<String>;
-    if (result['total'] != files ||
-        !failures.any((name) => name.startsWith('$test: '))) {
-      throw StateError(
-        'Expected $test to fail in a suite of $files files: $result',
-      );
-    }
-    await checkClean();
-    return result;
+  }
+  final cases = (reference['cases'] as List).cast<Json>();
+
+  Edit defect(String path, String before, String after) {
+    final expected = cases.singleWhere((row) => row['case'] == path);
+    return Edit(
+      path,
+      path,
+      before,
+      after,
+      failures: (expected['failures'] as List).cast<String>(),
+    );
   }
 
-  final results = [
-    await defect(app.source, app.before, app.after, app.test),
+  return [
+    defect(app.source, app.before, app.after),
     if (app == thunder)
-      await defect(
+      defect(
         'lib/src/features/feed/presentation/widgets/feed_scroll_body.dart',
         'FeedStatus.initial => FeedBodyPhase.loading',
         'FeedStatus.initial => FeedBodyPhase.content',
-        'test/src/features/feed/presentation/widgets/feed_scroll_body_test.dart',
       )
     else
-      await defect(
+      defect(
         'lib/src/service/notification_service.dart',
         "@pragma('vm:entry-point')\nclass NotificationService",
         'class NotificationService',
-        'test/service/notification_service_test.dart',
       ),
   ];
-  stdout.writeln(
-    const JsonEncoder.withIndent('  ').convert({
-      'revision': app.revision,
-      'baseline_files': files,
-      'baseline_ms': baseline.ms.round(),
-      'cases': results,
-    }),
-  );
 }

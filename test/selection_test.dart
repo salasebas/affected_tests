@@ -98,6 +98,49 @@ extension Filter on Stream<int> {
     );
   });
 
+  // https://github.com/OpenFlutter/fluwx/blob/c2eac94b6e4ca22e374cd5e6a0539be24e08b52c/packages/fluwx_no_pay/example/lib/main.dart
+  test('keeps indirect extension callers through a file link', () async {
+    const source =
+        'extension View on List<int> { List<int> get reversedView => reversed.toList(); }';
+    const barrel = "import 'package:fixture/barrel.dart';";
+    await Link(p.join(repo.path, 'lib/list_view.dart')).create('leaf.dart');
+    await repo.baseline({
+      'lib/leaf.dart': source,
+      'lib/barrel.dart': "export 'leaf.dart'; const items = [1, 2];",
+      'test/helper.dart':
+          "import 'package:fixture/list_view.dart'; "
+          'int finalItem(List<int> xs) => xs.reversedView.first;',
+      'test/alias_test.dart':
+          "import 'helper.dart'; void main() { finalItem([1, 2]); }",
+      'test/direct_test.dart': '$barrel void main() { [1].reversedView; }',
+      'test/leaf_test.dart':
+          "$barrel import 'helper.dart'; void main() { finalItem(items); }",
+    });
+    await repo.write(
+      'lib/leaf.dart',
+      source.replaceFirst('reversed.toList()', 'this'),
+    );
+    const callers = [
+      'test/alias_test.dart',
+      'test/direct_test.dart',
+      'test/leaf_test.dart',
+    ];
+    for (final flags in [
+      <String>[],
+      ['--check-extensions'],
+    ]) {
+      expect(await repo.selected(flags), {'.': callers});
+      final package = singlePackage(await repo.plan(['--explain', ...flags]));
+      expect(package['tests'], callers);
+      final explanations = package['explanations'] as Map;
+      expect(explanations.keys, unorderedEquals(callers));
+      expect(
+        explanations['test/alias_test.dart'],
+        contains('test/helper.dart'),
+      );
+    }
+  }, testOn: '!windows');
+
   test('retains tests that export their entry point', () async {
     const source = 'extension Step on int { int increment() => this + 1; }';
     const barrel = "import 'package:fixture/barrel.dart';";
@@ -354,7 +397,7 @@ extension Step on List<int> {
     });
   });
 
-  group('a dependency outside the repository', () {
+  group('a dependency in the pub cache', () {
     late String cache;
     setUp(() async {
       final directory = await Directory.systemTemp.createTemp('hosted ');
@@ -370,6 +413,10 @@ extension Step on List<int> {
         p.join(cache, 'indirect/lib/indirect.dart'),
       ).writeAsString("export 'package:fixture/leaf.dart';");
       await repo.baseline({
+        'pubspec.lock':
+            'packages:\n'
+            '  direct:\n    source: hosted\n'
+            '  indirect:\n    source: hosted\n',
         'test/other_test.dart':
             "import 'package:direct/direct.dart'; void main() {}",
       });

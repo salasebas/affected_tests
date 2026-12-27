@@ -7,39 +7,6 @@ import 'replay.dart' hide main;
 
 const expectedTests = 165;
 
-int measure(String root, List<String> args, Json plan) {
-  final watch = Stopwatch()..start();
-  final result = execute(root, selector, [
-    'run',
-    '--base',
-    'HEAD^',
-    ...args,
-    '--',
-    Platform.resolvedExecutable,
-    'test',
-    '-r',
-    'json',
-  ]);
-  watch.stop();
-  final ms = watch.elapsedMilliseconds;
-  final actual =
-      jsonDecode((result.stderr as String).split('\n').first) as Json;
-  final expected = Map.of(plan)..remove('planMs');
-  if (result.exitCode != 0 || jsonEncode(actual) != jsonEncode(expected)) {
-    throw StateError('${result.stderr}');
-  }
-  if (actual['mode'] == 'full') {
-    final suite = suiteResult(result, ms);
-    if (suite['passed'] != expectedTests ||
-        jsonEncode(suite['files']) != jsonEncode(files(plan))) {
-      throw StateError('$suite');
-    }
-  } else if (result.stdout != '') {
-    throw StateError('${result.stdout}');
-  }
-  return ms;
-}
-
 void main() {
   const dir = 'build/mono77/history';
   const head = '0869afe6a420f4a19d4c3c057863f3066c2dc824';
@@ -73,7 +40,13 @@ void main() {
     'pkgs/source_span/analysis_options.yaml',
   ];
   final options = variants(ignore, combinedIgnore: reviewed);
-  List<String>? all;
+  final reference =
+      jsonDecode(
+            File('bench/monorepo/history_expected.json').readAsStringSync(),
+          )
+          as Json;
+  final expected = (reference['commits'] as List<dynamic>).cast<Json>();
+  final all = (reference['files'] as List<dynamic>).cast<String>();
   for (final sha in commits) {
     git(['checkout', '-q', '--detach', sha]);
     if (git(['status', '--porcelain']).isNotEmpty ||
@@ -82,32 +55,31 @@ void main() {
       throw StateError('Drift at $sha');
     }
     stderr.writeln(sha);
+    final revision = Revision(sha, target, all.length, git);
+    if (revision.changed.isEmpty ||
+        revision.changed.any((path) => path.startsWith('$target/'))) {
+      throw StateError('Expected changes outside $target at $sha');
+    }
+    final isolatedFiles = revision.changed
+        .where((path) => !reviewed.contains(path))
+        .toList();
+    final row = expected.singleWhere((entry) => entry['head'] == sha);
     final plans = compare(root, options);
-    final data = plans['default']!;
-    final changed = List<String>.from(data['changed_files'] as List<dynamic>);
-    all ??= files(data);
-    if (data['head'] != sha ||
-        data['mode'] != 'full' ||
-        changed.isEmpty ||
-        changed.any((path) => path.startsWith('$target/'))) {
-      throw StateError('$data');
+    for (final MapEntry(:key, :value) in plans.entries) {
+      final pinned = row[key] as Json;
+      revision.verify(
+        value,
+        pinned,
+        pinned['mode'] == 'full' ? all : const [],
+        isolatedFiles:
+            options[key]!.contains(isolated) && isolatedFiles.isNotEmpty
+            ? isolatedFiles
+            : null,
+      );
     }
-    for (final plan in plans.values) {
-      final expected = plan['mode'] == 'full' ? all : <String>[];
-      if (jsonEncode(files(plan)) != jsonEncode(expected)) {
-        throw StateError('$plan');
-      }
-    }
-    if (plans['combined']!['mode'] != 'selected') {
-      throw StateError('${plans['combined']}');
-    }
-    const order = ['default', 'isolated', 'combined'];
-    final times = {for (final key in order) key: <int>[]};
-    for (var i = 0; i < 5; i++) {
-      for (final key in i.isEven ? order : order.reversed) {
-        times[key]!.add(measure(root, options[key]!, plans[key]!));
-      }
-    }
+    final times = measureRuns(root, options, plans, const {
+      'full': expectedTests,
+    });
     if (digest() != hash || git(['status', '--porcelain']).isNotEmpty) {
       throw StateError('Drift after $sha');
     }
@@ -118,7 +90,7 @@ void main() {
           'mode': value['mode'],
           'reason': value['reason'],
           'planMs': value['planMs'],
-          'runMs': ?times[key],
+          'runMs': times[key]!,
         },
     });
   }

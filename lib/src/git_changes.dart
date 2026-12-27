@@ -42,14 +42,25 @@ class GitChanges {
     String head,
     String ref,
   ) async {
-    final base = (await runGit(root, ['merge-base', ref, head])).trim();
-    final paths = {
-      for (final output in await _gitAll(repository, [
-        ['diff', '--name-only', '--no-renames', '-z', base, '--'],
-        ['ls-files', '--others', '--exclude-standard', '-z'],
-      ]))
-        ...output.split('\x00'),
-    }..remove('');
+    final untracked = runGit(repository, [
+      'ls-files',
+      '--others',
+      '--exclude-standard',
+      '-z',
+    ])..ignore();
+    final base = ref == head
+        ? head
+        : (await runGit(root, ['merge-base', ref, head])).trim();
+    final tracked = await runGit(repository, [
+      'diff',
+      '--name-only',
+      '--no-renames',
+      '-z',
+      base,
+      '--',
+    ]);
+    final paths = {...tracked.split('\x00'), ...(await untracked).split('\x00')}
+      ..remove('');
     return GitChanges(repository, base, head, paths.toList()..sort());
   }
 }

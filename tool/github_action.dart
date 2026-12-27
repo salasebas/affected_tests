@@ -2,30 +2,35 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:affected_tests/src/cli.dart';
+import 'package:affected_tests/src/plan.dart';
 import 'package:path/path.dart' as p;
 
-Future<void> main() async {
+Future<void> main({ExtensionCheck? checkExtensions}) async {
   try {
-    exitCode = await _run(Platform.environment);
+    await _run(checkExtensions);
   } on FormatException catch (error) {
     stderr.writeln('affected_tests action: ${error.message}');
     exitCode = 64;
   }
 }
 
-Future<int> _run(Map<String, String> environment) async {
-  final extra = _words('options', environment['AFFECTED_OPTIONS']!);
+Future<void> _run(ExtensionCheck? checkExtensions) async {
+  final {
+    'AFFECTED_OPTIONS': options,
+    'AFFECTED_BASE': base,
+    'AFFECTED_ROOT': root,
+    'AFFECTED_COMMAND': rawCommand,
+    'AFFECTED_ALLOW_FULL': rawAllowFull,
+    'GITHUB_OUTPUT': output,
+  } = Platform.environment;
+  final extra = _words('options', options);
   for (final input in const ['base', 'root']) {
     if (extra.any((word) => word.split('=').first == '--$input')) {
       throw FormatException('Set $input with its own input, not in options.');
     }
   }
-  final options = [
-    '--base=${environment['AFFECTED_BASE']!}',
-    '--root=${environment['AFFECTED_ROOT']!}',
-    ...extra,
-  ];
-  final command = _words('command', environment['AFFECTED_COMMAND']!);
+  final command = _words('command', rawCommand);
   if (command.isNotEmpty &&
       const {
         '.bat',
@@ -35,47 +40,21 @@ Future<int> _run(Map<String, String> environment) async {
       'command cannot be a batch file, because Windows runs it in a shell.',
     );
   }
-  final allowFull = switch (environment['AFFECTED_ALLOW_FULL']!) {
+  final allowFull = switch (rawAllowFull) {
     'true' => true,
     'false' => false,
     final value => throw FormatException(
       "allow-full must be true or false, not '$value'.",
     ),
   };
-  final cli = environment['AFFECTED_CLI']!;
-
-  final selection = await Process.start(Platform.resolvedExecutable, [
-    cli,
-    'select',
-    ...options,
-  ]);
-  final (json, _) = await (
-    selection.stdout.transform(utf8.decoder).join(),
-    stderr.addStream(selection.stderr),
-  ).wait;
-  final status = await selection.exitCode;
-  if (status != 0) return status;
-
-  final plan = jsonDecode(json) as Map<String, dynamic>;
-  await _writeOutputs(
-    File(environment['GITHUB_OUTPUT']!),
-    plan,
-    workspace: options.contains('--workspace'),
+  await runCli(
+    ['select', '--base=$base', '--root=$root', ...extra],
+    checkExtensions: checkExtensions,
+    onSelected: (plan, workspace) async {
+      await _writeOutputs(File(output), plan, workspace: workspace);
+      return (command: command, allowFull: allowFull);
+    },
   );
-  if (command.isEmpty) {
-    stdout.writeln(jsonEncode(plan));
-    return 0;
-  }
-
-  final run = await Process.start(Platform.resolvedExecutable, [
-    cli,
-    'run',
-    ...options,
-    if (!allowFull) '--no-allow-full',
-    '--',
-    ...command,
-  ], mode: ProcessStartMode.inheritStdio);
-  return run.exitCode;
 }
 
 List<String> _words(String input, String value) {
@@ -89,11 +68,11 @@ List<String> _words(String input, String value) {
 
 Future<void> _writeOutputs(
   File file,
-  Map<String, dynamic> plan, {
+  Plan plan, {
   required bool workspace,
 }) async {
-  final packages = (plan['packages'] as List).cast<Map<String, dynamic>>();
-  int count(int Function(Map<String, dynamic> package) of) =>
+  final packages = plan['packages'] as List<Plan>;
+  int count(int Function(Plan package) of) =>
       packages.fold(0, (total, package) => total + of(package));
   final outputs = {
     'mode': plan['mode'] as String,

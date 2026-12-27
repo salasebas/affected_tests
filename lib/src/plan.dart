@@ -4,17 +4,23 @@ import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 
 import 'directives.dart';
-import 'extension_impact.dart';
 import 'git_changes.dart';
 import 'packages.dart';
 import 'source_graph.dart';
 import 'test_directory.dart';
 
 typedef Plan = Map<String, Object>;
+typedef ExtensionCheck =
+    Future<String?> Function(
+      GitChanges changes,
+      Map<String, String> changed,
+      List<SourceGraph> graphs,
+      Set<String> selected,
+    );
 
 /// Selects tests for the package at [root], or for every package in the
 /// repository that contains it with [workspace].
-Future<Plan> selectTests(
+Future<({String repository, Plan plan})> selectTests(
   String root,
   String base, {
   required bool workspace,
@@ -22,7 +28,7 @@ Future<Plan> selectTests(
   required bool explain,
   required List<Glob> fullOn,
   required List<Glob> ignore,
-  bool checkExtensions = false,
+  ExtensionCheck? checkExtensions,
   bool isolatedPackages = false,
 }) async {
   root = await Directory(root).resolveSymbolicLinks();
@@ -51,11 +57,28 @@ Future<Plan> selectTests(
       for (final path in changes.paths)
         if (!ignored(path)) path: p.normalize(p.join(repository, path)),
     };
+    var fullReason =
+        _forced(changes.paths, fullOn) ??
+        _workspaceProblem(packages) ??
+        graphs.map((graph) => graph.problem).nonNulls.firstOrNull;
+    var hasAliases = false;
+    if (fullReason == null) {
+      try {
+        hasAliases = SourceGraph.linkAliases(graphs, changed.values);
+      } on FileSystemException catch (error) {
+        fullReason = 'Cannot identify source file: ${error.path}.';
+      }
+    }
     final isolated = <String>[];
     if (isolatedPackages) {
+      final targets = [
+        for (final package in packages)
+          if (_runsInFullPlan(package.root, testDirectory, packages.length))
+            package,
+      ];
       final isolation = PackageIsolation(
         repository,
-        packages,
+        targets,
         graphs.expand((graph) => graph.files),
       );
       isolated.addAll(
@@ -63,11 +86,7 @@ Future<Plan> selectTests(
       );
       isolated.forEach(changed.remove);
     }
-    final fullReason =
-        _forced(changes.paths, fullOn) ??
-        _workspaceProblem(packages) ??
-        graphs.map((graph) => graph.problem).nonNulls.firstOrNull ??
-        _untraceable(changed, packages, graphs);
+    fullReason ??= _untraceable(changed, packages, graphs);
     final chains = {
       if (explain && fullReason == null)
         for (final graph in graphs)
@@ -82,10 +101,10 @@ Future<Plan> selectTests(
       else if (fullReason == null)
         for (final graph in graphs) ...graph.affected(changed.values),
     };
-    final member = checkExtensions
-        ? await narrowExtensionTests(changes, changed, graphs, selected)
-        : null;
-    return {
+    final member = checkExtensions == null || hasAliases
+        ? null
+        : await checkExtensions(changes, changed, graphs, selected);
+    final Plan plan = {
       'mode': fullReason == null ? 'selected' : 'full',
       'reason':
           fullReason ??
@@ -124,6 +143,7 @@ Future<Plan> selectTests(
           },
       ],
     };
+    return (repository: repository, plan: plan);
   });
 }
 
@@ -133,7 +153,8 @@ Future<Plan> selectTests(
 /// each file when an import leads to it.
 Future<List<SourceGraph>> _buildGraphs(List<LocalPackage> packages) async {
   final directives = <String, List<String?>>{};
-  await readDirectives(directives, {
+  final lengths = <String, int>{};
+  await readDirectives(directives, lengths: lengths, {
     for (final package in packages) ...package.sources,
   });
   return [
@@ -151,6 +172,7 @@ Future<List<SourceGraph>> _buildGraphs(List<LocalPackage> packages) async {
         },
         directives,
         resolution,
+        lengths,
       ),
   ];
 }
@@ -209,26 +231,27 @@ String? _untraceable(
 
 String _slash(String path) => p.split(path).join('/');
 
+bool _runsInFullPlan(String root, TestDirectory directory, int packageCount) =>
+    packageCount == 1 || Directory(p.join(root, directory.name)).existsSync();
+
 /// Runs [command] once in each package with something to run, in up to [jobs]
 /// packages at a time, and returns the first exit code that is not 0, in plan
 /// order. A full plan adds no files to the command.
 Future<int> runTests(
-  String root,
+  String repository,
   Plan plan,
   List<String> command,
   TestDirectory testDirectory, {
   required int jobs,
 }) async {
-  final repository = await runGit(root, ['rev-parse', '--show-toplevel']);
   final full = plan['mode'] == 'full';
   final packages = plan['packages'] as List<Plan>;
   final runs = <(String, List<String>)>[];
   for (final package in packages) {
     final tests = package['tests'] as List<String>;
-    final directory = p.join(repository.trim(), package['root'] as String);
+    final directory = p.join(repository, package['root'] as String);
     if (full
-        ? packages.length > 1 &&
-              !Directory(p.join(directory, testDirectory.name)).existsSync()
+        ? !_runsInFullPlan(directory, testDirectory, packages.length)
         : tests.isEmpty) {
       continue;
     }
