@@ -28,7 +28,7 @@ Future<Set<String>?> resolvedExtensionUsers(
   AnalysisContextCollection? collection;
   try {
     collection = AnalysisContextCollection(
-      includedPaths: [repository],
+      includedPaths: [p.normalize(repository)],
       sdkPath: cli.sdkPath,
     );
     final context = collection.contexts
