@@ -58,6 +58,10 @@ void main() {
       expect(await repo.selected(), {
         '.': ['test/leaf_test.dart'],
       });
+
+      await repo.baseline({'test/leaf_test.dart': 'void main() {}'});
+      await repo.write('lib/leaf.dart', source);
+      await repo.expectFull('No test imports lib/leaf.dart.');
     },
     testOn: '!windows',
   );

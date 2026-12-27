@@ -89,8 +89,7 @@ class SourceGraph {
     };
     final bySize = <int, List<String>>{};
     for (final file in changed) {
-      final size = loaded.remove(file) ?? FileStat.statSync(file).size;
-      (bySize[size] ??= []).add(file);
+      if (loaded.remove(file) case final size?) (bySize[size] ??= []).add(file);
     }
     final targets = <String, String>{};
     var linked = false;
