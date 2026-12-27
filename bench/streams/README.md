@@ -60,8 +60,11 @@ declaration resolution and had overlapping total time ranges.
 
 The clean suite passed 477 tests. Odd rounds ran the full suite, `f62fa2b`,
 then `89079f9`. Even rounds reversed that order. All 70 plans matched the
-file sets and import chains recorded before timing. The [replay](run.dart)
-checked each failure by file and test name. Each selected run matched
+expected file sets. The [replay](run.dart#L124-L137) checked import chains
+only for extra files in 15 `f62fa2b` plans across the two aggregate edits
+and the debounce edit.
+
+It checked each failure by file and test name. Each selected run matched
 the full run for its files on test name, line, column, status and number
 of occurrences. Each full run also matched the clean inventory for every
 file that loaded.
@@ -118,6 +121,7 @@ cp "$work/before/pubspec.lock" "$work/after/"
 (
   cd "$work/after"
   dart pub get --no-example
+  mkdir -p build
   dart compile exe bin/affected_tests.dart -o build/selector
   dart bench/streams/run.dart "$work/before/selector" > "$work/samples.jsonl"
 )

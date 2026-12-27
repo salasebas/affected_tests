@@ -19,6 +19,9 @@ to your `PATH`.
 dart install affected_tests
 ```
 
+The CLI and GitHub Action in `v0.2.0` do not support
+`--check-extensions` or `--isolated-packages`.
+
 In your package, fetch the base ref and resolve dependencies. For Flutter, use
 `flutter pub get` and replace `dart test` with `flutter test --no-pub`.
 
@@ -88,11 +91,11 @@ The CLI follows imports into path dependencies and Dart workspace members.
 If a test reaches a broken export in a path dependency, the CLI requests
 a full run, even when that dependency lives outside the repository.
 
-Add `--workspace` to select tests across the repository. Resolve the packages
-first, or skip one with `--ignore 'fixtures/app/**'`. By default, `run` tests
-one package at a time. If packages share no ports, files, or other state,
-use `--jobs 4` to test up to four at once. Each package prints its output
-when it finishes.
+Add `--workspace` to select tests across the repository. First resolve
+dependencies for every package with the requested test directory.
+By default, `run` tests one package at a time. If packages share no ports,
+files, or other state, use `--jobs 4` to test up to four at once. Each
+package prints its output when it finishes.
 
 If tests, generators, and child processes cannot read unrelated packages,
 use `--isolated-packages` to skip changes in those packages.
@@ -165,9 +168,12 @@ jobs:
 Keep pull request text, including titles and branch names, out of `options`
 and `command`. The Action can't run Flutter tests on Windows.
 
-The Action publishes the JSON `plan` and uses that same plan to run your
-`command`. Omit `command` to select only. With `--workspace`, read each
-package's tests from `plan`. The `tests` output is empty in that mode.
+The Action publishes the JSON `plan`. If you set `command`, the Action at
+`v0.2.0` recalculates the plan before running your tests. The Action in
+this revision reuses the published plan. Omit `command` to select only.
+
+With `--workspace`, read each package's tests from `plan`. The `tests`
+output is empty in that mode.
 See [action.yml](action.yml) for all inputs and outputs.
 
 [Benchmark results](bench/README.md) · [CLI startup times](bench/startup/README.md) · [Contributing](CONTRIBUTING.md)

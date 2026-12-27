@@ -195,10 +195,11 @@ separately in `lib/src/ilist/list_extension.dart`. Compare `dart test` with
 
 [Dart resolves extension methods statically](https://dart.dev/language/extension-methods).
 By default, the CLI selects every test that loads the edited file.
-With `--check-extensions`, the entire change since the merge base must fit
-inside one extension method, getter, or setter body. The member needs an
-explicit return type. Both versions must parse. Operators and `call` keep
-the original selection.
+The CLI excludes ignored and isolated paths before it checks extension
+members. For `--check-extensions` to narrow the selection, all remaining
+changes since the merge base must fit inside the body of one extension
+method, getter, or setter. The member needs an explicit return type.
+Both versions must parse. Operators and `call` keep the original selection.
 
 The CLI follows resolved references through functions, variables, and
 extension members, even when the edited name repeats in the same file.
