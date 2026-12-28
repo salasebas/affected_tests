@@ -130,9 +130,14 @@ void main() { test('$name', () async { File('.dart_tool/order').writeAsStringSyn
     );
     addTearDown(() => build.delete(recursive: true));
     final source = File(p.join(build.path, 'worker.dart'));
-    await source.writeAsString('''
+    await source.writeAsString(r'''
 import 'dart:io';
 Future<void> main(List<String> args) async {
+  final value = Platform.environment['FLUTTER_SUPPRESS_ANALYTICS'];
+  File('.dart_tool/runner.log').writeAsStringSync(
+    '${args.first} $value\n',
+    mode: FileMode.append,
+  );
   if (args.contains('--version')) {
     final flutter = Platform.resolvedExecutable.split(Platform.pathSeparator).last.startsWith('flutter');
     if (flutter && !args.contains('--machine')) exit(42);
@@ -159,49 +164,40 @@ Future<void> main(List<String> args) async {
     await repo.write('test/other_test.dart', 'void main() { print(1); }');
     final history = File(p.join(repo.path, '.dart_tool/timings.json'));
     await history.writeAsString('existing history');
-    final result = await repo.call([
-      'run',
-      '--base',
-      'baseline',
-      '--timings',
-      '.dart_tool/timings.json',
-      '--',
-      runner,
-      'test',
-      '--concurrency=3',
-    ]);
+    final log = File(p.join(repo.path, '.dart_tool/runner.log'));
+    Future<ProcessResult> run(String executable, String option) async {
+      await log.writeAsString('');
+      return repo.call(
+        [
+          'run',
+          '--base',
+          'baseline',
+          '--timings',
+          '.dart_tool/timings.json',
+          '--',
+          executable,
+          'test',
+          option,
+        ],
+        environment: {'FLUTTER_SUPPRESS_ANALYTICS': 'false'},
+      );
+    }
+
+    final result = await run(runner, '--concurrency=3');
     expect(result.exitCode, 23, reason: '${result.stdout}\n${result.stderr}');
     expect(await history.readAsString(), 'existing history');
-    final incomplete = await repo.call([
-      'run',
-      '--base',
-      'baseline',
-      '--timings',
-      '.dart_tool/timings.json',
-      '--',
-      runner,
-      'test',
-      '--no-failure',
-    ]);
+    final incomplete = await run(runner, '--no-failure');
     expect(incomplete.exitCode, 0, reason: '${incomplete.stderr}');
     expect(incomplete.stderr, contains('incomplete timing report'));
+    expect(await log.readAsLines(), ['--version false', 'test false']);
     expect(await history.readAsString(), 'existing history');
     final flutter = p.join(
       build.path,
       Platform.isWindows ? 'flutter.exe' : 'flutter',
     );
     await File(runner).copy(flutter);
-    final stableVersion = await repo.call([
-      'run',
-      '--base',
-      'baseline',
-      '--timings',
-      '.dart_tool/timings.json',
-      '--',
-      flutter,
-      'test',
-      '--no-failure',
-    ]);
+    final stableVersion = await run(flutter, '--no-failure');
     expect(stableVersion.exitCode, 0, reason: '${stableVersion.stderr}');
+    expect(await log.readAsLines(), ['--version true', 'test false']);
   });
 }
