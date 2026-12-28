@@ -24,8 +24,8 @@ already pins the tool as a dev dependency, use `dart run affected_tests`
 to follow its lockfile. The [startup measurements](bench/startup/launch.md)
 show when the native executable pays for its build.
 
-The CLI and GitHub Action in `v0.2.0` do not support
-`--isolated-packages`.
+In `v0.2.0`, the CLI lacks `--isolated-packages` and `--name-first`.
+The GitHub Action in that release also lacks `--isolated-packages`.
 
 In your package, fetch the base ref and resolve dependencies. For Flutter, use
 `flutter pub get` and replace `dart test` with `flutter test --no-pub`.
@@ -103,6 +103,23 @@ See the [single-package](bench/monorepo/README.md) and
 [workspace](https://github.com/salasebas/affected_tests/blob/43fe9c42ec50ab1635fc3c54d785d4a0e299f351/bench/monorepo/workspace.md) examples.
 
 Run `affected_tests --help` for all options.
+
+### Pass tests with matching names first
+
+```sh
+affected_tests run --base origin/main --name-first -- dart test
+```
+
+If you edit `html_document_decoder.dart`, `run --name-first` passes
+`html_document_decoder_test.dart`, `html_document_test.dart`, and
+`html_test.dart` ahead of other selected tests. It matches the whole name
+or a prefix up to an underscore. Names come from all Dart paths in
+`changed_files`, even ignored paths or paths in another package. Each
+package keeps the plan order within both groups. The runner controls
+when tests start. The JSON plan and full runs stay the same.
+
+Use this option with the CLI's `run` command only. It is unavailable
+with `--timings`, `select`, or the GitHub Action.
 
 ### Run slower files first
 

@@ -58,6 +58,12 @@ Future<void> runCli(
       help:
           'Exclude matching repository-relative paths from selection. Use only for files that cannot affect the tests. Repeatable.',
     )
+    ..addFlag(
+      'name-first',
+      negatable: false,
+      help:
+          'Pass selected tests whose names match changed Dart files first (run only, incompatible with --timings).',
+    )
     ..addOption(
       'timings',
       help:
@@ -106,6 +112,12 @@ Future<void> runCli(
         ? <String>[]
         : arguments.sublist(separator + 1);
     final timings = options.option('timings');
+    final nameFirst = options.flag('name-first');
+    if (nameFirst && (command != 'run' || timings != null)) {
+      throw const FormatException(
+        '--name-first requires run without --timings.',
+      );
+    }
     if (timings != null && (command != 'run' || timings.isEmpty)) {
       throw const FormatException(
         'Timed execution requires run --timings <file>.',
@@ -208,6 +220,7 @@ Future<void> runCli(
       run.command,
       testDirectory,
       jobs: jobs,
+      nameFirst: nameFirst,
     );
   } on FormatException catch (error) {
     stderr.writeln('affected_tests: ${error.message}\n${parser.usage}');

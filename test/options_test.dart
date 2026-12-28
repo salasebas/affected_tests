@@ -60,6 +60,17 @@ void main() {
       ['select'],
       ['select', '--base', 'baseline', '--head', 'HEAD'],
       ['select', '--base', 'baseline', '--', 'dart'],
+      ['select', '--base', 'baseline', '--name-first'],
+      [
+        'run',
+        '--base',
+        'baseline',
+        '--name-first',
+        '--timings=t.json',
+        '--',
+        'dart',
+        'test',
+      ],
       ['run', '--base', 'baseline'],
       ['run', '--base', 'baseline', '--jobs', '2', '--', 'dart'],
       for (final jobs in ['0', '-1', 'abc'])
