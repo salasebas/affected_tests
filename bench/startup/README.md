@@ -1,7 +1,8 @@
 # Profile CLI startup
 
 See [CLI launch costs](launch.md) for first calls, repeated calls, memory,
-and the cost of installing the native executable.
+and the cost of installing the native executable. For fresh CI runners,
+see [installation, cache restores, and release downloads](install.md).
 
 Use a full clone with `f62fa2b`, Git, and Flutter 3.50.0 with Dart 3.14.0.
 Set `FLUTTER_ROOT` to the SDK. The driver restores disposable checkouts

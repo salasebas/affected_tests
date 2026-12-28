@@ -22,7 +22,8 @@ dart install affected_tests
 Install once and reuse `affected_tests` for repeated runs. If your project
 already pins the tool as a dev dependency, use `dart run affected_tests`
 to follow its lockfile. The [startup measurements](bench/startup/launch.md)
-show when the native executable pays for its build.
+show when the native executable pays for its build. On fresh CI runners,
+[cache the executable](bench/startup/install.md) to skip recompilation.
 
 In `v0.2.0`, the CLI lacks `--isolated-packages` and `--name-first`.
 The GitHub Action in that release also lacks `--isolated-packages`.
