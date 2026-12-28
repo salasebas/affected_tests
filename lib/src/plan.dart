@@ -225,6 +225,19 @@ String _slash(String path) => p.split(path).join('/');
 bool _runsInFullPlan(String root, TestDirectory directory, int packageCount) =>
     packageCount == 1 || Directory(p.join(root, directory.name)).existsSync();
 
+Set<String> _matchingTestNames(List<String> changedFiles) {
+  final names = <String>{};
+  for (final path in changedFiles) {
+    if (!path.endsWith('.dart')) continue;
+    final stem = p.posix.basenameWithoutExtension(path);
+    names.add('${stem}_test.dart');
+    for (final boundary in '_'.allMatches(stem)) {
+      names.add('${stem.substring(0, boundary.start)}_test.dart');
+    }
+  }
+  return names;
+}
+
 /// Runs [command] once in each package with something to run, in up to [jobs]
 /// packages at a time, and returns the first exit code that is not 0, in plan
 /// order. A full plan adds no files to the command.
@@ -234,8 +247,11 @@ Future<int> runTests(
   List<String> command,
   TestDirectory testDirectory, {
   required int jobs,
+  required bool nameFirst,
 }) async {
   final full = plan['mode'] == 'full';
+  late final names = _matchingTestNames(plan['changed_files'] as List<String>);
+  bool matches(String test) => names.contains(p.posix.basename(test));
   final packages = plan['packages'] as List<Plan>;
   final runs = <(String, List<String>)>[];
   for (final package in packages) {
@@ -248,7 +264,16 @@ Future<int> runTests(
     }
     runs.add((
       directory,
-      [...command.skip(1), ...full ? testDirectory.fullRunArguments : tests],
+      [
+        ...command.skip(1),
+        if (full)
+          ...testDirectory.fullRunArguments
+        else if (nameFirst) ...[
+          ...tests.where(matches),
+          ...tests.where((test) => !matches(test)),
+        ] else
+          ...tests,
+      ],
     ));
   }
   final launch = jobs == 1 || runs.length == 1 ? _runLive : _runGrouped;

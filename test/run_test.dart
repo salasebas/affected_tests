@@ -37,15 +37,47 @@ void main() {
     },
   );
 
+  test('--name-first changes only the order of selected arguments', () async {
+    const all = 'test/all_test.dart';
+    const html = 'test/customer/html_document_test.dart';
+    const partial = 'test/html_doc_test.dart';
+    const short = 'test/html_test.dart';
+    const uri = 'test/src/core/networking/instance_uri_test.dart';
+    const files = [all, html, partial, short, uri];
+    await repo.baseline({
+      'lib/html_document_decoder.dart': 'class Decoder {}',
+      'lib/instance_uri.dart': 'class InstanceUri {}',
+      for (final file in files)
+        file:
+            "import 'package:fixture/html_document_decoder.dart';\n"
+            "import 'package:fixture/instance_uri.dart';\nvoid main() {}",
+    });
+    await repo.write('lib/html_document_decoder.dart', 'class DecoderV2 {}');
+    await repo.write('lib/instance_uri.dart', 'class InstanceUriV2 {}');
+    final command = [...await repo.recorder(), 'literal'];
+    final normal = await run(command);
+    final prioritized = await run(command, ['--name-first']);
+    expect(normal.exitCode, 0, reason: '${normal.stderr}');
+    expect(prioritized.exitCode, 0, reason: '${prioritized.stderr}');
+    expect(prioritized.stderr, normal.stderr);
+    expect(await repo.runs(), [
+      ['.', 'literal', ...files],
+      ['.', 'literal', html, short, uri, all, partial],
+    ]);
+  });
+
   test('a full plan runs the command as given unless disabled', () async {
     final command = [...await repo.recorder(), 'literal'];
     await repo.write('assets/data', 'changed');
+    await repo.write('lib/leaf.dart', 'class Changed {}');
     final rejected = await run(command, ['--no-allow-full']);
     expect(rejected.exitCode, 65);
     expect(rejected.stderr, contains('blocked by --no-allow-full'));
     expect(await repo.runs(), isEmpty);
     expect((await run(command)).exitCode, 0);
+    expect((await run(command, ['--name-first'])).exitCode, 0);
     expect(await repo.runs(), [
+      ['.', 'literal'],
       ['.', 'literal'],
     ]);
   });
