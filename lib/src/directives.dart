@@ -89,6 +89,7 @@ class _DirectiveReader {
   static const _quote = '(?:\\br)?(?:\'\'\'|"""|\'|")';
   static final _trivia = RegExp('[ \\t\\r\\n]+|$_comment');
   static final _string = RegExp(_quote);
+  static final _plainString = RegExp(r"""(['"])[^'"\\$\r\n]+\1""");
   static final _word = RegExp(r'[\w$]+');
   static final _escape = RegExp(
     r'\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4})|u\{([\da-fA-F]{1,6})\}|([^xu]))|[\\$]',
@@ -172,6 +173,10 @@ class _DirectiveReader {
   String _readString() {
     final value = StringBuffer();
     do {
+      if (_take(_plainString) case final literal?) {
+        value.write(literal.substring(1, literal.length - 1));
+        continue;
+      }
       final open = _take(_string);
       if (open == null) throw const FormatException();
       final body = _offset;

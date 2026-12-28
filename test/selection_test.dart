@@ -151,7 +151,7 @@ void main() {
       "@A<Map<int, ({void Function<T>(T) f})>>.named('>') $leaf",
       "@A('\${{')': \"}\"}}', r'\\', #[], 1 < 2, [1 >> 2]) @b.c library; $leaf",
       "import 'dart:io' if (a.b == ')') 'dart:io' deferred as r hide part, of; $leaf",
-      r"import r'package:fixture/' 'le\u{61}\x66.\u0064art';",
+      r"""import r'package:' "fixture/" 'le\u{61}\x66.\u0064art';""",
       "import ''' \\\r\npackage:fixture/leaf.dart''';",
       '$leaf import(part) => library(part); library(import) {}',
     ];
