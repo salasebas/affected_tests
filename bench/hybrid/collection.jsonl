@@ -1,0 +1,4 @@
+{"order":"rotated","cold":true,"suite_ms":109191,"rss_bytes":1388281856,"passed":948,"changed_files":1,"missing":0,"extra":4,"write_ms":27,"map_bytes":2247667,"gzip_bytes":115012}
+{"order":"alphabetical","cold":false,"suite_ms":115385,"rss_bytes":828375040,"passed":948,"changed_files":1,"missing":0,"extra":4,"write_ms":19,"map_bytes":2247667,"gzip_bytes":121594}
+{"order":"alphabetical","cold":true,"suite_ms":150931,"rss_bytes":1454915584,"passed":948,"changed_files":6,"missing":0,"extra":147,"write_ms":27,"map_bytes":2257161,"gzip_bytes":114679}
+{"order":"rotated","cold":false,"suite_ms":147451,"rss_bytes":801800192,"passed":948,"changed_files":5,"missing":0,"extra":146,"write_ms":41,"map_bytes":2257155,"gzip_bytes":121806}
