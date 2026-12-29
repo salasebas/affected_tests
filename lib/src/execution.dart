@@ -39,10 +39,12 @@ Future<int> runTimedTests({
 }) async {
   root = await Directory(root).resolveSymbolicLinks();
   final flutter = p.basenameWithoutExtension(command.first) == 'flutter';
-  final version = await Process.run(command.first, [
-    '--version',
-    if (flutter) '--machine',
-  ], workingDirectory: root);
+  final version = await Process.run(
+    command.first,
+    ['--version', if (flutter) '--machine'],
+    workingDirectory: root,
+    environment: flutter ? const {'FLUTTER_SUPPRESS_ANALYTICS': 'true'} : null,
+  );
   if (version.exitCode != 0) {
     stderr.write(version.stderr);
     return version.exitCode;

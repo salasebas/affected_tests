@@ -29,8 +29,11 @@ class Repo {
     await git(['commit', '-qm', 'fixture']);
   }
 
-  Future<ProcessResult> call(List<String> args) =>
-      Process.run(cli, args, workingDirectory: path);
+  Future<ProcessResult> call(
+    List<String> args, {
+    Map<String, String>? environment,
+  }) =>
+      Process.run(cli, args, workingDirectory: path, environment: environment);
 
   Future<Map<String, dynamic>> plan([List<String> extra = const []]) async {
     final result = await call(['select', '--base', 'baseline', ...extra]);
