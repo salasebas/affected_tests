@@ -87,27 +87,31 @@ Map<String, double>? readTimings(String report, String root) {
   return result;
 }
 
+typedef TimingIdentity = ({String environment, String? versionCacheKey});
+
 class TimingHistory {
-  TimingHistory(this.file, this.environment);
+  TimingHistory._(this.file, this.identity, this._entries);
 
   final File file;
-  final String environment;
-  final entries = <String, Object?>{};
+  final TimingIdentity? identity;
+  final Map<String, Map<String, dynamic>> _entries;
 
-  Future<Map<String, double>> load() async {
+  static Future<TimingHistory> load(File file) async {
+    final empty = TimingHistory._(file, null, {});
     try {
       final data = jsonDecode(await file.readAsString());
       if (data is! Map ||
           data['version'] != 1 ||
-          data['environment'] != environment ||
+          data['environment'] is! String ||
           data['files'] is! Map) {
-        return {};
+        return empty;
       }
+      final key = data['version_cache'];
       final now = DateTime.now().toUtc();
-      final result = <String, double>{};
+      final entries = <String, Map<String, dynamic>>{};
       for (final entry in (data['files'] as Map).entries) {
-        if (entry.key is! String || entry.value is! Map) continue;
-        final record = entry.value as Map;
+        final record = entry.value;
+        if (entry.key is! String || record is! Map<String, dynamic>) continue;
         final date = DateTime.tryParse('${record['observed_at']}');
         final ms = record['duration_ms'];
         if (date == null ||
@@ -119,21 +123,34 @@ class TimingHistory {
           continue;
         }
         entries[entry.key as String] = record;
-        result[entry.key as String] = ms.toDouble();
       }
-      return result;
+      return TimingHistory._(file, (
+        environment: data['environment'] as String,
+        versionCacheKey: key is String ? key : null,
+      ), entries);
     } on FileSystemException {
-      return {};
+      return empty;
     } on FormatException {
-      return {};
+      return empty;
     }
   }
 
-  Future<void> save(Map<String, double> timings) async {
+  Map<String, double> weights(String environment) => {
+    if (identity?.environment == environment)
+      for (final entry in _entries.entries)
+        entry.key: (entry.value['duration_ms'] as num).toDouble(),
+  };
+
+  Future<void> save(
+    Map<String, double> timings,
+    TimingIdentity identity,
+  ) async {
     final now = DateTime.now().toUtc().toIso8601String();
-    for (final entry in timings.entries) {
-      entries[entry.key] = {'duration_ms': entry.value, 'observed_at': now};
-    }
+    final entries = {
+      if (identity.environment == this.identity?.environment) ..._entries,
+      for (final entry in timings.entries)
+        entry.key: {'duration_ms': entry.value, 'observed_at': now},
+    };
     await file.parent.create(recursive: true);
     final temp = await file.parent.createTemp('.affected_tests_timings_');
     try {
@@ -141,7 +158,8 @@ class TimingHistory {
       await output.writeAsString(
         jsonEncode({
           'version': 1,
-          'environment': environment,
+          'environment': identity.environment,
+          'version_cache': ?identity.versionCacheKey,
           'files': entries,
         }),
         flush: true,

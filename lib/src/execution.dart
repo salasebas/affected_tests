@@ -5,7 +5,11 @@ import 'dart:math' as math;
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'flutter_version_cache.dart';
 import 'timings.dart';
+
+bool isFlutterCommand(List<String> command) =>
+    p.basenameWithoutExtension(command.first) == 'flutter';
 
 void validateTimedCommand(List<String> command) {
   final runner = p.basenameWithoutExtension(command.first);
@@ -36,9 +40,30 @@ Future<int> runTimedTests({
   required List<String> command,
   required List<String> tests,
   required String timingsPath,
+  required bool versionCache,
 }) async {
   root = await Directory(root).resolveSymbolicLinks();
-  final flutter = p.basenameWithoutExtension(command.first) == 'flutter';
+  final file = File(
+    p.isAbsolute(timingsPath) ? timingsPath : p.join(root, timingsPath),
+  );
+  final lock = File(p.join(root, 'pubspec.lock'));
+  final sdk = versionCache ? await probeFlutterSdk(command.first) : null;
+  String cacheKey(FlutterSdk state, String? contents, String environment) =>
+      _digest([state.digest, command, contents, environment]);
+
+  TimingHistory? history;
+  if (sdk != null) {
+    history = await TimingHistory.load(file);
+    final cached = history.identity;
+    if (cached != null &&
+        cached.versionCacheKey != null &&
+        cached.versionCacheKey ==
+            cacheKey(sdk, await _readLock(lock), cached.environment)) {
+      return _runOrdered(root, command, tests, history, cached);
+    }
+  }
+
+  final flutter = isFlutterCommand(command);
   final version = await Process.run(
     command.first,
     ['--version', if (flutter) '--machine'],
@@ -50,11 +75,11 @@ Future<int> runTimedTests({
     return version.exitCode;
   }
   Object versionIdentity = '${version.stdout}${version.stderr}'.trim();
+  FlutterSdk? verified;
   if (flutter) {
+    final Map<String, dynamic> data;
     try {
-      final data = jsonDecode(version.stdout as String) as Map<String, dynamic>;
-      data.remove('flutterRoot');
-      versionIdentity = data;
+      data = jsonDecode(version.stdout as String) as Map<String, dynamic>;
     } on FormatException catch (error) {
       stderr.writeln(
         'affected_tests: invalid Flutter version metadata: $error',
@@ -66,18 +91,43 @@ Future<int> runTimedTests({
       );
       return 65;
     }
+    final sdkRoot = data.remove('flutterRoot');
+    if (sdk != null &&
+        sdk.matches(sdkRoot, data) &&
+        await probeFlutterSdk(command.first) == sdk) {
+      verified = sdk;
+    }
+    versionIdentity = data;
   }
-  final lock = File(p.join(root, 'pubspec.lock'));
-  final environment = jsonEncode({
+  final contents = await _readLock(lock);
+  final environment = _digest({
     'command': command,
     'runner_version': versionIdentity,
-    'lockfile': await lock.exists() ? await lock.readAsString() : null,
+    'lockfile': contents,
   });
-  final history = TimingHistory(
-    File(p.isAbsolute(timingsPath) ? timingsPath : p.join(root, timingsPath)),
-    sha256.convert(utf8.encode(environment)).toString(),
-  );
-  final weights = await history.load();
+  history ??= await TimingHistory.load(file);
+  return _runOrdered(root, command, tests, history, (
+    environment: environment,
+    versionCacheKey: verified == null
+        ? null
+        : cacheKey(verified, contents, environment),
+  ));
+}
+
+Future<String?> _readLock(File lock) async =>
+    await lock.exists() ? await lock.readAsString() : null;
+
+String _digest(Object value) =>
+    sha256.convert(utf8.encode(jsonEncode(value))).toString();
+
+Future<int> _runOrdered(
+  String root,
+  List<String> command,
+  List<String> tests,
+  TimingHistory history,
+  TimingIdentity identity,
+) async {
+  final weights = history.weights(identity.environment);
   final ordered = orderTests(tests, weights);
   final temp = await Directory.systemTemp.createTemp('affected_tests_reports_');
   try {
@@ -101,7 +151,7 @@ Future<int> runTimedTests({
     }
     if (measured.isEmpty) return 0;
     try {
-      await history.save(measured);
+      await history.save(measured, identity);
     } on FileSystemException catch (error) {
       stderr.writeln('affected_tests: cannot save timings: $error');
     }

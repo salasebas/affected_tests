@@ -135,6 +135,23 @@ Timing requires a selected plan in one package's default `test/` directory.
 Keep old timing files out of Git. They can contain the full test command.
 A successful timed run with measurements replaces the old history.
 
+#### Reuse a pinned Flutter version (experimental)
+
+On macOS and Linux, use `--experimental-version-cache` only with a pinned
+stable Flutter SDK, a trusted local timing file, and a fixed environment.
+
+```sh
+affected_tests run --base origin/main --timings .dart_tool/timings.json --experimental-version-cache -- flutter test
+```
+
+After a successful run with measurements, the CLI can skip
+`flutter --version --machine` when the command, lockfile, launcher, SDK
+revision, and Flutter metadata still match. Use an absolute SDK launcher
+or put its `bin` directory on an absolute `PATH`. Wrappers and unsupported
+SDKs fall back to the version query. Changes to shell tools or environment
+variables can go undetected. A hit could then hide a version check failure
+or use old durations to order tests. Omit the flag to always query Flutter.
+
 ## GitHub Action
 
 Use `fetch-depth: 0` so Git can find the base commit. The example fails the

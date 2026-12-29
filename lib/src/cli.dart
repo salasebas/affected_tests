@@ -69,6 +69,12 @@ Future<void> runCli(
       help:
           'Pass slower files first using timing history at this package-relative or absolute path.',
     )
+    ..addFlag(
+      'experimental-version-cache',
+      negatable: false,
+      help:
+          'Reuse a pinned stable Flutter version in a fixed environment (run --timings with flutter test only).',
+    )
     ..addOption(
       'jobs',
       defaultsTo: '1',
@@ -160,6 +166,12 @@ Future<void> runCli(
       throw const FormatException('--timings supports only --test-dir test.');
     }
     if (timings != null) validateTimedCommand(testCommand);
+    final versionCache = options.flag('experimental-version-cache');
+    if (versionCache && (timings == null || !isFlutterCommand(testCommand))) {
+      throw const FormatException(
+        '--experimental-version-cache requires run --timings <file> -- flutter test.',
+      );
+    }
     List<Glob> globs(String option) => [
       for (final pattern in options.multiOption(option))
         _parsePattern(option, pattern),
@@ -211,6 +223,7 @@ Future<void> runCli(
         command: run.command,
         tests: tests,
         timingsPath: timings,
+        versionCache: versionCache,
       );
       return;
     }
