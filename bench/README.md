@@ -79,6 +79,9 @@ dart compile exe bin/affected_tests.dart -o build/selector
 The [coverage ordering experiment](ordering/README.md) compares time to
 the first failure with the same files in three orders.
 
+The [Flutter coverage experiment](coverage/README.md) checks whether one
+suite run can reproduce the per-file line hits from 195 isolated runs.
+
 The [previous driver](https://github.com/salasebas/affected_tests/tree/43fe9c42ec50ab1635fc3c54d785d4a0e299f351/bench)
 includes the ten-commit AppFlowy history, the two-selector stream
 comparison, and the [extension analysis decision](https://github.com/salasebas/affected_tests/blob/43fe9c42ec50ab1635fc3c54d785d4a0e299f351/bench/README.md#already-tried).
