@@ -25,6 +25,7 @@ TestResults readTestResults(
   ProcessResult result, {
   required bool? passes,
   bool allowLoadFailures = false,
+  void Function(String file, String message)? onPrint,
 }) {
   final suites = <int, String>{};
   final tests = <int, Map<String, dynamic>>{};
@@ -47,6 +48,9 @@ TestResults readTestResults(
       case 'testStart':
         final test = event['test'] as Map<String, dynamic>;
         tests[test['id'] as int] = test;
+      case 'print' when onPrint != null && event['messageType'] == 'print':
+        final test = tests[event['testID']]!;
+        onPrint(suites[test['suiteID']]!, event['message'] as String);
       case 'error':
         (errors[event['testID'] as int] ??= []).add(event['error'] as String);
       case 'testDone':
