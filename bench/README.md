@@ -76,14 +76,16 @@ dart compile exe bin/affected_tests.dart -o build/selector
 
 ## Earlier experiments
 
-The [coverage ordering experiment](ordering/README.md) compares time to
-the first failure with the same files in three orders.
+The archived coverage studies include their drivers and reproduction steps.
+Use the revision in each link to repeat a study.
 
-The [Flutter coverage experiment](coverage/README.md) checks whether one
-suite run can reproduce the per-file line hits from 195 isolated runs.
+- [Coverage-based ordering](https://github.com/salasebas/affected_tests/blob/6e634e469023b77b1b9a0fe24feeca254df4c0f8/bench/ordering/README.md) had no clear advantage over running previous failures first on retries.
+- [Coverage predictions](https://github.com/salasebas/affected_tests/blob/6e634e469023b77b1b9a0fe24feeca254df4c0f8/bench/prediction/results.md) missed a load error on a passing run.
+- [Single-run Flutter coverage](https://github.com/salasebas/affected_tests/blob/6e634e469023b77b1b9a0fe24feeca254df4c0f8/bench/coverage/samples.md) depended on test order.
+- [Smaller batches with static rules](https://github.com/salasebas/affected_tests/blob/b91f8536c71588ea8b56682ad9d5043b4b529338/bench/hybrid/results.md) saved little on unseen changes.
 
-The [early batch experiment](hybrid/README.md) compares smaller predictions
-with the compiled selector, `--name-first`, and independent full runs.
+For the last study, run `git fetch origin refs/pull/125/head` to get
+the experimental commit, then check out `b91f853` separately.
 
 The [previous driver](https://github.com/salasebas/affected_tests/tree/43fe9c42ec50ab1635fc3c54d785d4a0e299f351/bench)
 includes the ten-commit AppFlowy history, the two-selector stream
