@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.3.0](https://github.com/salasebas/affected_tests/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+
+### Features
+
+* isolate workspace test selection and run the Action's published plan ([#85](https://github.com/salasebas/affected_tests/issues/85)) ([a937321](https://github.com/salasebas/affected_tests/commit/a937321d8c02785855ba0f87b9294343272953e4)), refs [#87](https://github.com/salasebas/affected_tests/issues/87)
+* narrow test selection for extension edits and isolated packages ([#83](https://github.com/salasebas/affected_tests/issues/83)) ([f62fa2b](https://github.com/salasebas/affected_tests/commit/f62fa2b5c738ce3552f3dd42d05134832f159381))
+* **run:** add --experimental-version-cache for timed Flutter tests ([#124](https://github.com/salasebas/affected_tests/issues/124)) ([6e634e4](https://github.com/salasebas/affected_tests/commit/6e634e469023b77b1b9a0fe24feeca254df4c0f8))
+* **run:** pass tests matching changed Dart names first with --name-first ([c78fb0c](https://github.com/salasebas/affected_tests/commit/c78fb0c8775669b1f07c48deea79895ed365de4a))
+* **run:** prioritize matching tests with --name-first ([#117](https://github.com/salasebas/affected_tests/issues/117)) ([c78fb0c](https://github.com/salasebas/affected_tests/commit/c78fb0c8775669b1f07c48deea79895ed365de4a))
+
+
+### Bug Fixes
+
+* **select:** overlap Git revision and package metadata reads ([#110](https://github.com/salasebas/affected_tests/issues/110)) ([dcfa71a](https://github.com/salasebas/affected_tests/commit/dcfa71ac652ce77c66c306a459a0e95ff055b84b))
+
+
+### Performance Improvements
+
+* overlap workspace discovery with bounded directive reads ([e2b18be](https://github.com/salasebas/affected_tests/commit/e2b18be4b9445c13816a2b2bf9346f24ff406fa7))
+* overlap workspace discovery with directive reads and reduce peak memory ([#103](https://github.com/salasebas/affected_tests/issues/103)) ([e2b18be](https://github.com/salasebas/affected_tests/commit/e2b18be4b9445c13816a2b2bf9346f24ff406fa7))
+* reduce GitHub Action setup time and peak memory ([#101](https://github.com/salasebas/affected_tests/issues/101)) ([fd762c0](https://github.com/salasebas/affected_tests/commit/fd762c0746cc3c7047761568b98bc71e119cbeb2))
+* resolve the repository root and HEAD in one Git process ([#100](https://github.com/salasebas/affected_tests/issues/100)) ([321f1ca](https://github.com/salasebas/affected_tests/commit/321f1ca51a0217024e7edcd8158d9b885e0195e5))
+* **run:** suppress analytics for the Flutter timing version check ([#120](https://github.com/salasebas/affected_tests/issues/120)) ([9900c29](https://github.com/salasebas/affected_tests/commit/9900c292f484be1adc6dc8c6dd68be1d20032461))
+* **select:** read plain directive strings in one match ([#119](https://github.com/salasebas/affected_tests/issues/119)) ([679d8fa](https://github.com/salasebas/affected_tests/commit/679d8fa5d129fc5e2acecaa4d118c6331acf18ad))
+* skip development dependencies and platform linking in the Action ([fd762c0](https://github.com/salasebas/affected_tests/commit/fd762c0746cc3c7047761568b98bc71e119cbeb2))
+
 ## [0.2.0](https://github.com/salasebas/affected_tests/compare/v0.1.0...v0.2.0) (2026-12-26)
 
 
