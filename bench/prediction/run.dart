@@ -10,35 +10,6 @@ import 'measure.dart';
 import 'predict.dart';
 import 'train.dart';
 
-Future<({Set<String> files, String mode})> select(
-  Replay project,
-  List<String> flags,
-) async {
-  final raw = await run(selector, [
-    'select',
-    '--base',
-    project.revision,
-    ...flags,
-  ], project.root);
-  final plan = jsonDecode(raw) as Json;
-  if (plan['base'] != project.revision ||
-      (plan['changed_files'] as List).isEmpty) {
-    throw StateError('Unexpected diff: $raw');
-  }
-  final paths = <String>{};
-  final packages = (plan['packages'] as List).cast<Json>();
-  for (final member in project.members) {
-    final pkg = member == '.'
-        ? packages.single
-        : packages.singleWhere((pkg) => pkg['root'] == member);
-    for (final path in (pkg['tests'] as List).cast<String>()) {
-      paths.add(p.posix.normalize(p.posix.join(member, path)));
-    }
-  }
-  if (!project.files.containsAll(paths) || paths.isEmpty) throw StateError(raw);
-  return (mode: plan['mode'] as String, files: paths);
-}
-
 List<String> missing(List<String> expected, List<String> observed) {
   final left = [...expected];
   for (final id in observed) {
@@ -199,28 +170,15 @@ Future<void> study(String name, int rounds, String? only) async {
   }
   final startRound = int.parse(Platform.environment['ROUND'] ?? '0');
   var reverse = false;
-  for (final edit in [
-    ...edits(name, project),
-    if (history.containsKey(name)) null,
-  ]) {
+  final pinned = edits(name, project);
+  for (final edit in [...pinned, if (history.containsKey(name)) null]) {
     if (only != null && (edit?.name ?? 'history') != only) continue;
     final originals = <File, String>{};
     try {
       if (edit == null) {
         await run('git', ['checkout', '-q', '--detach', history[name]!], cwd);
       } else {
-        for (final change in [
-          edit,
-          if (edit.name == 'export and passing predicate')
-            edits(name, project).singleWhere((e) => e.name == 'passing'),
-        ]) {
-          final file = File(p.join(cwd, change.path));
-          final original = file.readAsStringSync();
-          originals[file] = original;
-          final after = original.replaceFirst(change.before, change.after);
-          if (after == original) throw StateError(change.name);
-          file.writeAsStringSync(after);
-        }
+        applyEdit(cwd, edit, pinned, originals);
       }
       final target = Replay(
         cwd,

@@ -10,6 +10,12 @@ import '../streams/edits.dart';
 import '../workspace/edits.dart' as workspace;
 import 'measure.dart';
 
+const heldOut = {
+  'provided': '4663f19e9d8a4960545c307c11c3bfb244ad77f6',
+  'mounted': '7efd54b722684d263fc0f6af989ac6ddc534d6e7',
+  'entries': '0fd17728db7ef30e7b633f35667592aef8271203',
+};
+
 const history = {
   'editor': '51d7c469d8558a5705c898138ba1f18d46e47e73',
   'cancel': '2c278fd254bf3dab5c3191223cfc4fe003682d39',
@@ -37,13 +43,17 @@ const history = {
       streams.package,
       streams.runner,
     ),
-    'http' || 'chunked' => (
+    'http' || 'chunked' || 'entries' => (
       folder,
       'https://github.com/dart-lang/http.git',
       'pkgs/http_parser',
       'dart',
     ),
-    'bloc-selector' || 'bloc-docs' || 'bloc-listener' => (
+    'bloc-selector' ||
+    'bloc-docs' ||
+    'bloc-listener' ||
+    'mounted' ||
+    'provided' => (
       folder,
       'https://github.com/felangel/bloc.git',
       'packages/flutter_bloc',
@@ -108,7 +118,7 @@ Future<Replay> checkoutCase(String name) async {
   }
   final (:checkout, :package, :runner, repository: _) = source(name);
   final root = p.normalize(p.join(checkout, package));
-  final tip = history[name];
+  final tip = history[name] ?? heldOut[name];
   final base = name == 'streams'
       ? streams.revision
       : (await run('git', ['rev-parse', '$tip^'], root)).trim();
@@ -205,4 +215,24 @@ List<Edit> edits(String name, Replay project) {
     'thunder' => apps.appEdits(apps.thunder),
     _ => [],
   };
+}
+
+void applyEdit(
+  String root,
+  Edit edit,
+  List<Edit> pinned,
+  Map<File, String> originals,
+) {
+  for (final change in [
+    edit,
+    if (edit.name == 'export and passing predicate')
+      pinned.singleWhere((e) => e.name == 'passing'),
+  ]) {
+    final file = File(p.join(root, change.path));
+    final original = file.readAsStringSync();
+    originals[file] = original;
+    final after = original.replaceFirst(change.before, change.after);
+    if (after == original) throw StateError(change.name);
+    file.writeAsStringSync(after);
+  }
 }

@@ -85,10 +85,11 @@ Future<ProcessResult> measure(
   Mode mode,
   List<String> paths,
   String prefix,
-  Map<String, Object> metrics,
-) async {
+  Map<String, Object> metrics, {
+  bool cold = true,
+}) async {
   final cache = Directory('${editor.root}/build/test_cache');
-  if (cache.existsSync()) cache.deleteSync(recursive: true);
+  if (cold && cache.existsSync()) cache.deleteSync(recursive: true);
   final config = File('${editor.root}/test/flutter_test_config.dart');
   final capture = mode == Mode.perFile;
   if (capture) {

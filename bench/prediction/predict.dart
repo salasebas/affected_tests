@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import '../project.dart';
 import '../replay.dart';
 import 'measure.dart';
+import 'owners.dart';
 
 String digest(List<int> bytes) => sha256.convert(bytes).toString();
 
@@ -141,48 +142,13 @@ Future<Choice> predict(
   if (artifact == null) return keep('missing');
   final map = lookup(artifact, identity(project));
   if (map.reason != null) return keep(map.reason!);
-  final diff = await run('git', [
-    'diff',
-    '--relative',
-    '--no-renames',
-    '--unified=0',
-    project.revision,
-    '--',
-    '.',
-  ], project.root);
-  final owners = <String>{};
-  final hunk = RegExp(r'^@@ -(\d+)(?:,(\d+))? ', multiLine: true);
-  for (final patch
-      in diff.split(RegExp(r'^diff --git ', multiLine: true)).skip(1)) {
-    final path = RegExp(
-      r'^\+\+\+ b/(.+)$',
-      multiLine: true,
-    ).firstMatch(patch)?[1];
-    if (path == null) return keep('deleted');
-    if (plan.contains(path)) {
-      owners.add(path);
-      continue;
-    }
-    if (!path.startsWith('lib/') || !path.endsWith('.dart')) {
-      return keep('other input');
-    }
-    final ranges = hunk.allMatches(patch).toList();
-    for (final match in ranges) {
-      final start = int.parse(match[1]!);
-      final count = int.parse(match[2] ?? '1');
-      final found = <String>{};
-      for (final test in plan) {
-        final lines = ((map.hits![test] as Json?)?[path] as List?)?.cast<int>();
-        if (lines != null &&
-            (policy == 'file' ||
-                lines.any((n) => n >= start && n < start + count))) {
-          found.add(test);
-        }
-      }
-      if (found.isEmpty && policy == 'guarded') return keep('uncovered hunk');
-      owners.addAll(found);
-    }
-  }
-  if (owners.isEmpty) return keep('no hits');
-  return (paths: plan.intersection(owners), reason: null);
+  final hits = owners(plan, map.hits!, await patchFor(project));
+  if (hits.unsupported != null) return keep(hits.unsupported!);
+  if (policy == 'guarded' && hits.uncovered) return keep('uncovered hunk');
+  final tests = {
+    ...hits.changed,
+    ...(policy == 'file' ? hits.file : hits.line),
+  };
+  if (tests.isEmpty) return keep('no hits');
+  return (paths: plan.intersection(tests), reason: null);
 }

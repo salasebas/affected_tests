@@ -11,7 +11,7 @@ Future<void> prepare(String name) async {
     name,
   );
   final cwd = p.normalize(p.join(directory, package));
-  final tip = history[name] ?? streams.revision;
+  final tip = history[name] ?? heldOut[name] ?? streams.revision;
   await Directory(directory).create(recursive: true);
   Future<String> git(List<String> args) => run('git', args, directory);
   if (!Directory(p.join(directory, '.git')).existsSync()) {
@@ -32,11 +32,29 @@ Future<void> prepare(String name) async {
   }
   final base = name == 'streams' ? tip : '$tip^';
   await git(['checkout', '-q', '--detach', base]);
+  if (name == 'provided') {
+    final exclude = File('$directory/.git/info/exclude');
+    for (final member in ['bloc', 'flutter_bloc']) {
+      final path = 'packages/$member/pubspec_overrides.yaml';
+      File('$directory/$path').writeAsStringSync(
+        [
+          'resolution:',
+          if (member == 'flutter_bloc')
+            'dependency_overrides:\n  bloc:\n    path: ../bloc',
+          '',
+        ].join('\n'),
+      );
+      if (!exclude.readAsLinesSync().contains(path)) {
+        exclude.writeAsStringSync('$path\n', mode: FileMode.append);
+      }
+    }
+  }
   final lock = File(p.join(cwd, 'pubspec.lock'));
   final snapshot = switch (name) {
     'editor' => 'bench/locks/appflowy_editor.lock',
     'streams' || 'cancel' => 'bench/locks/stream_transform.lock',
     'http' || 'chunked' => 'bench/prediction/locks/$name.lock',
+    _ when heldOut.containsKey(name) => 'bench/hybrid/locks/$name.lock',
     _ => 'bench/prediction/locks/flutter_bloc.lock',
   };
   await File(snapshot).copy(lock.path);
