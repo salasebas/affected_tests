@@ -71,6 +71,18 @@ void main() {
         'dart',
         'test',
       ],
+      ['select', '--base', 'baseline', '--experimental-version-cache'],
+      for (final (timed, runner) in [(false, 'flutter'), (true, 'dart')])
+        [
+          'run',
+          '--base',
+          'baseline',
+          '--experimental-version-cache',
+          if (timed) '--timings=t.json',
+          '--',
+          runner,
+          'test',
+        ],
       ['run', '--base', 'baseline'],
       ['run', '--base', 'baseline', '--jobs', '2', '--', 'dart'],
       for (final jobs in ['0', '-1', 'abc'])
